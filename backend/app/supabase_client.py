@@ -50,6 +50,7 @@ class SupabaseClient:
         if cleaned:
             params["or"] = f"(food_name.ilike.*{cleaned}*,category.ilike.*{cleaned}*)"
 
+        db_rows: list[dict[str, Any]] = []
         try:
             with httpx.Client(timeout=8.0) as client:
                 resp = client.get(
@@ -60,10 +61,24 @@ class SupabaseClient:
             if resp.status_code < 400:
                 rows = resp.json()
                 if isinstance(rows, list):
-                    return rows
+                    db_rows = rows
         except httpx.HTTPError:
             pass
-        return search_fallback_catalog(query, limit=limit)
+
+        if len(db_rows) >= limit:
+            return db_rows[:limit]
+
+        # shortcut: merge full local TKPI CSV results while Supabase only holds seed rows
+        seen = {str(r.get("food_name", "")).strip().lower() for r in db_rows}
+        merged = list(db_rows)
+        for item in search_fallback_catalog(cleaned, limit=limit * 2):
+            key = str(item.get("food_name", "")).strip().lower()
+            if key not in seen:
+                seen.add(key)
+                merged.append(item)
+                if len(merged) >= limit:
+                    break
+        return merged
 
     def create_channel_link_code(
         self,

@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import csv
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 from typing import Literal
+
+TKPI_CSV_PATH = Path(__file__).resolve().parents[1] / "data" / "tkpi_clean.csv"
 
 Gender = Literal["male", "female"]
 DietGoal = Literal["deficit", "maintain", "maintenance", "surplus"]
@@ -243,14 +248,68 @@ def scale_food_portion(
     }
 
 
+def _to_float(raw: object, default: float = 0.0) -> float:
+    try:
+        val = float(str(raw or "").strip())
+        return round(max(0.0, val), 2)
+    except ValueError:
+        return default
+
+
+@lru_cache(maxsize=1)
+def load_tkpi_catalog() -> list[dict[str, object]]:
+    """Load the cleaned 1,146-item TKPI dataset from backend/data/tkpi_clean.csv."""
+    if not TKPI_CSV_PATH.is_file():
+        return []
+
+    rows: list[dict[str, object]] = []
+    with TKPI_CSV_PATH.open("r", encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            name = str(row.get("food_name_original") or "").strip()
+            if not name:
+                continue
+            rows.append(
+                {
+                    "source_code": str(row.get("food_id") or "").strip() or None,
+                    "food_name": name,
+                    "category": str(row.get("category_original") or "Umum").strip(),
+                    "source": "TKPI",
+                    "kcal_per_100g": _to_float(row.get("energy_kcal")),
+                    "protein_g": _to_float(row.get("protein_g")),
+                    "carbs_g": _to_float(row.get("carbohydrate_g")),
+                    "fat_g": _to_float(row.get("fat_g")),
+                    "fiber_g": _to_float(row.get("fiber_g")),
+                }
+            )
+    return rows
+
+
 def search_fallback_catalog(query: str, limit: int = 8) -> list[dict[str, object]]:
-    """Filter built-in TKPI subset when Supabase credentials are absent."""
+    """Search the full local 1,146-item TKPI catalog plus built-in fallback items."""
+    combined = [*FALLBACK_TKPI_CATALOG, *load_tkpi_catalog()]
     q = query.strip().lower()
     if not q:
-        return FALLBACK_TKPI_CATALOG[:limit]
-    matches = [
-        item
-        for item in FALLBACK_TKPI_CATALOG
-        if q in str(item["food_name"]).lower() or q in str(item["category"]).lower()
-    ]
-    return matches[:limit]
+        return combined[:limit]
+
+    name_prefix: list[dict[str, object]] = []
+    name_contains: list[dict[str, object]] = []
+    category_contains: list[dict[str, object]] = []
+    seen: set[str] = set()
+
+    for item in combined:
+        fname = str(item["food_name"])
+        key = fname.lower()
+        if key in seen:
+            continue
+        cat = str(item["category"]).lower()
+        if key.startswith(q):
+            seen.add(key)
+            name_prefix.append(item)
+        elif q in key:
+            seen.add(key)
+            name_contains.append(item)
+        elif q in cat:
+            seen.add(key)
+            category_contains.append(item)
+
+    return [*name_prefix, *name_contains, *category_contains][:limit]
