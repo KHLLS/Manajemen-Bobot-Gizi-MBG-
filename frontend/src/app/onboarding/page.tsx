@@ -52,6 +52,9 @@ export default function OnboardingPage() {
   const router = useRouter();
   const [activeStep, setActiveStep] = useState(1);
   const [profile, setProfile] = useState<UserNutritionProfile>(DEFAULT_PROFILE);
+  const [ageText, setAgeText] = useState(String(DEFAULT_PROFILE.age));
+  const [weightText, setWeightText] = useState(String(DEFAULT_PROFILE.weightKg));
+  const [heightText, setHeightText] = useState(String(DEFAULT_PROFILE.heightCm));
   const [savedNotice, setSavedNotice] = useState(false);
   const [recommendation, setRecommendation] = useState<DietRecommendation | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -59,13 +62,23 @@ export default function OnboardingPage() {
   const [customAllergy, setCustomAllergy] = useState("");
   const [allergyError, setAllergyError] = useState("");
 
+  const syncDrafts = (p: UserNutritionProfile) => {
+    setAgeText(String(p.age));
+    setWeightText(String(p.weightKg));
+    setHeightText(String(p.heightCm));
+  };
+
   useEffect(() => {
     let active = true;
     try {
       const saved =
         window.localStorage.getItem("mbg_profile") ??
         window.localStorage.getItem("sajigizi_profile");
-      if (saved) setProfile({ ...DEFAULT_PROFILE, ...JSON.parse(saved) });
+      if (saved) {
+        const merged = { ...DEFAULT_PROFILE, ...JSON.parse(saved) };
+        setProfile(merged);
+        syncDrafts(merged);
+      }
     } catch {
       /* abaikan bila storage dibatasi */
     }
@@ -74,6 +87,7 @@ export default function OnboardingPage() {
       .then(({ profile: remote }) => {
         if (active && remote) {
           setProfile(remote);
+          syncDrafts(remote);
         }
       })
       .catch(() => {});
@@ -90,6 +104,46 @@ export default function OnboardingPage() {
 
   const markRecStale = () => {
     if (recommendation) setStaleRec(true);
+  };
+
+  const handleNumericChange = (
+    raw: string,
+    min: number,
+    max: number,
+    setText: (v: string) => void,
+    field: "age" | "weightKg" | "heightCm",
+  ) => {
+    setText(raw);
+    const trimmed = raw.trim();
+    if (trimmed === "") return;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) return;
+    const rounded = Math.round(parsed);
+    if (rounded >= min && rounded <= max) {
+      setActiveStep(1);
+      markRecStale();
+      setProfile((p) => ({ ...p, [field]: rounded }));
+    }
+  };
+
+  const handleNumericBlur = (
+    raw: string,
+    min: number,
+    max: number,
+    setText: (v: string) => void,
+    field: "age" | "weightKg" | "heightCm",
+  ) => {
+    const trimmed = raw.trim();
+    const parsed = trimmed === "" ? NaN : Number(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setText(String(profile[field]));
+      return;
+    }
+    const clamped = Math.min(max, Math.max(min, Math.round(parsed)));
+    setActiveStep(1);
+    markRecStale();
+    setProfile((p) => ({ ...p, [field]: clamped }));
+    setText(String(clamped));
   };
 
   const handleGenerateRecommendation = () => {
@@ -276,15 +330,16 @@ export default function OnboardingPage() {
                   <input
                     id="age-input"
                     type="number"
+                    inputMode="numeric"
                     min={15}
                     max={80}
-                    value={profile.age}
-                    onChange={(e) => {
-                      const val = Math.min(80, Math.max(15, Number(e.target.value) || 15));
-                      setActiveStep(1);
-                      markRecStale();
-                      setProfile((p) => ({ ...p, age: val }));
-                    }}
+                    value={ageText}
+                    onChange={(e) =>
+                      handleNumericChange(e.target.value, 15, 80, setAgeText, "age")
+                    }
+                    onBlur={(e) =>
+                      handleNumericBlur(e.target.value, 15, 80, setAgeText, "age")
+                    }
                     className="w-28 min-h-[40px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold tabular-nums"
                   />
                 </div>
@@ -300,6 +355,7 @@ export default function OnboardingPage() {
                       setActiveStep(1);
                       markRecStale();
                       setProfile((p) => ({ ...p, age: val }));
+                      setAgeText(String(val));
                     }}
                   />
                 </div>
@@ -314,15 +370,16 @@ export default function OnboardingPage() {
                   <input
                     id="weight-input"
                     type="number"
+                    inputMode="numeric"
                     min={35}
                     max={150}
-                    value={profile.weightKg}
-                    onChange={(e) => {
-                      const val = Math.min(150, Math.max(35, Number(e.target.value) || 35));
-                      setActiveStep(1);
-                      markRecStale();
-                      setProfile((p) => ({ ...p, weightKg: val }));
-                    }}
+                    value={weightText}
+                    onChange={(e) =>
+                      handleNumericChange(e.target.value, 35, 150, setWeightText, "weightKg")
+                    }
+                    onBlur={(e) =>
+                      handleNumericBlur(e.target.value, 35, 150, setWeightText, "weightKg")
+                    }
                     className="w-28 min-h-[40px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold tabular-nums"
                   />
                 </div>
@@ -338,6 +395,7 @@ export default function OnboardingPage() {
                       setActiveStep(1);
                       markRecStale();
                       setProfile((p) => ({ ...p, weightKg: val }));
+                      setWeightText(String(val));
                     }}
                   />
                 </div>
@@ -352,15 +410,16 @@ export default function OnboardingPage() {
                   <input
                     id="height-input"
                     type="number"
+                    inputMode="numeric"
                     min={130}
                     max={210}
-                    value={profile.heightCm}
-                    onChange={(e) => {
-                      const val = Math.min(210, Math.max(130, Number(e.target.value) || 130));
-                      setActiveStep(1);
-                      markRecStale();
-                      setProfile((p) => ({ ...p, heightCm: val }));
-                    }}
+                    value={heightText}
+                    onChange={(e) =>
+                      handleNumericChange(e.target.value, 130, 210, setHeightText, "heightCm")
+                    }
+                    onBlur={(e) =>
+                      handleNumericBlur(e.target.value, 130, 210, setHeightText, "heightCm")
+                    }
                     className="w-28 min-h-[40px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold tabular-nums"
                   />
                 </div>
@@ -376,6 +435,7 @@ export default function OnboardingPage() {
                       setActiveStep(1);
                       markRecStale();
                       setProfile((p) => ({ ...p, heightCm: val }));
+                      setHeightText(String(val));
                     }}
                   />
                 </div>
