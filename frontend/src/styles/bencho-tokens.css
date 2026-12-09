@@ -1,0 +1,46 @@
+/* MBG (Manajemen Bobot & Gizi) x Bencho Design Tokens (Strict 60-30-10 Botanical Green Palette) */
+:root {
+  --font-ui: "Inter", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+
+  /* 60% Dominant: Luminous Botanical Canvas & Translucent Frosted Glass Cards */
+  --bg: #eef6f0;
+  --board: rgba(255, 255, 255, 0.82);
+  --card: rgba(255, 255, 255, 0.78);
+  --surface: #eef6f0;
+
+  /* 30% Secondary: Soft Sage Glass Wells & Deep Forest Obsidian Ink */
+  --surface-2: rgba(243, 249, 244, 0.62);
+  --surface-3: rgba(232, 243, 234, 0.72);
+  --ink: #112219;
+  --ink-rgb: 17, 34, 25;
+  --ink-2: #24382c;
+  --ink-3: #4b6054;
+  --ink-4: #5e7266;
+  --ink-5: #72857a;
+  --on-ink: #ffffff;
+  --on-ink-rgb: 255, 255, 255;
+  --slab: #112219;
+  --on-slab: #ffffff;
+  --slab-dark: #0b1811;
+  --fill-slab: rgba(255, 255, 255, 0.88);
+  --fill-on: #112219;
+  --fill-on-rgb: 17, 34, 25;
+  --pane: var(--fill-slab);
+  --pane-edge: rgba(255, 255, 255, 0.76);
+  --pane-thumb: rgba(17, 34, 25, 0.08);
+  --inlay: rgba(255, 255, 255, 0.72);
+  --inlay-hi: rgba(21, 128, 61, 0.14);
+  --elev-rgb: 255, 255, 255;
+  --glass-rgb: 255, 255, 255;
+  --shadow-rgb: 17, 34, 25;
+  --wash: 0.08;
+
+  /* 10% Accent: Botanical Emerald (No Blue / Indigo / Purple) */
+  --pick: #15803d;
+  --signal: #15803d;
+  --focus: #15803d;
+  --ok: #16a34a;
+  --ember: #b45309;
+  color-scheme: light;
+}

@@ -1,0 +1,19 @@
+# Dependencies & build output
+node_modules/
+.next/
+out/
+.venv/
+__pycache__/
+.pytest_cache/
+*.log
+
+# Environment & secrets (keep local only)
+.env
+.env.*
+!.env.example
+
+# Local-only documentation, agent rules, & evaluation/test suites
+AGENTS.md
+docs/
+tests/
+evals/
