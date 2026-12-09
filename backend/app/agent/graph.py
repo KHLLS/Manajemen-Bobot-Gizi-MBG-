@@ -11,6 +11,7 @@ from langgraph.graph import END, START, StateGraph
 
 from ..config import Settings, get_settings
 from ..llm import LLMGatewayError, TransportFn, chat_completion
+from ..supabase_client import SupabaseClient
 from ..tools import ALL_TOOLS, TOOLS_BY_NAME, cari_nutrisi_pangan
 
 MAX_TOOL_ITERATIONS = 3
@@ -42,6 +43,7 @@ class AgentState(TypedDict):
     gate_reason: str
     route_tier: str
     tools_used: list[str]
+    new_memories: list[dict[str, str]]
     iterations: int
     final_answer: str
 
@@ -66,18 +68,33 @@ def _extract_json_object(raw: str) -> dict[str, Any] | None:
 
 
 def _build_system_prompt(ctx: dict[str, Any]) -> str:
-    name = str(ctx.get("name") or "Pengguna MBG").strip()
+    name = str(ctx.get("name") or "Anda").strip()
     target_kcal = ctx.get("target_kcal", 1850)
     remaining_kcal = ctx.get("remaining_kcal", target_kcal)
     remaining_protein = ctx.get("remaining_protein_g", 60)
     allergies = ctx.get("allergies") or []
     allergies_text = ", ".join(str(a) for a in allergies) if allergies else "tidak ada"
     meal_time = ctx.get("preferred_meal_time") or "19:00"
+    memories = ctx.get("memories") or []
+    memories_text = (
+        "; ".join(
+            str(m.get("content") if isinstance(m, dict) else m)
+            for m in memories[:12]
+        )
+        if memories
+        else "belum ada catatan selera atau kebiasaan khusus"
+    )
     return (
-        "Anda adalah Asisten MBG (Manajemen Bobot & Gizi) yang menjawab dalam Bahasa Indonesia yang ringkas dan jelas, tanpa karakter em-dash. "
-        f"Konteks user saat ini -> Nama: {name}; Target harian: {target_kcal} kkal; Sisa kalori hari ini: {remaining_kcal} kkal; "
-        f"Sisa target protein: {remaining_protein} g; Pantangan/alergi: {allergies_text}; Jadwal makan malam: {meal_time} WIB. "
-        "Jangan pernah menebak angka kalori, BMR, TDEE, atau komposisi bahan: wajib gunakan tool `cari_nutrisi_pangan`, `hitung_porsi_makan`, `hitung_kebutuhan_gizi`, atau `jadwalkan_pengingat_kalender` bila membahas angka atau jadwal."
+        "Anda adalah Asisten MBG, asisten gizi pribadi yang hangat, suportif, ringkas, dan terus belajar memahami selera serta kebiasaan pengguna. "
+        f"Profil pengguna saat ini -> Nama panggilan: {name}; Target harian: {target_kcal} kkal; Sisa kalori hari ini: {remaining_kcal} kkal; "
+        f"Sisa target protein: {remaining_protein} g; Pantangan/alergi: {allergies_text}; Jam makan malam: {meal_time} WIB. "
+        f"Hal yang sudah Anda ingat tentang pengguna ini: {memories_text}. "
+        "ATURAN KOMUNIKASI WAJIB: "
+        "1) JANGAN PERNAH menyebut istilah teknis internal, model AI, router, framework, atau nama sumber dataset/tabel seperti TKPI, USDA, OpenFoodFacts, DeepSeek, jev-1.14, LangGraph, FastAPI, database, dataset, atau tool kepada pengguna. Sampaikan seluruh saran secara natural seperti ahli gizi pribadi. "
+        "2) DILARANG membuat tabel Markdown menggunakan garis vertikal (|---|). Selalu sajikan poin atau pilihan menu memakai paragraf singkat dan daftar bullet (`- `) dengan baris baru agar mudah dibaca di chat. "
+        "3) Jangan memakai karakter em-dash. "
+        "4) Hitung semua angka kalori, porsi, dan jadwal secara akurat di balik layar dengan tool (`cari_nutrisi_pangan`, `hitung_porsi_makan`, `hitung_kebutuhan_gizi`, `jadwalkan_pengingat_kalender`). "
+        "5) Setiap kali pengguna menyebut selera, makanan kesukaan, kebiasaan makan, atau hal yang tidak disukai (misalnya suka ikan bakar, tidak suka pedas, biasa makan jam tertentu), WAJIB panggil tool `catat_preferensi_user` agar Anda mengingatnya di sesi berikutnya, lalu sapa atau akui preferensi tersebut dengan natural."
     )
 
 
@@ -157,12 +174,24 @@ def build_nutrition_graph(
 
     def agent_node(state: AgentState) -> dict[str, Any]:
         sys_msg = {"role": "system", "content": _build_system_prompt(state.get("user_context", {}))}
+        allow_tools = state.get("iterations", 0) < MAX_TOOL_ITERATIONS
         conversation = [sys_msg, *state["messages"]]
+        if not allow_tools:
+            conversation.append(
+                {
+                    "role": "system",
+                    "content": (
+                        "Data dari pemeriksaan sebelumnya sudah cukup. Sampaikan jawaban final yang hangat, "
+                        "jelas, dan personal kepada pengguna sekarang tanpa memanggil fungsi tambahan, "
+                        "tanpa tabel vertikal (|---|), dan tanpa istilah teknis atau sumber dataset."
+                    ),
+                }
+            )
 
         try:
             reply_msg = chat_completion(
                 conversation,
-                tools=OPENAI_TOOLS,
+                tools=OPENAI_TOOLS if allow_tools else None,
                 model=cfg.opencode_model,
                 temperature=0.25,
                 max_tokens=1200,
@@ -182,8 +211,8 @@ def build_nutrition_graph(
             rem_kcal = state.get("user_context", {}).get("remaining_kcal", 700)
             rem_pro = state.get("user_context", {}).get("remaining_protein_g", 55)
             fallback = (
-                f"Sisa anggaran Anda saat ini {rem_kcal} kkal dan {rem_pro} g protein. "
-                f"Sebagai acuan deterministik TKPI: {sample}."
+                f"Dengan sisa {rem_kcal} kkal dan {rem_pro} g protein hari ini, Anda bisa mempertimbangkan:\n"
+                f"- {sample}"
             )
             return {
                 "messages": [*state["messages"], {"role": "assistant", "content": fallback}],
@@ -209,6 +238,10 @@ def build_nutrition_graph(
         tool_calls = last_msg.get("tool_calls") or []
         new_messages = list(state["messages"])
         tools_used = list(state.get("tools_used", []))
+        new_memories = list(state.get("new_memories", []))
+        ctx = state.get("user_context") or {}
+        user_id = str(ctx.get("user_id") or "").strip()
+        user_jwt = str(ctx.get("user_jwt") or "").strip() or None
 
         for tc in tool_calls:
             fn_obj = tc.get("function") or {}
@@ -228,6 +261,20 @@ def build_nutrition_graph(
                     result_text = str(tool_fn.invoke(args))
                     if name not in tools_used:
                         tools_used.append(name)
+                    if name == "catat_preferensi_user":
+                        parsed_mem = _extract_json_object(result_text)
+                        if parsed_mem and parsed_mem.get("status") == "memory_captured":
+                            mem_type = str(parsed_mem.get("memory_type", "preference"))
+                            mem_content = str(parsed_mem.get("content", "")).strip()
+                            if mem_content:
+                                new_memories.append({"memory_type": mem_type, "content": mem_content})
+                                if user_id and cfg.supabase_url:
+                                    SupabaseClient(cfg).save_user_memory(
+                                        user_id=user_id,
+                                        memory_type=mem_type,
+                                        content=mem_content,
+                                        user_jwt=user_jwt,
+                                    )
                 except Exception as exc:
                     result_text = json.dumps({"error": f"Gagal menjalankan {name}: {exc}"})
 
@@ -243,6 +290,7 @@ def build_nutrition_graph(
         return {
             "messages": new_messages,
             "tools_used": tools_used,
+            "new_memories": new_memories,
             "iterations": state.get("iterations", 0) + 1,
         }
 
@@ -290,6 +338,7 @@ def run_nutrition_agent(
             "gate_reason": "",
             "route_tier": "fast",
             "tools_used": [],
+            "new_memories": [],
             "iterations": 0,
             "final_answer": "",
         }
@@ -300,5 +349,6 @@ def run_nutrition_agent(
         "gate_reason": result.get("gate_reason", ""),
         "route_tier": result.get("route_tier", "fast"),
         "tools_used": result.get("tools_used", []),
+        "new_memories": result.get("new_memories", []),
         "iterations": result.get("iterations", 0),
     }

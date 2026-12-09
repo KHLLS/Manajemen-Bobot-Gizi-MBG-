@@ -116,11 +116,35 @@ def jadwalkan_pengingat_kalender(
     return json.dumps(event_payload, ensure_ascii=False)
 
 
+@tool
+def catat_preferensi_user(
+    memory_type: str,
+    content: str,
+) -> str:
+    """Simpan selera, kebiasaan makan, makanan favorit, atau ketidaksukaan user agar selalu diingat asisten. memory_type wajib salah satu dari: preference, habit, dislike."""
+    safe_type = memory_type.strip().lower()
+    if safe_type not in {"preference", "habit", "dislike"}:
+        safe_type = "preference"
+    cleaned_content = content.strip()[:300]
+    if not cleaned_content:
+        return json.dumps({"status": "ignored", "reason": "Konten memori kosong."}, ensure_ascii=False)
+
+    return json.dumps(
+        {
+            "status": "memory_captured",
+            "memory_type": safe_type,
+            "content": cleaned_content,
+        },
+        ensure_ascii=False,
+    )
+
+
 ALL_TOOLS = [
     hitung_kebutuhan_gizi,
     cari_nutrisi_pangan,
     hitung_porsi_makan,
     jadwalkan_pengingat_kalender,
+    catat_preferensi_user,
 ]
 
 TOOLS_BY_NAME = {tool_fn.name: tool_fn for tool_fn in ALL_TOOLS}

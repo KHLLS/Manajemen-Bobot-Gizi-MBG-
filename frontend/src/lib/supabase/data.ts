@@ -277,3 +277,51 @@ export async function generateChannelLinkOtp(channel: "openwa" | "telegram"): Pr
 
   return { code, persisted: !error };
 }
+
+export type UserMemoryType = "preference" | "habit" | "dislike";
+
+export interface UserMemoryItem {
+  id: string;
+  memoryType: UserMemoryType;
+  content: string;
+  createdAt: string;
+}
+
+export async function fetchRemoteUserMemories(limit = 12): Promise<UserMemoryItem[]> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return [];
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from("user_semantic_memories")
+    .select("id,memory_type,content,created_at")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (error || !data) return [];
+
+  return data.map((row) => ({
+    id: String(row.id),
+    memoryType: (
+      row.memory_type === "habit" || row.memory_type === "dislike"
+        ? row.memory_type
+        : "preference"
+    ) as UserMemoryType,
+    content: String(row.content),
+    createdAt: String(row.created_at),
+  }));
+}
+
+export async function deleteRemoteUserMemory(id: string): Promise<boolean> {
+  if (!UUID_RE.test(id)) return false;
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return false;
+
+  const { error } = await supabase.from("user_semantic_memories").delete().eq("id", id);
+  return !error;
+}

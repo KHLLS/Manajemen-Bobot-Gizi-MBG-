@@ -119,10 +119,27 @@ def create_channel_link_code(
 
 
 @app.post("/ask")
-def ask_assistant(payload: AskRequest) -> dict[str, Any]:
+def ask_assistant(
+    payload: AskRequest,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    jwt = None
+    if authorization and authorization.lower().startswith("bearer "):
+        jwt = authorization.split(" ", 1)[1].strip()
+
+    ctx = dict(payload.user_context)
+    if jwt:
+        ctx["user_jwt"] = jwt
+
+    user_id = str(ctx.get("user_id") or "").strip()
+    if user_id:
+        db_memories = SupabaseClient().list_user_memories(user_id=user_id, user_jwt=jwt, limit=12)
+        if db_memories:
+            ctx["memories"] = db_memories
+
     return run_nutrition_agent(
         payload.question,
-        user_context=payload.user_context,
+        user_context=ctx,
     )
 
 

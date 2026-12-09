@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Leaf, MessageCircle, Send } from "lucide-react";
+import { BookmarkCheck, CheckCircle2, Leaf, MessageCircle, Send, Trash2 } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import {
   calculateNutritionTargets,
@@ -10,10 +10,13 @@ import {
   UserNutritionProfile,
 } from "@/lib/nutrition";
 import {
+  deleteRemoteUserMemory,
   fetchRemoteTodayFoodLogs,
+  fetchRemoteUserMemories,
   fetchRemoteUserProfile,
   generateChannelLinkOtp,
   getSupabaseAccessToken,
+  UserMemoryItem,
 } from "@/lib/supabase/data";
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
@@ -22,11 +25,19 @@ type AssistantMsg = {
   id: string;
   role: "assistant" | "user";
   text: string;
-  channel?: string;
+  memorySavedNote?: string;
+};
+
+const MEMORY_LABELS: Record<UserMemoryItem["memoryType"], string> = {
+  preference: "Kesukaan",
+  habit: "Kebiasaan",
+  dislike: "Dihindari",
 };
 
 export default function AppAsistenPage() {
   const [profile, setProfile] = useState<UserNutritionProfile>(DEFAULT_PROFILE);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [memories, setMemories] = useState<UserMemoryItem[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [sending, setSending] = useState(false);
   const [todayLogs, setTodayLogs] = useState(INITIAL_MEAL_LOGS);
@@ -35,8 +46,7 @@ export default function AppAsistenPage() {
     {
       id: "m1",
       role: "assistant",
-      text: "Halo, tanyakan rekomendasi menu TKPI, konversi gramasi porsi, atau atur pengingat jadwal makan berdasarkan sisa anggaran kalori Anda.",
-      channel: "LangGraph · jev-1.14 · TKPI",
+      text: "Halo! Ceritakan menu yang ingin Anda makan, selera Anda, atau tanyakan rekomendasi sesuai sisa kebutuhan gizi hari ini.",
     },
   ]);
 
@@ -54,14 +64,22 @@ export default function AppAsistenPage() {
     }
 
     fetchRemoteUserProfile()
-      .then(({ profile: remote }) => {
-        if (active && remote) setProfile(remote);
+      .then(({ userId: uid, profile: remote }) => {
+        if (!active) return;
+        if (uid) setUserId(uid);
+        if (remote) setProfile(remote);
       })
       .catch(() => {});
 
     fetchRemoteTodayFoodLogs()
-      .then(({ userId, logs }) => {
-        if (active && userId && logs && logs.length > 0) setTodayLogs(logs);
+      .then(({ userId: uid, logs }) => {
+        if (active && uid && logs && logs.length > 0) setTodayLogs(logs);
+      })
+      .catch(() => {});
+
+    fetchRemoteUserMemories(12)
+      .then((rows) => {
+        if (active && rows.length > 0) setMemories(rows);
       })
       .catch(() => {});
 
@@ -115,12 +133,17 @@ export default function AppAsistenPage() {
         body: JSON.stringify({
           question: q,
           user_context: {
-            name: profile.name || "Pengguna MBG",
+            user_id: userId,
+            name: profile.name || "Anda",
             target_kcal: targets.targetCalories,
             remaining_kcal: remainingKcal,
             remaining_protein_g: remainingProtein,
             allergies: profile.allergies,
             preferred_meal_time: profile.preferredMealTime || "19:00",
+            memories: memories.map((m) => ({
+              memory_type: m.memoryType,
+              content: m.content,
+            })),
           },
         }),
       });
@@ -130,14 +153,34 @@ export default function AppAsistenPage() {
       }
 
       const data = await res.json();
-      const toolsUsed = Array.isArray(data.tools_used) && data.tools_used.length > 0
-        ? ` · tool: ${data.tools_used.join(", ")}`
-        : "";
+      const captured = Array.isArray(data.new_memories) ? data.new_memories : [];
+      if (captured.length > 0) {
+        const refreshed = await fetchRemoteUserMemories(12).catch(() => []);
+        if (refreshed.length > 0) {
+          setMemories(refreshed);
+        } else {
+          setMemories((prev) => [
+            ...captured.map((m: { memory_type?: string; content?: string }, idx: number) => ({
+              id: `local-${Date.now()}-${idx}`,
+              memoryType: (
+                m.memory_type === "habit" || m.memory_type === "dislike"
+                  ? m.memory_type
+                  : "preference"
+              ) as UserMemoryItem["memoryType"],
+              content: String(m.content || ""),
+              createdAt: new Date().toISOString(),
+            })),
+            ...prev,
+          ]);
+        }
+      }
+
       const botMsg: AssistantMsg = {
         id: `a-${Date.now() + 1}`,
         role: "assistant",
         text: String(data.answer || "Permintaan diproses."),
-        channel: `FastAPI LangGraph · route: ${data.route_tier || "fast"}${toolsUsed}`,
+        memorySavedNote:
+          captured.length > 0 ? "Tersimpan ke memori personal Anda" : undefined,
       };
       setMessages((prev) => [...prev, botMsg]);
     } catch {
@@ -146,9 +189,9 @@ export default function AppAsistenPage() {
           ? ` (menghindari pantangan: ${profile.allergies.join(", ")})`
           : "";
 
-      let fallbackReply = `Backend FastAPI (${API_BASE_URL}) sedang offline. Estimasi lokal berdasarkan sisa ${remainingKcal} kkal dan ${remainingProtein} g protein${allergyNote}: pilih Dada Ayam Panggang (165 kkal/100g) + Tumis Kangkung + Nasi Merah 100g (TKPI).`;
+      let fallbackReply = `Saat ini koneksi asisten sedang sibuk. Sebagai gambaran cepat untuk sisa ${remainingKcal} kkal dan ${remainingProtein} g protein${allergyNote}, Anda bisa memilih dada ayam panggang, tumis kangkung, dan nasi merah 100 gram.`;
       if (q.toLowerCase().includes("whatsapp") || q.toLowerCase().includes("wa")) {
-        fallbackReply = `Backend offline. Ringkasan log gizi siap dikirim ke antrean OpenWA pukul ${profile.preferredMealTime ?? "19:00"} WIB setelah backend port 8000 aktif.`;
+        fallbackReply = `Pengingat makan malam pukul ${profile.preferredMealTime ?? "19:00"} WIB dan ringkasan harian Anda siap dikirim lewat WhatsApp setelah layanan terhubung kembali.`;
       }
 
       setMessages((prev) => [
@@ -157,12 +200,16 @@ export default function AppAsistenPage() {
           id: `a-${Date.now() + 1}`,
           role: "assistant",
           text: fallbackReply,
-          channel: "Fallback Lokal (Backend port 8000 belum terhubung)",
         },
       ]);
     } finally {
       setSending(false);
     }
+  };
+
+  const handleDeleteMemory = async (id: string) => {
+    setMemories((prev) => prev.filter((m) => m.id !== id));
+    await deleteRemoteUserMemory(id).catch(() => false);
   };
 
   return (
@@ -179,10 +226,10 @@ export default function AppAsistenPage() {
             Asisten Gizi &amp; Kanal Chat
           </p>
           <h1 className="font-editorial text-3xl sm:text-4xl font-normal text-[#112219] mt-0.5">
-            Asisten MBG (OpenWA &amp; Telegram)
+            Asisten MBG
           </h1>
           <p className="text-sm text-[#47554B] mt-1">
-            Konsultasikan sisa anggaran kalori, dekomposisi menu TKPI, dan pantangan Anda sebelum makan berikutnya.
+            Pendamping gizi pribadi yang terus mengenal selera, kebiasaan, dan target kalori harian Anda.
           </p>
         </header>
 
@@ -199,12 +246,12 @@ export default function AppAsistenPage() {
                     Asisten Gizi Pribadi
                   </h2>
                   <p className="text-[11px] text-[#5C6B60] mt-1">
-                    Router jev-1.14 · Basis Data TKPI Kemenkes
+                    Belajar otomatis dari selera dan riwayat makan Anda
                   </p>
                 </div>
               </div>
               <span className="px-2.5 py-1 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold">
-                Prototipe UI
+                Aktif · Memori Personal
               </span>
             </div>
 
@@ -218,10 +265,11 @@ export default function AppAsistenPage() {
                       : "bg-[#112219] text-white ml-10"
                   }`}
                 >
-                  <p>{m.text}</p>
-                  {m.channel && (
-                    <p className="mt-1.5 text-[10px] font-semibold text-[#15803D]">
-                      {m.channel}
+                  <p className="whitespace-pre-line">{m.text}</p>
+                  {m.memorySavedNote && (
+                    <p className="mt-2 text-[11px] font-medium text-[#15803D] flex items-center gap-1">
+                      <BookmarkCheck size={12} aria-hidden="true" />
+                      <span>{m.memorySavedNote}</span>
                     </p>
                   )}
                 </div>
@@ -231,9 +279,9 @@ export default function AppAsistenPage() {
             <div className="flex flex-wrap gap-2 pt-2">
               {[
                 "Menu malam tinggi protein",
-                "Pengganti nasi TKPI",
+                "Alternatif pengganti nasi",
+                "Saya suka ikan bakar, kurang suka pedas",
                 "Kirim ringkasan ke WhatsApp",
-                "Cara tautkan bot Telegram",
               ].map((chip) => (
                 <button
                   key={chip}
@@ -257,7 +305,7 @@ export default function AppAsistenPage() {
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Tanya rekomendasi menu TKPI atau status log harian..."
+                placeholder="Ceritakan selera, kebiasaan makan, atau tanya rekomendasi menu..."
                 aria-label="Kirim pesan ke asisten MBG"
                 className="flex-1 min-h-[46px] px-4 rounded-xl border border-[#E2EAE3] bg-[#FAFCFA] text-sm"
               />
@@ -299,6 +347,46 @@ export default function AppAsistenPage() {
                   ? `Pantangan tersimpan: ${profile.allergies.join(", ")}.`
                   : "Belum ada pantangan makanan yang disetel."}
               </p>
+            </div>
+
+            <div className="glass-card glass-hover rounded-[24px] p-6 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-editorial text-lg text-[#112219]">
+                  Yang Saya Ingat Tentang Anda
+                </h2>
+                <span className="text-[11px] font-semibold text-[#15803D] tabular-nums">
+                  {memories.length} catatan
+                </span>
+              </div>
+              {memories.length === 0 ? (
+                <p className="text-xs text-[#5C6B60] leading-relaxed">
+                  Belum ada catatan selera. Ceritakan makanan kesukaan, kebiasaan makan, atau bahan yang tidak disukai di chat agar saya ingat seterusnya.
+                </p>
+              ) : (
+                <ul className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                  {memories.map((mem) => (
+                    <li
+                      key={mem.id}
+                      className="p-2.5 rounded-xl glass-well flex items-start justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <span className="inline-block px-1.5 py-0.5 rounded bg-[#EBF2EC] text-[#15803D] text-[10px] font-semibold mb-1">
+                          {MEMORY_LABELS[mem.memoryType]}
+                        </span>
+                        <p className="text-[#112219] leading-snug">{mem.content}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteMemory(mem.id)}
+                        aria-label={`Hapus catatan ${mem.content}`}
+                        className="w-7 h-7 rounded-lg text-[#5C6B60] hover:text-[#B45309] flex items-center justify-center shrink-0"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <div className="glass-card glass-hover rounded-[24px] p-6 space-y-3">

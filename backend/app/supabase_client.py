@@ -143,3 +143,66 @@ class SupabaseClient:
             return resp.status_code < 400
         except httpx.HTTPError:
             return False
+
+    def list_user_memories(
+        self,
+        *,
+        user_id: str,
+        user_jwt: str | None = None,
+        limit: int = 12,
+    ) -> list[dict[str, Any]]:
+        """Fetch latest personal preferences and habits from public.user_semantic_memories."""
+        if not self.configured or not user_id:
+            return []
+
+        headers = self._headers(use_service_role=not bool(user_jwt), user_jwt=user_jwt)
+        params = {
+            "select": "id,memory_type,content,created_at",
+            "user_id": f"eq.{user_id}",
+            "order": "created_at.desc",
+            "limit": str(max(1, min(30, limit))),
+        }
+        try:
+            with httpx.Client(timeout=8.0) as client:
+                resp = client.get(
+                    f"{self.settings.supabase_rest_url}/user_semantic_memories",
+                    headers=headers,
+                    params=params,
+                )
+            if resp.status_code < 400:
+                rows = resp.json()
+                if isinstance(rows, list):
+                    return rows
+        except httpx.HTTPError:
+            pass
+        return []
+
+    def save_user_memory(
+        self,
+        *,
+        user_id: str,
+        memory_type: str,
+        content: str,
+        user_jwt: str | None = None,
+    ) -> bool:
+        """Persist a learned user preference, habit, or dislike into public.user_semantic_memories."""
+        if not self.configured or not user_id or not content.strip():
+            return False
+
+        safe_type = memory_type if memory_type in {"preference", "habit", "dislike"} else "preference"
+        headers = self._headers(use_service_role=not bool(user_jwt), user_jwt=user_jwt)
+        payload = {
+            "user_id": user_id,
+            "memory_type": safe_type,
+            "content": content.strip()[:400],
+        }
+        try:
+            with httpx.Client(timeout=8.0) as client:
+                resp = client.post(
+                    f"{self.settings.supabase_rest_url}/user_semantic_memories",
+                    headers=headers,
+                    json=payload,
+                )
+            return resp.status_code < 400
+        except httpx.HTTPError:
+            return False
