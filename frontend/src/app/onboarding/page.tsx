@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Check, Info, Plus, RefreshCw, X } from "lucide-react";
-import { PrismNav } from "@/components/PrismNav";
+import { AppShellSidebar } from "@/components/AppShellSidebar";
 import { StepPlayer } from "@/components/bencho/step-player/StepPlayer";
 import { BenchoRadioGroup } from "@/components/bencho/radio-group/BenchoRadioGroup";
 import { WakeSlider } from "@/components/bencho/wake-slider/WakeSlider";
@@ -148,10 +148,14 @@ export default function OnboardingPage() {
   };
 
   return (
-    <div className="min-h-screen text-[#112219] pb-20">
-      <PrismNav activeHref="/onboarding" />
+    <div className="min-h-screen text-[#112219] flex flex-col lg:flex-row">
+      <AppShellSidebar
+        variant="app"
+        activeId="calc"
+        userSummary={`${profile.name || "Pengguna"} · Target ${targets.targetCalories.toLocaleString("id-ID")} kkal`}
+      />
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-28 sm:pt-32">
+      <main className="flex-1 min-w-0 p-4 sm:p-8 max-w-6xl mx-auto w-full pb-20">
         {/* Header + StepPlayer */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div>
@@ -637,7 +641,7 @@ export default function OnboardingPage() {
           </div>
 
           {/* Right 5 Cols: Sticky Real-Time Nutrition Telemetry */}
-          <aside className="lg:col-span-5 lg:sticky lg:top-24 space-y-5">
+          <aside className="lg:col-span-5 lg:sticky lg:top-8 space-y-5">
             <div className="glass-card glass-hover rounded-[24px] p-6 sm:p-7">
               <div className="glass-media relative h-28 rounded-2xl mb-5 border border-white/80">
                 <img

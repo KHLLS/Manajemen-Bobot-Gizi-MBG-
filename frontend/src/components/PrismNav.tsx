@@ -6,7 +6,6 @@ import { Leaf, Menu, X } from "lucide-react";
 
 const NAV_LINKS = [
   { href: "/#fitur", label: "Fitur" },
-  { href: "/onboarding", label: "Kalkulator Gizi" },
   { href: "/app", label: "Dashboard" },
   { href: "/admin", label: "Admin" },
 ];
