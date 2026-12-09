@@ -9,6 +9,14 @@ import {
   INITIAL_MEAL_LOGS,
   UserNutritionProfile,
 } from "@/lib/nutrition";
+import {
+  fetchRemoteTodayFoodLogs,
+  fetchRemoteUserProfile,
+  generateChannelLinkOtp,
+  getSupabaseAccessToken,
+} from "@/lib/supabase/data";
+
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 
 type AssistantMsg = {
   id: string;
@@ -20,16 +28,20 @@ type AssistantMsg = {
 export default function AppAsistenPage() {
   const [profile, setProfile] = useState<UserNutritionProfile>(DEFAULT_PROFILE);
   const [chatInput, setChatInput] = useState("");
+  const [sending, setSending] = useState(false);
+  const [todayLogs, setTodayLogs] = useState(INITIAL_MEAL_LOGS);
+  const [otpInfo, setOtpInfo] = useState<{ channel: "openwa" | "telegram"; code: string; persisted: boolean } | null>(null);
   const [messages, setMessages] = useState<AssistantMsg[]>([
     {
       id: "m1",
       role: "assistant",
-      text: "Halo, total asupan contoh hari ini 1.074 kkal. Anda masih memiliki sisa ruang sekitar 776 kkal dan 60 g protein untuk makan malam.",
-      channel: "LangGraph · TKPI",
+      text: "Halo, tanyakan rekomendasi menu TKPI, konversi gramasi porsi, atau atur pengingat jadwal makan berdasarkan sisa anggaran kalori Anda.",
+      channel: "LangGraph · jev-1.14 · TKPI",
     },
   ]);
 
   useEffect(() => {
+    let active = true;
     try {
       const saved =
         window.localStorage.getItem("mbg_profile") ??
@@ -40,26 +52,47 @@ export default function AppAsistenPage() {
     } catch {
       /* abaikan error storage */
     }
+
+    fetchRemoteUserProfile()
+      .then(({ profile: remote }) => {
+        if (active && remote) setProfile(remote);
+      })
+      .catch(() => {});
+
+    fetchRemoteTodayFoodLogs()
+      .then(({ userId, logs }) => {
+        if (active && userId && logs && logs.length > 0) setTodayLogs(logs);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const targets = useMemo(() => calculateNutritionTargets(profile), [profile]);
 
   const consumed = useMemo(() => {
-    return INITIAL_MEAL_LOGS.reduce(
+    return todayLogs.reduce(
       (acc, item) => ({
         kcal: acc.kcal + item.kcal,
         proteinG: acc.proteinG + item.proteinG,
       }),
       { kcal: 0, proteinG: 0 }
     );
-  }, []);
+  }, [todayLogs]);
 
   const remainingKcal = Math.max(0, targets.targetCalories - consumed.kcal);
   const remainingProtein = Math.max(0, targets.proteinG - consumed.proteinG);
 
-  const handleSendAssistant = (promptText: string) => {
+  const handleGenerateOtp = async (channel: "openwa" | "telegram") => {
+    const res = await generateChannelLinkOtp(channel);
+    setOtpInfo({ channel, code: res.code, persisted: res.persisted });
+  };
+
+  const handleSendAssistant = async (promptText: string) => {
     const q = promptText.trim();
-    if (!q) return;
+    if (!q || sending) return;
 
     const userMsg: AssistantMsg = {
       id: `u-${Date.now()}`,
@@ -67,29 +100,69 @@ export default function AppAsistenPage() {
       text: q,
     };
 
-    const allergyNote =
-      profile.allergies.length > 0
-        ? ` (menghindari pantangan: ${profile.allergies.join(", ")})`
-        : "";
-
-    let reply = `Berdasarkan sisa anggaran ${remainingKcal} kkal dan ${remainingProtein} g protein${allergyNote}, pilih Dada Ayam Panggang (165 kkal/100g) + Tumis Kangkung + Nasi Merah porsi 100g dari data TKPI.`;
-    if (q.toLowerCase().includes("whatsapp") || q.toLowerCase().includes("wa")) {
-      reply = `Ringkasan log gizi dan pengingat makan malam siap diteruskan ke antrean webhook OpenWA pukul ${profile.preferredMealTime ?? "19:00"} WIB.`;
-    } else if (q.toLowerCase().includes("nasi")) {
-      reply = "Pengganti nasi sesuai TKPI: Ubi Jalar Rebus (86 kkal/100g) atau Nasi Merah (110 kkal/100g) untuk indeks glikemik lebih stabil.";
-    } else if (q.toLowerCase().includes("telegram")) {
-      reply = "Tautan bot Telegram memakai kode OTP 6 digit di profil Anda untuk mencatat foto dan teks makanan langsung ke tabel food_logs.";
-    }
-
-    const botMsg: AssistantMsg = {
-      id: `a-${Date.now() + 1}`,
-      role: "assistant",
-      text: reply,
-      channel: "jev-1.14 -> TKPI + OpenWA",
-    };
-
-    setMessages((prev) => [...prev, userMsg, botMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     setChatInput("");
+    setSending(true);
+
+    try {
+      const token = await getSupabaseAccessToken().catch(() => null);
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      const res = await fetch(`${API_BASE_URL}/ask`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          question: q,
+          user_context: {
+            name: profile.name || "Pengguna MBG",
+            target_kcal: targets.targetCalories,
+            remaining_kcal: remainingKcal,
+            remaining_protein_g: remainingProtein,
+            allergies: profile.allergies,
+            preferred_meal_time: profile.preferredMealTime || "19:00",
+          },
+        }),
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      const data = await res.json();
+      const toolsUsed = Array.isArray(data.tools_used) && data.tools_used.length > 0
+        ? ` · tool: ${data.tools_used.join(", ")}`
+        : "";
+      const botMsg: AssistantMsg = {
+        id: `a-${Date.now() + 1}`,
+        role: "assistant",
+        text: String(data.answer || "Permintaan diproses."),
+        channel: `FastAPI LangGraph · route: ${data.route_tier || "fast"}${toolsUsed}`,
+      };
+      setMessages((prev) => [...prev, botMsg]);
+    } catch {
+      const allergyNote =
+        profile.allergies.length > 0
+          ? ` (menghindari pantangan: ${profile.allergies.join(", ")})`
+          : "";
+
+      let fallbackReply = `Backend FastAPI (${API_BASE_URL}) sedang offline. Estimasi lokal berdasarkan sisa ${remainingKcal} kkal dan ${remainingProtein} g protein${allergyNote}: pilih Dada Ayam Panggang (165 kkal/100g) + Tumis Kangkung + Nasi Merah 100g (TKPI).`;
+      if (q.toLowerCase().includes("whatsapp") || q.toLowerCase().includes("wa")) {
+        fallbackReply = `Backend offline. Ringkasan log gizi siap dikirim ke antrean OpenWA pukul ${profile.preferredMealTime ?? "19:00"} WIB setelah backend port 8000 aktif.`;
+      }
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now() + 1}`,
+          role: "assistant",
+          text: fallbackReply,
+          channel: "Fallback Lokal (Backend port 8000 belum terhubung)",
+        },
+      ]);
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -190,8 +263,9 @@ export default function AppAsistenPage() {
               />
               <button
                 type="submit"
+                disabled={sending}
                 aria-label="Kirim pertanyaan"
-                className="min-h-[46px] px-5 rounded-xl bg-[#15803D] text-white flex items-center justify-center hover:bg-[#166534]"
+                className="min-h-[46px] px-5 rounded-xl bg-[#15803D] text-white flex items-center justify-center hover:bg-[#166534] disabled:opacity-60"
               >
                 <Send size={16} />
               </button>
@@ -234,14 +308,42 @@ export default function AppAsistenPage() {
                   Tautan WA &amp; Telegram
                 </h2>
               </div>
-              <div className="space-y-2 text-xs text-[#47554B]">
+              <div className="space-y-3 text-xs text-[#47554B]">
                 <p className="flex items-center gap-1.5 text-[#15803D] font-semibold">
                   <CheckCircle2 size={14} />
-                  <span>Siap Account Linking OTP 6 digit</span>
+                  <span>Account Linking OTP 6 digit</span>
                 </p>
-                <p className="leading-relaxed">
-                  Setelah backend FastAPI &amp; OpenWA terhubung, kirim kode OTP ke bot WhatsApp atau Telegram untuk mencatat makan langsung dari chat.
-                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleGenerateOtp("openwa")}
+                    className="min-h-[38px] px-3.5 rounded-xl bg-[#15803D] text-white font-semibold hover:bg-[#166534] transition-colors"
+                  >
+                    Buat OTP OpenWA
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleGenerateOtp("telegram")}
+                    className="min-h-[38px] px-3.5 rounded-xl border border-[#E2EAE3] bg-[#FAFCFA] text-[#112219] font-semibold hover:border-[#15803D] transition-colors"
+                  >
+                    Buat OTP Telegram
+                  </button>
+                </div>
+                {otpInfo && (
+                  <div className="p-3 rounded-xl glass-well space-y-1">
+                    <p className="font-semibold text-[#112219]">
+                      Kode {otpInfo.channel.toUpperCase()}:{" "}
+                      <span className="font-mono text-[#15803D] text-sm tracking-widest">
+                        {otpInfo.code}
+                      </span>
+                    </p>
+                    <p className="text-[11px] text-[#5C6B60]">
+                      {otpInfo.persisted
+                        ? "Tersimpan di Supabase channel_links (berlaku 5 menit)."
+                        : "Mode lokal: masuk dulu dengan Google agar OTP tersimpan di Supabase."}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           </div>

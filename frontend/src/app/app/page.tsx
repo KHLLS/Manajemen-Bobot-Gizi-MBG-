@@ -28,6 +28,13 @@ import {
   MealPeriod,
   UserNutritionProfile,
 } from "@/lib/nutrition";
+import {
+  deleteRemoteFoodLog,
+  fetchRemoteNutritionCatalog,
+  fetchRemoteTodayFoodLogs,
+  fetchRemoteUserProfile,
+  insertRemoteFoodLog,
+} from "@/lib/supabase/data";
 
 const PERIODS: ("Semua" | MealPeriod)[] = [
   "Semua",
@@ -47,6 +54,7 @@ const MEAL_IMAGE_BY_PERIOD: Record<MealPeriod, string> = {
 export default function AppDashboardPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<UserNutritionProfile>(DEFAULT_PROFILE);
+  const [catalog, setCatalog] = useState<FoodItem[]>(FOOD_CATALOG);
   const [mealLogs, setMealLogs] = useState<MealLogEntry[]>(INITIAL_MEAL_LOGS);
   const [activePeriod, setActivePeriod] = useState<"Semua" | MealPeriod>("Semua");
   const [searchQuery, setSearchQuery] = useState("");
@@ -54,6 +62,7 @@ export default function AppDashboardPage() {
   const [waterMl, setWaterMl] = useState(1500);
 
   useEffect(() => {
+    let active = true;
     try {
       const saved =
         window.localStorage.getItem("mbg_profile") ??
@@ -64,6 +73,30 @@ export default function AppDashboardPage() {
     } catch {
       /* abaikan error storage */
     }
+
+    fetchRemoteUserProfile()
+      .then(({ profile: remote }) => {
+        if (active && remote) setProfile(remote);
+      })
+      .catch(() => {});
+
+    fetchRemoteNutritionCatalog(30)
+      .then((items) => {
+        if (active && items.length > 0) setCatalog(items);
+      })
+      .catch(() => {});
+
+    fetchRemoteTodayFoodLogs()
+      .then(({ userId, logs }) => {
+        if (active && userId && logs && logs.length > 0) {
+          setMealLogs(logs);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const targets = useMemo(() => calculateNutritionTargets(profile), [profile]);
@@ -97,24 +130,25 @@ export default function AppDashboardPage() {
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return FOOD_CATALOG.slice(0, 4);
-    return FOOD_CATALOG.filter(
+    if (!q) return catalog.slice(0, 4);
+    return catalog.filter(
       (f) =>
         f.name.toLowerCase().includes(q) ||
         f.portionLabel.toLowerCase().includes(q) ||
         f.source.toLowerCase().includes(q),
     ).slice(0, 6);
-  }, [searchQuery]);
+  }, [searchQuery, catalog]);
 
   const visibleLogs = useMemo(() => {
     if (activePeriod === "Semua") return mealLogs;
     return mealLogs.filter((m) => m.period === activePeriod);
   }, [mealLogs, activePeriod]);
 
-  const handleAddFood = (food: FoodItem, period: MealPeriod = selectedPeriodForAdd) => {
+  const handleAddFood = async (food: FoodItem, period: MealPeriod = selectedPeriodForAdd) => {
     const factor = food.gramsDefault / 100;
+    const tempId = `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const newEntry: MealLogEntry = {
-      id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: tempId,
       period,
       time: new Date().toTimeString().slice(0, 5),
       name: food.name,
@@ -126,17 +160,25 @@ export default function AppDashboardPage() {
       fatG: Math.round(food.fatPer100g * factor),
     };
     setMealLogs((prev) => [newEntry, ...prev]);
+
+    const remoteId = await insertRemoteFoodLog(newEntry, food.gramsDefault).catch(() => null);
+    if (remoteId) {
+      setMealLogs((prev) =>
+        prev.map((item) => (item.id === tempId ? { ...item, id: remoteId } : item))
+      );
+    }
   };
 
   const handleRemoveLog = (id: string) => {
     setMealLogs((prev) => prev.filter((item) => item.id !== id));
+    deleteRemoteFoodLog(id).catch(() => false);
   };
 
   const handleQuickCreate = (actionId: string) => {
     if (actionId === "sarapan") {
-      handleAddFood(FOOD_CATALOG[4], "Sarapan");
+      handleAddFood(catalog[4] ?? FOOD_CATALOG[4], "Sarapan");
     } else if (actionId === "siang") {
-      handleAddFood(FOOD_CATALOG[2], "Makan Siang");
+      handleAddFood(catalog[2] ?? FOOD_CATALOG[2], "Makan Siang");
     } else if (actionId === "air") {
       setWaterMl((w) => w + 500);
     } else if (actionId === "hitung") {

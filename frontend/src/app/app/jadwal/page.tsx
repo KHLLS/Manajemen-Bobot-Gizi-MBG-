@@ -9,6 +9,10 @@ import {
   DEFAULT_PROFILE,
   UserNutritionProfile,
 } from "@/lib/nutrition";
+import {
+  fetchRemoteUserProfile,
+  saveRemoteUserProfile,
+} from "@/lib/supabase/data";
 
 type MealSlot = {
   id: string;
@@ -41,6 +45,7 @@ export default function AppJadwalPage() {
   const [calendarSynced, setCalendarSynced] = useState(false);
 
   useEffect(() => {
+    let active = true;
     try {
       const saved =
         window.localStorage.getItem("mbg_profile") ??
@@ -53,6 +58,19 @@ export default function AppJadwalPage() {
     } catch {
       /* abaikan error storage */
     }
+
+    fetchRemoteUserProfile()
+      .then(({ profile: remote }) => {
+        if (active && remote) {
+          setProfile(remote);
+          setCalendarMinutes(parseTimeToMinutes(remote.preferredMealTime));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const targets = useMemo(() => calculateNutritionTargets(profile), [profile]);
@@ -70,14 +88,16 @@ export default function AppJadwalPage() {
     setCalendarSynced(false);
   };
 
-  const handleSaveSchedule = () => {
+  const handleSaveSchedule = async () => {
+    const updated = { ...profile, preferredMealTime: formattedDinnerTime };
     try {
-      const updated = { ...profile, preferredMealTime: formattedDinnerTime };
       setProfile(updated);
       window.localStorage.setItem("mbg_profile", JSON.stringify(updated));
     } catch {
       /* abaikan error storage */
     }
+    const updatedTargets = calculateNutritionTargets(updated);
+    await saveRemoteUserProfile(updated, updatedTargets).catch(() => false);
     setCalendarSynced(true);
   };
 

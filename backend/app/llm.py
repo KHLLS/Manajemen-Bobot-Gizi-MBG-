@@ -1,0 +1,82 @@
+"""OpenCode Go chat completion client for MBG (`deepseek-v4.1-flash` and `jev-1.14`)."""
+
+from __future__ import annotations
+
+from typing import Any, Callable
+
+import httpx
+
+from .config import Settings, get_settings
+
+USER_AGENT = "mbg-nutrition/1.0"
+SESSION_HEADER = "x-opencode-session"
+CHAT_TIMEOUT_SECONDS = 90.0
+
+
+class LLMGatewayError(RuntimeError):
+    """Raised when the upstream OpenCode Go completion request fails."""
+
+
+TransportFn = Callable[[str, dict[str, Any], dict[str, str], float], dict[str, Any]]
+
+
+def _default_post_json(
+    url: str,
+    payload: dict[str, Any],
+    headers: dict[str, str],
+    timeout: float,
+) -> dict[str, Any]:
+    try:
+        with httpx.Client(timeout=timeout) as client:
+            resp = client.post(url, json=payload, headers=headers)
+            resp.raise_for_status()
+            data = resp.json()
+    except httpx.HTTPError as exc:
+        raise LLMGatewayError(f"Upstream OpenCode request failed: {exc}") from exc
+    if not isinstance(data, dict):
+        raise LLMGatewayError("Unexpected non-object JSON payload from LLM gateway")
+    return data
+
+
+def chat_completion(
+    messages: list[dict[str, Any]],
+    *,
+    tools: list[dict[str, Any]] | None = None,
+    model: str | None = None,
+    temperature: float = 0.2,
+    max_tokens: int = 1200,
+    settings: Settings | None = None,
+    transport: TransportFn | None = None,
+) -> dict[str, Any]:
+    """Send chat messages to OpenCode Go and return raw `choices[0]['message']`."""
+    cfg = settings or get_settings()
+    if not cfg.opencode_api_key:
+        raise LLMGatewayError("OPENCODE_API_KEY belum tersedia di .env atau environment.")
+
+    payload: dict[str, Any] = {
+        "model": model or cfg.opencode_model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "reasoning_effort": "none",
+    }
+    if tools:
+        payload["tools"] = tools
+
+    headers = {
+        "Authorization": f"Bearer {cfg.opencode_api_key}",
+        "Content-Type": "application/json",
+        "User-Agent": USER_AGENT,
+        SESSION_HEADER: cfg.opencode_session,
+    }
+    post = transport or _default_post_json
+    data = post(cfg.opencode_chat_url, payload, headers, CHAT_TIMEOUT_SECONDS)
+
+    try:
+        message = data["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise LLMGatewayError("Format choices[0].message tidak valid dari gateway.") from exc
+
+    if not isinstance(message, dict):
+        raise LLMGatewayError("Respons message bukan dictionary.")
+    return message

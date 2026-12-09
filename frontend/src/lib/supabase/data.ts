@@ -1,0 +1,279 @@
+"use client";
+
+import { createSupabaseBrowserClient } from "./client";
+import {
+  DEFAULT_PROFILE,
+  DietGoal,
+  FOOD_CATALOG,
+  FoodCatalogItem,
+  FoodSource,
+  MealLogEntry,
+  MealPeriod,
+  NutritionTargets,
+  UserNutritionProfile,
+} from "@/lib/nutrition";
+
+const PERIOD_TO_DB: Record<MealPeriod, string> = {
+  Sarapan: "sarapan",
+  "Makan Siang": "makan_siang",
+  Camilan: "camilan",
+  "Makan Malam": "makan_malam",
+};
+
+const DB_TO_PERIOD: Record<string, MealPeriod> = {
+  sarapan: "Sarapan",
+  makan_siang: "Makan Siang",
+  camilan: "Camilan",
+  makan_malam: "Makan Malam",
+};
+
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function mapDbGoalToUi(goal: unknown): DietGoal {
+  if (goal === "deficit" || goal === "surplus") return goal;
+  return "maintain";
+}
+
+function mapUiGoalToDb(goal: DietGoal): "deficit" | "maintenance" | "surplus" {
+  if (goal === "deficit" || goal === "surplus") return goal;
+  return "maintenance";
+}
+
+export async function getSupabaseAccessToken(): Promise<string | null> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return null;
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return session?.access_token ?? null;
+}
+
+export async function fetchRemoteUserProfile(): Promise<{
+  userId: string | null;
+  profile: UserNutritionProfile | null;
+}> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return { userId: null, profile: null };
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { userId: null, profile: null };
+
+  const { data } = await supabase
+    .from("user_profiles")
+    .select(
+      "nickname,gender,age_years,weight_kg,height_cm,activity_level,goal,allergies,dinner_reminder_time"
+    )
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (!data) {
+    return {
+      userId: user.id,
+      profile: null,
+    };
+  }
+
+  return {
+    userId: user.id,
+    profile: {
+      name: data.nickname ?? DEFAULT_PROFILE.name,
+      gender: data.gender === "female" ? "female" : "male",
+      age: Number(data.age_years ?? DEFAULT_PROFILE.age),
+      weightKg: Number(data.weight_kg ?? DEFAULT_PROFILE.weightKg),
+      heightCm: Number(data.height_cm ?? DEFAULT_PROFILE.heightCm),
+      activityFactor: Number(data.activity_level ?? DEFAULT_PROFILE.activityFactor),
+      goal: mapDbGoalToUi(data.goal),
+      allergies: Array.isArray(data.allergies) ? data.allergies : DEFAULT_PROFILE.allergies,
+      preferredMealTime: data.dinner_reminder_time ?? DEFAULT_PROFILE.preferredMealTime,
+    },
+  };
+}
+
+export async function saveRemoteUserProfile(
+  profile: UserNutritionProfile,
+  targets: NutritionTargets
+): Promise<boolean> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return false;
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+
+  const { error } = await supabase.from("user_profiles").upsert(
+    {
+      id: user.id,
+      nickname: profile.name?.trim() || "Pengguna MBG",
+      gender: profile.gender,
+      age_years: Math.round(profile.age),
+      weight_kg: Number(profile.weightKg),
+      height_cm: Number(profile.heightCm),
+      activity_level: Number(profile.activityFactor),
+      goal: mapUiGoalToDb(profile.goal),
+      bmr_kcal: targets.bmr,
+      tdee_kcal: targets.tdee,
+      target_kcal: targets.targetCalories,
+      target_protein_g: targets.proteinG,
+      target_carbs_g: targets.carbsG,
+      target_fat_g: targets.fatG,
+      target_fiber_g: targets.fiberG,
+      target_water_ml: Math.round(targets.waterL * 1000),
+      allergies: profile.allergies,
+      dinner_reminder_time: profile.preferredMealTime || "19:00",
+    },
+    { onConflict: "id" }
+  );
+
+  return !error;
+}
+
+export async function fetchRemoteNutritionCatalog(limit = 30): Promise<FoodCatalogItem[]> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return FOOD_CATALOG;
+
+  const { data, error } = await supabase
+    .from("nutrition_items")
+    .select(
+      "id,source_code,food_name,category,source,kcal_per_100g,protein_g,carbs_g,fat_g,fiber_g"
+    )
+    .order("food_name", { ascending: true })
+    .limit(limit);
+
+  if (error || !data || data.length === 0) {
+    return FOOD_CATALOG;
+  }
+
+  return data.map((row) => ({
+    id: String(row.source_code || row.id),
+    name: String(row.food_name),
+    source: (row.source === "USDA" || row.source === "OFF" ? row.source : "TKPI") as FoodSource,
+    portionLabel: "Porsi standar 100 g",
+    gramsDefault: 100,
+    kcalPer100g: Number(row.kcal_per_100g),
+    proteinPer100g: Number(row.protein_g),
+    carbsPer100g: Number(row.carbs_g),
+    fatPer100g: Number(row.fat_g),
+    fiberPer100g: Number(row.fiber_g),
+  }));
+}
+
+export async function fetchRemoteTodayFoodLogs(): Promise<{
+  userId: string | null;
+  logs: MealLogEntry[] | null;
+}> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return { userId: null, logs: null };
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { userId: null, logs: null };
+
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const { data, error } = await supabase
+    .from("food_logs")
+    .select(
+      "id,meal_type,food_name,source,portion_gram,calories_kcal,protein_g,carbs_g,fat_g,logged_at"
+    )
+    .eq("user_id", user.id)
+    .gte("logged_at", startOfDay.toISOString())
+    .order("logged_at", { ascending: false });
+
+  if (error || !data) return { userId: user.id, logs: null };
+
+  return {
+    userId: user.id,
+    logs: data.map((row) => {
+      const dt = new Date(row.logged_at);
+      return {
+        id: String(row.id),
+        period: DB_TO_PERIOD[String(row.meal_type)] ?? "Makan Siang",
+        time: `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`,
+        name: String(row.food_name),
+        portion: `${Math.round(Number(row.portion_gram))} g`,
+        source: (row.source === "USDA" || row.source === "OFF" ? row.source : "TKPI") as FoodSource,
+        kcal: Math.round(Number(row.calories_kcal)),
+        proteinG: Math.round(Number(row.protein_g)),
+        carbsG: Math.round(Number(row.carbs_g)),
+        fatG: Math.round(Number(row.fat_g)),
+      };
+    }),
+  };
+}
+
+export async function insertRemoteFoodLog(
+  entry: MealLogEntry,
+  portionGrams: number
+): Promise<string | null> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return null;
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from("food_logs")
+    .insert({
+      user_id: user.id,
+      meal_type: PERIOD_TO_DB[entry.period] ?? "makan_siang",
+      food_name: entry.name,
+      source: entry.source,
+      portion_gram: portionGrams,
+      calories_kcal: entry.kcal,
+      protein_g: entry.proteinG,
+      carbs_g: entry.carbsG,
+      fat_g: entry.fatG,
+      channel: "web",
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) return null;
+  return String(data.id);
+}
+
+export async function deleteRemoteFoodLog(id: string): Promise<boolean> {
+  if (!UUID_RE.test(id)) return false;
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return false;
+
+  const { error } = await supabase.from("food_logs").delete().eq("id", id);
+  return !error;
+}
+
+export async function generateChannelLinkOtp(channel: "openwa" | "telegram"): Promise<{
+  code: string;
+  persisted: boolean;
+}> {
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return { code, persisted: false };
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { code, persisted: false };
+
+  const { error } = await supabase.from("channel_links").upsert(
+    {
+      user_id: user.id,
+      channel,
+      link_code: code,
+      link_code_expires_at: expiresAt,
+      verified_at: null,
+    },
+    { onConflict: "user_id,channel" }
+  );
+
+  return { code, persisted: !error };
+}

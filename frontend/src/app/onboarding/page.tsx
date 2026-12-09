@@ -22,6 +22,10 @@ import {
   generateDietRecommendation,
   UserNutritionProfile,
 } from "@/lib/nutrition";
+import {
+  fetchRemoteUserProfile,
+  saveRemoteUserProfile,
+} from "@/lib/supabase/data";
 
 const ALLERGY_CHIPS = [
   "Tidak ada alergi",
@@ -56,6 +60,7 @@ export default function OnboardingPage() {
   const [allergyError, setAllergyError] = useState("");
 
   useEffect(() => {
+    let active = true;
     try {
       const saved =
         window.localStorage.getItem("mbg_profile") ??
@@ -64,6 +69,18 @@ export default function OnboardingPage() {
     } catch {
       /* abaikan bila storage dibatasi */
     }
+
+    fetchRemoteUserProfile()
+      .then(({ profile: remote }) => {
+        if (active && remote) {
+          setProfile(remote);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const targets = useMemo(() => calculateNutritionTargets(profile), [profile]);
@@ -135,12 +152,13 @@ export default function OnboardingPage() {
     });
   };
 
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
     try {
       window.localStorage.setItem("mbg_profile", JSON.stringify(profile));
     } catch {
       /* abaikan bila storage dibatasi */
     }
+    await saveRemoteUserProfile(profile, targets).catch(() => false);
     setSavedNotice(true);
     window.setTimeout(() => {
       router.push("/app");

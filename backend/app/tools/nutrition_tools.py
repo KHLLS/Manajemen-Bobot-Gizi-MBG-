@@ -1,0 +1,126 @@
+"""Explicit LangChain @tool definitions for deterministic MBG calculations and MCP actions."""
+
+from __future__ import annotations
+
+import json
+import re
+
+from langchain_core.tools import tool
+
+from ..nutrition import (
+    calculate_nutrition_targets,
+    generate_diet_recommendation,
+    scale_food_portion,
+)
+from ..supabase_client import SupabaseClient
+
+_TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+@tool
+def hitung_kebutuhan_gizi(
+    gender: str,
+    age: int,
+    weight_kg: float,
+    height_cm: float,
+    activity_factor: float = 1.55,
+    goal: str = "maintenance",
+) -> str:
+    """Hitung BMR (Mifflin-St Jeor), TDEE, IMT WHO Asia-Pasifik, serta target kalori, protein, karbohidrat, lemak, serat, dan air secara deterministik."""
+    targets = calculate_nutrition_targets(
+        gender=gender,
+        age=age,
+        weight_kg=weight_kg,
+        height_cm=height_cm,
+        activity_factor=activity_factor,
+        goal=goal,
+    )
+    recommendation = generate_diet_recommendation(
+        gender=gender,
+        age=age,
+        weight_kg=weight_kg,
+        height_cm=height_cm,
+        activity_factor=activity_factor,
+    )
+    return json.dumps(
+        {
+            "targets": targets.__dict__,
+            "bmi": recommendation["bmi"],
+            "bmi_category": recommendation["bmi_category"],
+            "ideal_weight_kg": f"{recommendation['ideal_min_kg']}-{recommendation['ideal_max_kg']}",
+            "recommended_goal": recommendation["recommended_goal"],
+        },
+        ensure_ascii=False,
+    )
+
+
+@tool
+def cari_nutrisi_pangan(query: str, limit: int = 5) -> str:
+    """Cari nilai energi dan makronutrien bahan pangan per 100 gram dari database TKPI/USDA/OFF di Supabase."""
+    safe_limit = max(1, min(10, int(limit)))
+    rows = SupabaseClient().search_nutrition_items(query, limit=safe_limit)
+    return json.dumps(
+        {"query": query, "count": len(rows), "items": rows},
+        ensure_ascii=False,
+    )
+
+
+@tool
+def hitung_porsi_makan(
+    food_name: str,
+    grams: float,
+    kcal_per_100g: float,
+    protein_g: float,
+    carbs_g: float,
+    fat_g: float,
+    fiber_g: float = 0.0,
+) -> str:
+    """Konversi komposisi nutrisi bahan pangan per 100g menjadi takaran gram aktual yang dikonsumsi user."""
+    scaled = scale_food_portion(
+        food_name=food_name,
+        grams=grams,
+        kcal_per_100g=kcal_per_100g,
+        protein_g=protein_g,
+        carbs_g=carbs_g,
+        fat_g=fat_g,
+        fiber_g=fiber_g,
+    )
+    return json.dumps(scaled, ensure_ascii=False)
+
+
+@tool
+def jadwalkan_pengingat_kalender(
+    title: str,
+    time_wib: str,
+    meal_note: str = "",
+) -> str:
+    """Validasi jam HH:MM WIB dan buat payload pengingat jadwal makan atau meal prep untuk Google Calendar MCP dan OpenWA."""
+    cleaned_time = time_wib.strip()
+    if not _TIME_RE.match(cleaned_time):
+        return json.dumps(
+            {
+                "status": "invalid_time",
+                "error": "Format jam harus HH:MM (00:00 sampai 23:59 WIB).",
+            },
+            ensure_ascii=False,
+        )
+
+    event_payload = {
+        "status": "scheduled_ready",
+        "provider": "google_calendar_mcp",
+        "title": title.strip() or "Pengingat Makan MBG",
+        "time_wib": cleaned_time,
+        "timezone": "Asia/Jakarta",
+        "meal_note": meal_note.strip(),
+    }
+    return json.dumps(event_payload, ensure_ascii=False)
+
+
+ALL_TOOLS = [
+    hitung_kebutuhan_gizi,
+    cari_nutrisi_pangan,
+    hitung_porsi_makan,
+    jadwalkan_pengingat_kalender,
+]
+
+TOOLS_BY_NAME = {tool_fn.name: tool_fn for tool_fn in ALL_TOOLS}
