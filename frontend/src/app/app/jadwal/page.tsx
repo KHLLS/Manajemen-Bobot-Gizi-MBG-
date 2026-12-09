@@ -339,7 +339,7 @@ export default function AppJadwalPage() {
                 </h2>
               </div>
               <p className="text-xs text-[#47554B] leading-relaxed">
-                Izin menulis Google Calendar (`calendar.events`) diminta terpisah saat koneksi OAuth kalender diaktifkan, sementara pengingat OpenWA &amp; Telegram mengikuti jam makan malam yang Anda simpan.
+                Izin menulis Google Calendar (`calendar.events`) diminta terpisah saat koneksi OAuth kalender diaktifkan, sementara pengingat WhatsApp &amp; Telegram mengikuti jam makan malam yang Anda simpan.
               </p>
             </div>
           </div>

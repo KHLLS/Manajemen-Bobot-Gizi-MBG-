@@ -16,7 +16,7 @@ const HERO_TICKER_ITEMS = [
   "Formula Mifflin-St Jeor",
   "Basis Data TKPI Kemenkes",
   "USDA & OpenFoodFacts",
-  "Integrasi OpenWA",
+  "Integrasi WhatsApp",
   "Bot Telegram Cepat",
   "Google Calendar MCP",
   "Memori Semantik pgvector",
@@ -409,7 +409,7 @@ export default function LandingPage() {
             </p>
             <p className="text-sm text-[#47554B] mt-2 leading-relaxed">
               Prototipe antarmuka asisten gizi personal dengan arsitektur hibrida
-              deterministik, RAG resep Indonesia, OpenWA, Telegram, dan Google Calendar.
+              deterministik, RAG resep Indonesia, WhatsApp, Telegram, dan Google Calendar.
             </p>
           </div>
 

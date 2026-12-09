@@ -203,7 +203,7 @@ export default function AppAkunPage() {
                   href="/app/asisten"
                   className="min-h-[42px] px-4 rounded-xl glass-well hover:bg-[#EBF2EC] flex items-center justify-between text-[#112219] transition-colors"
                 >
-                  <span>Tautan OTP OpenWA &amp; Telegram</span>
+                  <span>Tautan OTP WhatsApp &amp; Telegram</span>
                   <span className="text-[#15803D]">Buka</span>
                 </Link>
               </div>

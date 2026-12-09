@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BookmarkCheck, CheckCircle2, Leaf, MessageCircle, Send, Trash2 } from "lucide-react";
+import { BookmarkCheck, CheckCircle2, Leaf, MessageCircle, Send } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import {
   calculateNutritionTargets,
@@ -10,7 +10,6 @@ import {
   UserNutritionProfile,
 } from "@/lib/nutrition";
 import {
-  deleteRemoteUserMemory,
   fetchRemoteTodayFoodLogs,
   fetchRemoteUserMemories,
   fetchRemoteUserProfile,
@@ -26,12 +25,6 @@ type AssistantMsg = {
   role: "assistant" | "user";
   text: string;
   memorySavedNote?: string;
-};
-
-const MEMORY_LABELS: Record<UserMemoryItem["memoryType"], string> = {
-  preference: "Kesukaan",
-  habit: "Kebiasaan",
-  dislike: "Dihindari",
 };
 
 export default function AppAsistenPage() {
@@ -310,11 +303,6 @@ export default function AppAsistenPage() {
     }
   };
 
-  const handleDeleteMemory = async (id: string) => {
-    setMemories((prev) => prev.filter((m) => m.id !== id));
-    await deleteRemoteUserMemory(id).catch(() => false);
-  };
-
   return (
     <div className="min-h-screen text-[#112219] flex flex-col lg:flex-row">
       <AppShellSidebar
@@ -453,56 +441,16 @@ export default function AppAsistenPage() {
             </div>
 
             <div className="glass-card glass-hover rounded-[24px] p-6 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-editorial text-lg text-[#112219]">
-                  Yang Saya Ingat Tentang Anda
-                </h2>
-                <span className="text-[11px] font-semibold text-[#15803D] tabular-nums">
-                  {memories.length} catatan
-                </span>
-              </div>
-              {memories.length === 0 ? (
-                <p className="text-xs text-[#5C6B60] leading-relaxed">
-                  Belum ada catatan selera. Ceritakan makanan kesukaan, kebiasaan makan, atau bahan yang tidak disukai di chat agar saya ingat seterusnya.
-                </p>
-              ) : (
-                <ul className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                  {memories.map((mem) => (
-                    <li
-                      key={mem.id}
-                      className="p-2.5 rounded-xl glass-well flex items-start justify-between gap-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <span className="inline-block px-1.5 py-0.5 rounded bg-[#EBF2EC] text-[#15803D] text-[10px] font-semibold mb-1">
-                          {MEMORY_LABELS[mem.memoryType]}
-                        </span>
-                        <p className="text-[#112219] leading-snug">{mem.content}</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMemory(mem.id)}
-                        aria-label={`Hapus catatan ${mem.content}`}
-                        className="w-7 h-7 rounded-lg text-[#5C6B60] hover:text-[#B45309] flex items-center justify-center shrink-0"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="glass-card glass-hover rounded-[24px] p-6 space-y-3">
               <div className="flex items-center gap-2 text-[#15803D]">
                 <MessageCircle size={17} />
                 <h2 className="font-editorial text-lg text-[#112219]">
-                  Tautan WA &amp; Telegram
+                  Tautan WhatsApp &amp; Telegram
                 </h2>
               </div>
               <div className="space-y-3 text-xs text-[#47554B]">
                 <p className="flex items-center gap-1.5 text-[#15803D] font-semibold">
                   <CheckCircle2 size={14} />
-                  <span>Account Linking OTP 6 digit</span>
+                  <span>Kode Tautan OTP 6 digit</span>
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
@@ -510,7 +458,7 @@ export default function AppAsistenPage() {
                     onClick={() => handleGenerateOtp("openwa")}
                     className="min-h-[38px] px-3.5 rounded-xl bg-[#15803D] text-white font-semibold hover:bg-[#166534] transition-colors"
                   >
-                    Buat OTP OpenWA
+                    Buat OTP WhatsApp
                   </button>
                   <button
                     type="button"
@@ -523,15 +471,15 @@ export default function AppAsistenPage() {
                 {otpInfo && (
                   <div className="p-3 rounded-xl glass-well space-y-1">
                     <p className="font-semibold text-[#112219]">
-                      Kode {otpInfo.channel.toUpperCase()}:{" "}
+                      Kode {otpInfo.channel === "openwa" ? "WhatsApp" : "Telegram"}:{" "}
                       <span className="font-mono text-[#15803D] text-sm tracking-widest">
                         {otpInfo.code}
                       </span>
                     </p>
                     <p className="text-[11px] text-[#5C6B60]">
                       {otpInfo.persisted
-                        ? "Tersimpan di Supabase channel_links (berlaku 5 menit)."
-                        : "Mode lokal: masuk dulu dengan Google agar OTP tersimpan di Supabase."}
+                        ? "Tersimpan di akun Anda (berlaku 5 menit)."
+                        : "Mode lokal: masuk dulu dengan Google agar OTP tersimpan."}
                     </p>
                   </div>
                 )}

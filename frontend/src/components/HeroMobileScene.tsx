@@ -198,7 +198,7 @@ export function HeroMobileScene() {
             <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-white/75">
               <span className="text-[11px] font-semibold text-[#112219] flex items-center gap-1.5">
                 <CalendarCheck size={13} className="text-[#15803D]" />
-                <span>Webhook OpenWA &amp; Calendar</span>
+                <span>WhatsApp &amp; Google Calendar</span>
               </span>
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#15803D]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
@@ -263,7 +263,7 @@ export function HeroMobileScene() {
             </span>
             <div>
               <p className="text-[11px] font-medium text-[#5C6B60]">
-                OpenWA &amp; Google Calendar
+                WhatsApp &amp; Google Calendar
               </p>
               <p className="text-xs font-semibold text-[#112219] tabular-nums">
                 Pengingat makan malam 19:00 WIB
