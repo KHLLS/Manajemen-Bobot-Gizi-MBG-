@@ -7,7 +7,6 @@ import { Leaf, Menu, X } from "lucide-react";
 const NAV_LINKS = [
   { href: "/#fitur", label: "Fitur" },
   { href: "/app", label: "Dashboard" },
-  { href: "/admin", label: "Admin" },
 ];
 
 export function PrismNav({ activeHref }: { activeHref?: string }) {

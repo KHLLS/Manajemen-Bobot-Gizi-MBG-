@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   Activity,
   Calculator,
@@ -27,8 +28,8 @@ type ShellNavItem = {
 const APP_ITEMS: ShellNavItem[] = [
   { id: "dashboard", label: "Dashboard Harian", href: "/app", icon: "dashboard" },
   { id: "calc", label: "Ubah Profil & Target", href: "/onboarding", icon: "calc" },
-  { id: "calendar", label: "Jadwal Makan", href: "/app#kalender", icon: "calendar" },
-  { id: "wa", label: "Asisten MBG", href: "/app#asisten", icon: "wa", badge: "WA/TG" },
+  { id: "calendar", label: "Jadwal Makan", href: "/app/jadwal", icon: "calendar" },
+  { id: "wa", label: "Asisten MBG", href: "/app/asisten", icon: "wa", badge: "WA/TG" },
   { id: "admin", label: "Panel Admin", href: "/admin", icon: "admin" },
 ];
 
@@ -69,8 +70,34 @@ export function AppShellSidebar({
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
 
-  const items = variant === "admin" ? ADMIN_ITEMS : APP_ITEMS;
+  useEffect(() => {
+    let active = true;
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!active || !user) return;
+      const { data: profile } = await supabase
+        .from("user_profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (active && profile?.role === "admin") {
+        setIsAdmin(true);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const items =
+    variant === "admin"
+      ? ADMIN_ITEMS
+      : APP_ITEMS.filter((item) => item.id !== "admin" || isAdmin);
 
   useEffect(() => {
     if (!drawerOpen) return;

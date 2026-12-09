@@ -4,13 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
-  CalendarPlus,
-  CheckCircle2,
+  ArrowRight,
+  CalendarDays,
   Droplets,
-  Leaf,
   MessageCircle,
   Plus,
-  Send,
   Trash2,
 } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
@@ -19,7 +17,6 @@ import { Create } from "@/components/bencho/liq-create/Create";
 import { ContextMeter, MeterKind } from "@/components/bencho/context-meter/ContextMeter";
 import { StackedBars } from "@/components/bencho/stacked-bars/StackedBars";
 import { Checklist } from "@/components/bencho/checklist/Checklist";
-import { Scrub } from "@/components/bencho/time-scrubber/Scrub";
 import { ToastStack } from "@/components/bencho/toast-stack/ToastStack";
 import {
   calculateNutritionTargets,
@@ -47,13 +44,6 @@ const MEAL_IMAGE_BY_PERIOD: Record<MealPeriod, string> = {
   Camilan: "/images/meal-prep-fresh.jpg",
 };
 
-type AssistantMsg = {
-  id: string;
-  role: "assistant" | "user";
-  text: string;
-  channel?: string;
-};
-
 export default function AppDashboardPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<UserNutritionProfile>(DEFAULT_PROFILE);
@@ -62,17 +52,6 @@ export default function AppDashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPeriodForAdd, setSelectedPeriodForAdd] = useState<MealPeriod>("Makan Malam");
   const [waterMl, setWaterMl] = useState(1500);
-  const [calendarMinutes, setCalendarMinutes] = useState(1140); // 19:00 WIB
-  const [calendarSynced, setCalendarSynced] = useState(false);
-  const [chatInput, setChatInput] = useState("");
-  const [messages, setMessages] = useState<AssistantMsg[]>([
-    {
-      id: "m1",
-      role: "assistant",
-      text: "Halo Nadya, total asupan hari ini baru 1.074 kkal. Kamu masih punya sisa ruang sekitar 776 kkal dan 60 g protein untuk makan malam.",
-      channel: "LangGraph · TKPI",
-    },
-  ]);
 
   useEffect(() => {
     try {
@@ -164,40 +143,6 @@ export default function AppDashboardPage() {
       router.push("/onboarding");
     }
   };
-
-  const handleSendAssistant = (promptText: string) => {
-    const q = promptText.trim();
-    if (!q) return;
-    const userMsg: AssistantMsg = {
-      id: `u-${Date.now()}`,
-      role: "user",
-      text: q,
-    };
-
-    const remainingProtein = Math.max(0, targets.proteinG - consumed.proteinG);
-    let reply = `Berdasarkan sisa anggaran ${remainingKcal} kkal dan ${remainingProtein} g protein, pilih Dada Ayam Panggang (165 kkal/100g) + Tumis Kangkung + Nasi Merah porsi 100g dari data TKPI.`;
-    if (q.toLowerCase().includes("whatsapp") || q.toLowerCase().includes("wa")) {
-      reply = `Ringkasan log gizi dan pengingat makan malam siap diteruskan ke antrean webhook OpenWA pukul ${formattedCalendarTime} WIB.`;
-    } else if (q.toLowerCase().includes("nasi")) {
-      reply = `Pengganti nasi sesuai TKPI: Ubi Jalar Rebus (86 kkal/100g) atau Nasi Merah (110 kkal/100g) untuk indeks glikemik lebih stabil.`;
-    }
-
-    const botMsg: AssistantMsg = {
-      id: `a-${Date.now() + 1}`,
-      role: "assistant",
-      text: reply,
-      channel: "jev-1.14 -> TKPI + OpenWA",
-    };
-
-    setMessages((prev) => [...prev, userMsg, botMsg]);
-    setChatInput("");
-  };
-
-  const formattedCalendarTime = useMemo(() => {
-    const h = Math.floor(calendarMinutes / 60) % 24;
-    const m = calendarMinutes % 60;
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-  }, [calendarMinutes]);
 
   const circumference = 2 * Math.PI * 38;
   const dashOffset = circumference - (circumference * progressPct) / 100;
@@ -451,7 +396,7 @@ export default function AppDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
                   <h2 className="font-editorial text-2xl text-[#112219]">
-                    Jadwal & Log Makan Hari Ini
+                    Log Makan Hari Ini
                   </h2>
                   <p className="text-xs text-[#5C6B60]">
                     Tambah menu dari TKPI atau hapus entri untuk menguji empty state.
@@ -567,8 +512,12 @@ export default function AppDashboardPage() {
               )}
             </div>
 
+          </div>
+
+          {/* Right 5 Cols: Checklist + Shortcut Cards + ToastStack */}
+          <div className="lg:col-span-5 space-y-6">
             {/* Daily Habits Bencho Checklist */}
-            <div className="glass-card glass-hover rounded-[24px] p-6 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="glass-card glass-hover rounded-[24px] p-6 space-y-5">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[#15803D]">
                   Target Perilaku Harian
@@ -576,9 +525,9 @@ export default function AppDashboardPage() {
                 <h2 className="font-editorial text-2xl text-[#112219] mt-1">
                   Checklist Kebiasaan Baik
                 </h2>
-                <p className="text-xs text-[#47554B] mt-1.5 max-w-xs leading-relaxed">
+                <p className="text-xs text-[#47554B] mt-1.5 leading-relaxed">
                   Centang kebiasaan harian untuk menjaga konsistensi defisit dan asupan
-                  serat sebelum pengingat WhatsApp sore tiba.
+                  serat sepanjang hari.
                 </p>
               </div>
               <Checklist
@@ -591,150 +540,62 @@ export default function AppDashboardPage() {
                 placeholder="Kebiasaan baru..."
               />
             </div>
-          </div>
 
-          {/* Right 5 Cols: Assistant + Google Calendar Scrub + ToastStack */}
-          <div className="lg:col-span-5 space-y-6">
-            {/* Asisten SajiGizi */}
-            <div
-              id="asisten"
-              className="glass-card glass-hover rounded-[24px] p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-9 h-9 rounded-full bg-[#EBF2EC] text-[#15803D] flex items-center justify-center">
-                    <Leaf size={17} />
+            {/* Dedicated Feature Shortcuts */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+              <Link
+                href="/app/jadwal"
+                className="glass-card glass-hover rounded-[24px] p-5 flex items-center justify-between gap-3 group"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-[#EBF2EC] text-[#15803D] flex items-center justify-center shrink-0">
+                    <CalendarDays size={18} />
                   </span>
                   <div>
-                    <h2 className="font-editorial text-xl text-[#112219] leading-none">
-                      Asisten MBG
-                    </h2>
-                    <p className="text-[11px] text-[#5C6B60] mt-1">
-                      Tersambung OpenWA &amp; Bot Telegram
+                    <p className="text-sm font-semibold text-[#112219]">
+                      Jadwal Makan &amp; Calendar
+                    </p>
+                    <p className="text-xs text-[#5C6B60]">
+                      Atur jam pengingat harian ke Google Calendar
                     </p>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold">
-                  Prototipe UI
-                </span>
-              </div>
-
-              <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
-                {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`p-3.5 rounded-2xl text-xs leading-relaxed ${
-                      m.role === "assistant"
-                        ? "bg-[#F3F7F4] text-[#112219] border border-[#E2EAE3]"
-                        : "bg-[#112219] text-white ml-6"
-                    }`}
-                  >
-                    <p>{m.text}</p>
-                    {m.channel && (
-                      <p className="mt-1.5 text-[10px] font-semibold text-[#15803D]">
-                        {m.channel}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {/* Quick Suggestions */}
-              <div className="flex flex-wrap gap-1.5">
-                {[
-                  "Menu malam tinggi protein",
-                  "Pengganti nasi TKPI",
-                  "Kirim ringkasan ke WhatsApp",
-                ].map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => handleSendAssistant(chip)}
-                    className="min-h-[34px] px-3 rounded-full bg-[#FAFCFA] border border-[#E2EAE3] text-[11px] font-medium text-[#47554B] hover:border-[#15803D] hover:text-[#112219]"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleSendAssistant(chatInput);
-                }}
-                className="flex gap-2"
-              >
-                <input
-                  type="text"
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Tanya menu, kalori, atau ubah jadwal..."
-                  aria-label="Kirim pesan ke asisten MBG"
-                  className="flex-1 min-h-[44px] px-3.5 rounded-xl border border-[#E2EAE3] bg-[#FAFCFA] text-xs"
+                <ArrowRight
+                  size={16}
+                  className="text-[#5C6B60] group-hover:text-[#15803D] shrink-0 transition-colors"
                 />
-                <button
-                  type="submit"
-                  aria-label="Kirim pertanyaan"
-                  className="min-h-[44px] px-4 rounded-xl bg-[#15803D] text-white flex items-center justify-center hover:bg-[#166534]"
-                >
-                  <Send size={15} />
-                </button>
-              </form>
-            </div>
+              </Link>
 
-            {/* Google Calendar Time Scrubber */}
-            <div
-              id="kalender"
-              className="glass-card glass-hover rounded-[24px] p-6 flex flex-col items-center gap-4"
-            >
-              <div className="w-full flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
-                    Google Calendar
-                  </p>
-                  <h2 className="font-editorial text-xl text-[#112219]">
-                    Pengingat Makan Malam
-                  </h2>
-                </div>
-                <MessageCircle size={17} className="text-[#15803D]" />
-              </div>
-
-              <Scrub
-                format="24h"
-                step="15"
-                start={calendarMinutes}
-                onMinutesChange={(m) => {
-                  setCalendarMinutes(m);
-                  setCalendarSynced(false);
-                }}
-              />
-
-              <button
-                type="button"
-                onClick={() => setCalendarSynced(true)}
-                className="w-full min-h-[44px] px-4 rounded-xl bg-[#112219] text-white text-xs font-semibold hover:bg-[#1C3729] transition-colors inline-flex items-center justify-center gap-2 tabular-nums"
+              <Link
+                href="/app/asisten"
+                className="glass-card glass-hover rounded-[24px] p-5 flex items-center justify-between gap-3 group"
               >
-                <CalendarPlus size={15} />
-                <span>Jadwalkan Makan Malam ({formattedCalendarTime} WIB)</span>
-              </button>
-
-              {calendarSynced && (
-                <p className="text-xs font-medium text-[#15803D] flex items-center gap-1.5">
-                  <CheckCircle2 size={14} />
-                  <span>Pengingat pukul {formattedCalendarTime} WIB ditandai siap sinkron.</span>
-                </p>
-              )}
+                <div className="flex items-center gap-3">
+                  <span className="w-10 h-10 rounded-xl bg-[#EBF2EC] text-[#15803D] flex items-center justify-center shrink-0">
+                    <MessageCircle size={18} />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-[#112219]">
+                      Asisten MBG (WA &amp; Telegram)
+                    </p>
+                    <p className="text-xs text-[#5C6B60]">
+                      Tanya rekomendasi menu dari sisa kalori Anda
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight
+                  size={16}
+                  className="text-[#5C6B60] group-hover:text-[#15803D] shrink-0 transition-colors"
+                />
+              </Link>
             </div>
 
             {/* ToastStack Notifications */}
             <div className="glass-card glass-hover rounded-[24px] p-6 flex flex-col items-center gap-3">
               <div className="w-full flex items-center justify-between">
                 <h2 className="font-editorial text-xl text-[#112219]">
-                  Notifikasi & Peringatan
+                  Notifikasi &amp; Peringatan
                 </h2>
-                <Link href="/admin" className="text-xs font-semibold text-[#15803D] hover:underline">
-                  Log Admin
-                </Link>
               </div>
               <ToastStack />
             </div>
