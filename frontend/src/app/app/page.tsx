@@ -200,7 +200,7 @@ export default function AppDashboardPage() {
       <main className="flex-1 min-w-0 p-4 sm:p-8 max-w-7xl mx-auto w-full space-y-7">
         {/* Top Bar */}
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-widest text-[#15803D]">
               Workspace Gizi Harian
             </p>
@@ -215,7 +215,7 @@ export default function AppDashboardPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="app-header-actions flex items-center justify-end gap-2.5 shrink-0 ml-auto flex-nowrap">
             <Seek
               width={230}
               value={searchQuery}

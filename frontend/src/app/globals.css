@@ -202,6 +202,15 @@
 .glass-media:hover img {
   transform: scale(1.045);
 }
+
+.app-header-actions .sek-stage {
+  width: auto;
+  justify-items: end;
+}
+
+.app-header-actions .crt-stage {
+  width: 148px;
+}
 }
 
 .mbg-route-comet {

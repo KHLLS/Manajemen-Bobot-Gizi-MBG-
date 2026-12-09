@@ -11,8 +11,10 @@ import {
   Database,
   LayoutDashboard,
   Leaf,
+  LogOut,
   Menu,
   MessageCircle,
+  Settings,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -21,7 +23,7 @@ type ShellNavItem = {
   id: string;
   label: string;
   href: string;
-  icon: "dashboard" | "calc" | "calendar" | "wa" | "admin" | "dataset" | "audit";
+  icon: "dashboard" | "calc" | "calendar" | "wa" | "account" | "admin" | "dataset" | "audit";
   badge?: string;
 };
 
@@ -30,6 +32,7 @@ const APP_ITEMS: ShellNavItem[] = [
   { id: "calc", label: "Ubah Profil & Target", href: "/onboarding", icon: "calc" },
   { id: "calendar", label: "Jadwal Makan", href: "/app/jadwal", icon: "calendar" },
   { id: "wa", label: "Asisten MBG", href: "/app/asisten", icon: "wa", badge: "WA/TG" },
+  { id: "account", label: "Pengaturan Akun", href: "/app/akun", icon: "account" },
   { id: "admin", label: "Panel Admin", href: "/admin", icon: "admin" },
 ];
 
@@ -50,6 +53,8 @@ function NavIcon({ kind }: { kind: ShellNavItem["icon"] }) {
       return <CalendarDays size={17} strokeWidth={1.9} />;
     case "wa":
       return <MessageCircle size={17} strokeWidth={1.9} />;
+    case "account":
+      return <Settings size={17} strokeWidth={1.9} />;
     case "dataset":
       return <Database size={17} strokeWidth={1.9} />;
     case "audit":
@@ -191,11 +196,22 @@ export function AppShellSidebar({
               </nav>
             </div>
 
-            <div className="p-3.5 rounded-2xl glass-well text-xs text-[#47554B]">
-              <p className="font-semibold text-[#112219] mb-0.5">
-                {variant === "admin" ? "Mode Admin Console" : "Profil Aktif"}
-              </p>
-              <p>{userSummary ?? "Defisit Sehat · TKPI + USDA"}</p>
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-2xl glass-well text-xs text-[#47554B]">
+                <p className="font-semibold text-[#112219] mb-0.5">
+                  {variant === "admin" ? "Mode Admin Console" : "Profil Aktif"}
+                </p>
+                <p>{userSummary ?? "Defisit Sehat · TKPI + USDA"}</p>
+              </div>
+              <form action="/auth/signout" method="post">
+                <button
+                  type="submit"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-[#E2EAE3] bg-white hover:bg-[#FEF2F2] hover:border-[#FECACA] text-[#47554B] hover:text-[#991B1B] text-sm font-medium flex items-center justify-center gap-2 transition-colors"
+                >
+                  <LogOut size={16} strokeWidth={1.9} aria-hidden="true" />
+                  <span>Keluar</span>
+                </button>
+              </form>
             </div>
           </aside>
         </div>
@@ -278,19 +294,35 @@ export function AppShellSidebar({
           </nav>
         </div>
 
-        {!collapsed && (
-          <div className="p-3.5 rounded-2xl glass-well text-xs text-[#47554B]">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
-              <span className="font-semibold text-[#112219]">
-                {variant === "admin" ? "Supabase & OpenWA" : "Target Harian Aktif"}
-              </span>
+        <div className="space-y-3">
+          {!collapsed && (
+            <div className="p-3.5 rounded-2xl glass-well text-xs text-[#47554B]">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
+                <span className="font-semibold text-[#112219]">
+                  {variant === "admin" ? "Supabase & OpenWA" : "Target Harian Aktif"}
+                </span>
+              </div>
+              <p className="leading-relaxed">
+                {userSummary ?? "Mifflin-St Jeor + Data TKPI Kemkes"}
+              </p>
             </div>
-            <p className="leading-relaxed">
-              {userSummary ?? "Mifflin-St Jeor + Data TKPI Kemkes"}
-            </p>
-          </div>
-        )}
+          )}
+
+          <form action="/auth/signout" method="post">
+            <button
+              type="submit"
+              title={collapsed ? "Keluar" : undefined}
+              aria-label="Keluar dari akun"
+              className={`w-full min-h-[42px] rounded-xl border border-[#E2EAE3] bg-white hover:bg-[#FEF2F2] hover:border-[#FECACA] text-[#47554B] hover:text-[#991B1B] text-sm font-medium flex items-center transition-colors ${
+                collapsed ? "justify-center px-0" : "justify-start gap-2.5 px-3"
+              }`}
+            >
+              <LogOut size={16} strokeWidth={1.9} aria-hidden="true" />
+              {!collapsed && <span>Keluar</span>}
+            </button>
+          </form>
+        </div>
       </aside>
     </>
   );
