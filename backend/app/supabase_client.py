@@ -436,6 +436,50 @@ class SupabaseClient:
         except httpx.HTTPError:
             return False
 
+    def insert_food_log(
+        self,
+        *,
+        user_id: str,
+        food_name: str,
+        grams: float,
+        calories_kcal: float,
+        protein_g: float,
+        carbs_g: float,
+        fat_g: float,
+        meal_type: str = "makan_malam",
+        channel: str = "web",
+        user_jwt: str | None = None,
+    ) -> bool:
+        """Persist a food intake entry logged by the assistant into public.food_logs."""
+        if not self.configured or not user_id or not food_name.strip():
+            return False
+
+        mt = meal_type if meal_type in {"sarapan", "makan_siang", "camilan", "makan_malam"} else "makan_malam"
+        ch = channel if channel in {"web", "openwa", "telegram", "mcp"} else "web"
+        headers = self._headers(use_service_role=not bool(user_jwt), user_jwt=user_jwt)
+        payload = {
+            "user_id": user_id,
+            "meal_type": mt,
+            "food_name": food_name.strip()[:160],
+            "source": "MANUAL",
+            "portion_gram": round(max(1.0, float(grams)), 2),
+            "calories_kcal": round(max(0.0, float(calories_kcal)), 2),
+            "protein_g": round(max(0.0, float(protein_g)), 2),
+            "carbs_g": round(max(0.0, float(carbs_g)), 2),
+            "fat_g": round(max(0.0, float(fat_g)), 2),
+            "channel": ch,
+        }
+        try:
+            with httpx.Client(timeout=8.0) as client:
+                resp = client.post(
+                    f"{self.settings.supabase_rest_url}/food_logs",
+                    headers=headers,
+                    json=payload,
+                )
+            return resp.status_code < 400
+        except httpx.HTTPError:
+            return False
+
     def search_nutrition_hybrid(self, query: str, limit: int = 8) -> list[dict[str, Any]]:
         """Query pgvector+tsvector RPC on Supabase; falls back to ilike if unavailable."""
         # shortcut: falls back to ilike until backend/sql/002_hybrid_search_and_storage.sql is applied

@@ -55,6 +55,7 @@ class AgentState(TypedDict):
     route_tier: str
     tools_used: list[str]
     new_memories: list[dict[str, str]]
+    logged_foods: list[dict[str, Any]]
     iterations: int
     final_answer: str
 
@@ -105,7 +106,8 @@ def _build_system_prompt(ctx: dict[str, Any]) -> str:
         "2) DILARANG membuat tabel Markdown menggunakan garis vertikal (|---|). Selalu sajikan poin atau pilihan menu memakai paragraf singkat dan daftar bullet (`- `) dengan baris baru agar mudah dibaca di chat. "
         "3) Jangan memakai karakter em-dash. "
         "4) Hitung semua angka kalori, porsi, dan jadwal secara akurat di balik layar dengan tool (`cari_nutrisi_pangan`, `hitung_porsi_makan`, `hitung_kebutuhan_gizi`, `jadwalkan_pengingat_kalender`). "
-        "5) Setiap kali pengguna menyebut selera, makanan kesukaan, kebiasaan makan, atau hal yang tidak disukai (misalnya suka ikan bakar, tidak suka pedas, biasa makan jam tertentu), WAJIB panggil tool `catat_preferensi_user` agar Anda mengingatnya di sesi berikutnya, lalu sapa atau akui preferensi tersebut dengan natural."
+        "5) Setiap kali pengguna menyebut selera, nama panggilan, makanan kesukaan, kebiasaan makan, atau hal yang tidak disukai (misalnya suka ikan bakar, tidak suka hambar, tidak suka pedas), WAJIB panggil tool `catat_preferensi_user` agar Anda mengingatnya di sesi berikutnya, lalu sapa dengan natural. "
+        "6) Setiap kali pengguna mengatakan baru saja makan sesuatu atau meminta mencatat/memperbarui kalori yang baru dimakan (termasuk bila makanannya disebut pada pesan sebelumnya di percakapan ini), WAJIB panggil tool `catat_makan_harian` untuk mencatatnya ke log harian, lalu sampaikan angka sisa kalori dan sisa protein terbaru hasil tool tersebut."
     )
 
 
@@ -250,9 +252,12 @@ def build_nutrition_graph(
         new_messages = list(state["messages"])
         tools_used = list(state.get("tools_used", []))
         new_memories = list(state.get("new_memories", []))
+        logged_foods = list(state.get("logged_foods", []))
         ctx = state.get("user_context") or {}
         user_id = str(ctx.get("user_id") or "").strip()
         user_jwt = str(ctx.get("user_jwt") or "").strip() or None
+        running_rem_kcal = float(ctx.get("remaining_kcal", 1850))
+        running_rem_pro = float(ctx.get("remaining_protein_g", 60))
 
         for tc in tool_calls:
             fn_obj = tc.get("function") or {}
@@ -286,6 +291,30 @@ def build_nutrition_graph(
                                         content=mem_content,
                                         user_jwt=user_jwt,
                                     )
+                    elif name == "catat_makan_harian":
+                        parsed_food = _extract_json_object(result_text)
+                        if parsed_food and parsed_food.get("status") == "food_logged":
+                            running_rem_kcal = max(0.0, running_rem_kcal - float(parsed_food.get("calories_kcal", 0)))
+                            running_rem_pro = max(0.0, running_rem_pro - float(parsed_food.get("protein_g", 0)))
+                            persisted = False
+                            if user_id and cfg.supabase_url:
+                                persisted = SupabaseClient(cfg).insert_food_log(
+                                    user_id=user_id,
+                                    food_name=str(parsed_food["food_name"]),
+                                    grams=float(parsed_food["grams"]),
+                                    calories_kcal=float(parsed_food["calories_kcal"]),
+                                    protein_g=float(parsed_food["protein_g"]),
+                                    carbs_g=float(parsed_food.get("carbs_g", 0.0)),
+                                    fat_g=float(parsed_food.get("fat_g", 0.0)),
+                                    meal_type=str(parsed_food.get("meal_type", "makan_malam")),
+                                    channel=str(ctx.get("channel") or "web"),
+                                    user_jwt=user_jwt,
+                                )
+                            parsed_food["persisted"] = persisted
+                            parsed_food["updated_remaining_kcal"] = round(running_rem_kcal)
+                            parsed_food["updated_remaining_protein_g"] = round(running_rem_pro)
+                            logged_foods.append(parsed_food)
+                            result_text = json.dumps(parsed_food, ensure_ascii=False)
                 except Exception as exc:
                     result_text = json.dumps({"error": f"Gagal menjalankan {name}: {exc}"})
 
@@ -302,6 +331,7 @@ def build_nutrition_graph(
             "messages": new_messages,
             "tools_used": tools_used,
             "new_memories": new_memories,
+            "logged_foods": logged_foods,
             "iterations": state.get("iterations", 0) + 1,
         }
 
@@ -335,6 +365,7 @@ def build_nutrition_graph(
 def run_nutrition_agent(
     question: str,
     *,
+    history: list[dict[str, Any]] | None = None,
     user_context: dict[str, Any] | None = None,
     settings: Settings | None = None,
     transport: TransportFn | None = None,
@@ -342,15 +373,23 @@ def run_nutrition_agent(
     """Run one turn of the compiled MBG LangGraph workflow and return answer plus trace metadata."""
     started = time.perf_counter()
     app = build_nutrition_graph(settings=settings, transport=transport)
+    prior_messages = [
+        {"role": str(m["role"]), "content": str(m["content"]).strip()[:1500]}
+        for m in (history or [])[-10:]
+        if isinstance(m, dict)
+        and m.get("role") in {"user", "assistant"}
+        and str(m.get("content") or "").strip()
+    ]
     result = app.invoke(
         {
-            "messages": [{"role": "user", "content": question}],
+            "messages": [*prior_messages, {"role": "user", "content": question}],
             "user_context": user_context or {},
             "gate_allowed": True,
             "gate_reason": "",
             "route_tier": "fast",
             "tools_used": [],
             "new_memories": [],
+            "logged_foods": [],
             "iterations": 0,
             "final_answer": "",
         }
@@ -376,5 +415,6 @@ def run_nutrition_agent(
         "route_tier": route_tier,
         "tools_used": tools_used,
         "new_memories": result.get("new_memories", []),
+        "logged_foods": result.get("logged_foods", []),
         "iterations": result.get("iterations", 0),
     }

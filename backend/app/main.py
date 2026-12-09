@@ -58,6 +58,7 @@ class CalculateNutritionRequest(BaseModel):
 
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000)
+    history: list[dict[str, Any]] = Field(default_factory=list)
     user_context: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -220,6 +221,7 @@ def ask_assistant(
     ctx = _resolve_ask_context(payload, authorization)
     return run_nutrition_agent(
         payload.question,
+        history=payload.history,
         user_context=ctx,
     )
 
@@ -232,13 +234,18 @@ def ask_assistant_stream(
     ctx = _resolve_ask_context(payload, authorization)
 
     def _generate():
-        result = run_nutrition_agent(payload.question, user_context=ctx)
+        result = run_nutrition_agent(
+            payload.question,
+            history=payload.history,
+            user_context=ctx,
+        )
         yield _sse_event(
             "meta",
             {
                 "route_tier": result.get("route_tier", "fast"),
                 "tools_used": result.get("tools_used", []),
                 "new_memories": result.get("new_memories", []),
+                "logged_foods": result.get("logged_foods", []),
             },
         )
         answer = str(result.get("answer") or "")

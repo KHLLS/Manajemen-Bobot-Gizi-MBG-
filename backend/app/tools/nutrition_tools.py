@@ -139,12 +139,47 @@ def catat_preferensi_user(
     )
 
 
+@tool
+def catat_makan_harian(
+    food_name: str,
+    grams: float,
+    calories_kcal: float,
+    protein_g: float,
+    carbs_g: float = 0.0,
+    fat_g: float = 0.0,
+    meal_type: str = "makan_malam",
+) -> str:
+    """Catat makanan yang sudah dimakan user ke log harian dan perbarui sisa kalori serta protein. meal_type wajib salah satu dari: sarapan, makan_siang, camilan, makan_malam."""
+    cleaned_name = food_name.strip()[:160]
+    if not cleaned_name:
+        return json.dumps({"status": "ignored", "reason": "Nama makanan kosong."}, ensure_ascii=False)
+
+    mt = meal_type.strip().lower().replace(" ", "_")
+    if mt not in {"sarapan", "makan_siang", "camilan", "makan_malam"}:
+        mt = "makan_malam"
+
+    return json.dumps(
+        {
+            "status": "food_logged",
+            "food_name": cleaned_name,
+            "grams": round(max(1.0, float(grams)), 1),
+            "calories_kcal": round(max(0.0, float(calories_kcal)), 1),
+            "protein_g": round(max(0.0, float(protein_g)), 1),
+            "carbs_g": round(max(0.0, float(carbs_g)), 1),
+            "fat_g": round(max(0.0, float(fat_g)), 1),
+            "meal_type": mt,
+        },
+        ensure_ascii=False,
+    )
+
+
 ALL_TOOLS = [
     hitung_kebutuhan_gizi,
     cari_nutrisi_pangan,
     hitung_porsi_makan,
     jadwalkan_pengingat_kalender,
     catat_preferensi_user,
+    catat_makan_harian,
 ]
 
 TOOLS_BY_NAME = {tool_fn.name: tool_fn for tool_fn in ALL_TOOLS}

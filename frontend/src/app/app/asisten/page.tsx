@@ -118,6 +118,11 @@ export default function AppAsistenPage() {
       text: q,
     };
 
+    const historyPayload = messages
+      .filter((m) => m.text.trim().length > 0)
+      .slice(-10)
+      .map((m) => ({ role: m.role, content: m.text }));
+
     const streamBotId = `a-${Date.now() + 1}`;
     setMessages((prev) => [...prev, userMsg, { id: streamBotId, role: "assistant", text: "" }]);
     setChatInput("");
@@ -145,6 +150,42 @@ export default function AppAsistenPage() {
       ]);
     };
 
+    const refreshLoggedFoods = async (
+      logged: Array<{
+        food_name?: string;
+        grams?: number;
+        calories_kcal?: number;
+        protein_g?: number;
+        carbs_g?: number;
+        fat_g?: number;
+      }>
+    ) => {
+      if (logged.length === 0) return;
+      const { userId: uid, logs } = await fetchRemoteTodayFoodLogs().catch(() => ({
+        userId: null,
+        logs: null,
+      }));
+      if (uid && logs && logs.length > 0) {
+        setTodayLogs(logs);
+        return;
+      }
+      setTodayLogs((prev) => [
+        ...logged.map((item, idx) => ({
+          id: `chat-log-${Date.now()}-${idx}`,
+          period: "Makan Malam" as const,
+          time: new Date().toTimeString().slice(0, 5),
+          name: String(item.food_name || "Menu Harian"),
+          portion: `${Math.round(Number(item.grams || 100))} g`,
+          source: "MANUAL" as const,
+          kcal: Math.round(Number(item.calories_kcal || 0)),
+          proteinG: Math.round(Number(item.protein_g || 0)),
+          carbsG: Math.round(Number(item.carbs_g || 0)),
+          fatG: Math.round(Number(item.fat_g || 0)),
+        })),
+        ...prev,
+      ]);
+    };
+
     try {
       const token = await getSupabaseAccessToken().catch(() => null);
       const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -152,6 +193,7 @@ export default function AppAsistenPage() {
 
       const bodyPayload = JSON.stringify({
         question: q,
+        history: historyPayload,
         user_context: {
           user_id: userId,
           name: profile.name || "Anda",
@@ -201,15 +243,18 @@ export default function AppAsistenPage() {
             } else if (eventName === "done") {
               streamedText = String(parsed.answer || streamedText || "Permintaan diproses.");
               captured = Array.isArray(parsed.new_memories) ? parsed.new_memories : [];
-              await refreshCapturedMemories(captured);
+              const logged = Array.isArray(parsed.logged_foods) ? parsed.logged_foods : [];
+              await Promise.all([refreshCapturedMemories(captured), refreshLoggedFoods(logged)]);
+              const notes: string[] = [];
+              if (captured.length > 0) notes.push("Tersimpan ke memori personal Anda");
+              if (logged.length > 0) notes.push("Tercatat ke Log Makan Hari Ini");
               setMessages((prev) =>
                 prev.map((m) =>
                   m.id === streamBotId
                     ? {
                         ...m,
                         text: streamedText,
-                        memorySavedNote:
-                          captured.length > 0 ? "Tersimpan ke memori personal Anda" : undefined,
+                        memorySavedNote: notes.length > 0 ? notes.join(" | ") : undefined,
                       }
                     : m
                 )
@@ -229,7 +274,11 @@ export default function AppAsistenPage() {
 
       const data = await fallbackRes.json();
       const captured = Array.isArray(data.new_memories) ? data.new_memories : [];
-      await refreshCapturedMemories(captured);
+      const logged = Array.isArray(data.logged_foods) ? data.logged_foods : [];
+      await Promise.all([refreshCapturedMemories(captured), refreshLoggedFoods(logged)]);
+      const notes: string[] = [];
+      if (captured.length > 0) notes.push("Tersimpan ke memori personal Anda");
+      if (logged.length > 0) notes.push("Tercatat ke Log Makan Hari Ini");
 
       setMessages((prev) =>
         prev.map((m) =>
@@ -237,8 +286,7 @@ export default function AppAsistenPage() {
             ? {
                 ...m,
                 text: String(data.answer || "Permintaan diproses."),
-                memorySavedNote:
-                  captured.length > 0 ? "Tersimpan ke memori personal Anda" : undefined,
+                memorySavedNote: notes.length > 0 ? notes.join(" | ") : undefined,
               }
             : m
         )
