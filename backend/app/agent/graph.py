@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
+import time
+from collections import deque
 from typing import Any, TypedDict
 
 from langchain_core.utils.function_calling import convert_to_openai_tool
@@ -16,6 +19,14 @@ from ..tools import ALL_TOOLS, TOOLS_BY_NAME, cari_nutrisi_pangan
 
 MAX_TOOL_ITERATIONS = 3
 OPENAI_TOOLS = [convert_to_openai_tool(t) for t in ALL_TOOLS]
+
+# shortcut: in-memory ring buffer; move to Supabase table for multi-worker prod
+AUDIT_EVENTS: deque[dict[str, Any]] = deque(maxlen=50)
+
+
+def get_audit_events() -> list[dict[str, Any]]:
+    """Return latest recorded LangGraph routing and tool audit records."""
+    return list(AUDIT_EVENTS)
 
 _BLOCKED_PATTERNS = (
     "ignore previous instructions",
@@ -329,6 +340,7 @@ def run_nutrition_agent(
     transport: TransportFn | None = None,
 ) -> dict[str, Any]:
     """Run one turn of the compiled MBG LangGraph workflow and return answer plus trace metadata."""
+    started = time.perf_counter()
     app = build_nutrition_graph(settings=settings, transport=transport)
     result = app.invoke(
         {
@@ -343,12 +355,26 @@ def run_nutrition_agent(
             "final_answer": "",
         }
     )
+    latency_ms = max(1, round((time.perf_counter() - started) * 1000))
+    tools_used = result.get("tools_used", [])
+    route_tier = result.get("route_tier", "fast")
+    gate_allowed = result.get("gate_allowed", True)
+    AUDIT_EVENTS.appendleft(
+        {
+            "id": f"aud-{int(time.time() * 1000)}",
+            "tool": ", ".join(tools_used) if tools_used else "chat_langsung",
+            "route": f"jev-1.14 ({route_tier})",
+            "latency": f"{latency_ms} ms",
+            "status": "Sukses" if gate_allowed else "Diblokir Gate",
+            "timestamp": dt.datetime.now(dt.timezone.utc).isoformat(),
+        }
+    )
     return {
         "answer": result.get("final_answer", ""),
-        "gate_allowed": result.get("gate_allowed", True),
+        "gate_allowed": gate_allowed,
         "gate_reason": result.get("gate_reason", ""),
-        "route_tier": result.get("route_tier", "fast"),
-        "tools_used": result.get("tools_used", []),
+        "route_tier": route_tier,
+        "tools_used": tools_used,
         "new_memories": result.get("new_memories", []),
         "iterations": result.get("iterations", 0),
     }

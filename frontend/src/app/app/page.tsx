@@ -38,7 +38,11 @@ import {
   fetchRemoteNutritionCatalog,
   fetchRemoteTodayFoodLogs,
   fetchRemoteUserProfile,
+  fetchWeightLogs,
   insertRemoteFoodLog,
+  insertWeightLog,
+  uploadFoodPhoto,
+  WeightLogEntry,
 } from "@/lib/supabase/data";
 
 const PERIODS: ("Semua" | MealPeriod)[] = [
@@ -73,9 +77,13 @@ export default function AppDashboardPage() {
   const [customPeriod, setCustomPeriod] = useState<MealPeriod>("Makan Siang");
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [photoBase64, setPhotoBase64] = useState<string | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoMime, setPhotoMime] = useState<string>("image/jpeg");
   const [analyzingFood, setAnalyzingFood] = useState(false);
   const [foodFeedback, setFoodFeedback] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const [weightLogs, setWeightLogs] = useState<WeightLogEntry[]>([]);
+  const [newWeightInput, setNewWeightInput] = useState("");
+  const [savingWeight, setSavingWeight] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -107,6 +115,12 @@ export default function AppDashboardPage() {
         if (active && userId && logs && logs.length > 0) {
           setMealLogs(logs);
         }
+      })
+      .catch(() => {});
+
+    fetchWeightLogs(20)
+      .then((rows) => {
+        if (active && rows.length > 0) setWeightLogs(rows);
       })
       .catch(() => {});
 
@@ -203,6 +217,7 @@ export default function AppDashboardPage() {
     }
 
     const mime = file.type || "image/jpeg";
+    setPhotoFile(file);
     setPhotoMime(mime);
     const reader = new FileReader();
     reader.onload = () => {
@@ -215,14 +230,17 @@ export default function AppDashboardPage() {
     reader.readAsDataURL(file);
   };
 
-  const appendAnalyzedFood = async (data: {
-    food_name: string;
-    grams: number;
-    calories_kcal: number;
-    protein_g: number;
-    carbs_g: number;
-    fat_g: number;
-  }) => {
+  const appendAnalyzedFood = async (
+    data: {
+      food_name: string;
+      grams: number;
+      calories_kcal: number;
+      protein_g: number;
+      carbs_g: number;
+      fat_g: number;
+    },
+    imagePath?: string | null
+  ) => {
     const tempId = `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const gramsRounded = Math.round(Number(data.grams) || 100);
     const newEntry: MealLogEntry = {
@@ -239,7 +257,7 @@ export default function AppDashboardPage() {
     };
     setMealLogs((prev) => [newEntry, ...prev]);
 
-    const remoteId = await insertRemoteFoodLog(newEntry, gramsRounded).catch(() => null);
+    const remoteId = await insertRemoteFoodLog(newEntry, gramsRounded, imagePath).catch(() => null);
     if (remoteId) {
       setMealLogs((prev) =>
         prev.map((item) => (item.id === tempId ? { ...item, id: remoteId } : item))
@@ -323,9 +341,11 @@ export default function AppDashboardPage() {
         return;
       }
 
-      await appendAnalyzedFood(data);
+      const imagePath = photoFile ? await uploadFoodPhoto(photoFile).catch(() => null) : null;
+      await appendAnalyzedFood(data, imagePath);
       setPhotoPreviewUrl(null);
       setPhotoBase64(null);
+      setPhotoFile(null);
       setCustomWeightG("");
     } catch (err) {
       setFoodFeedback({
@@ -335,6 +355,23 @@ export default function AppDashboardPage() {
     } finally {
       setAnalyzingFood(false);
     }
+  };
+
+  const handleSaveWeightLog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Number(newWeightInput);
+    if (!Number.isFinite(parsed) || parsed < 25 || parsed > 300 || savingWeight) return;
+    setSavingWeight(true);
+    const created = await insertWeightLog(parsed).catch(() => null);
+    const entry: WeightLogEntry = created ?? {
+      id: `w-${Date.now()}`,
+      weightKg: Number(parsed.toFixed(1)),
+      note: null,
+      recordedAt: new Date().toISOString(),
+    };
+    setWeightLogs((prev) => [entry, ...prev].slice(0, 20));
+    setNewWeightInput("");
+    setSavingWeight(false);
   };
 
   const handleQuickCreate = (actionId: string) => {
@@ -580,8 +617,8 @@ export default function AppDashboardPage() {
             </div>
           </div>
 
-          {/* KPI 3: StackedBars 20-day / Week View */}
-          <div className="lg:col-span-4 glass-card glass-hover rounded-[24px] p-6 flex flex-col justify-between items-center overflow-x-auto">
+          {/* KPI 3: StackedBars 20-day / Week View + Quick Weight Log */}
+          <div className="lg:col-span-4 glass-card glass-hover rounded-[24px] p-6 flex flex-col justify-between gap-4 overflow-x-auto">
             <StackedBars
               title="Tren Asupan 20 Hari"
               unit="kkal"
@@ -590,6 +627,40 @@ export default function AppDashboardPage() {
               weekLabel="Minggu"
               overLabel="Surplus"
             />
+            <form
+              onSubmit={handleSaveWeightLog}
+              className="w-full pt-3 border-t border-[#E2EAE3] flex items-center justify-between gap-2"
+            >
+              <div className="min-w-0">
+                <label htmlFor="quick-weight-log" className="block text-[11px] font-semibold text-[#5C6B60]">
+                  Timbangan Terbaru
+                </label>
+                <p className="text-xs font-semibold text-[#112219] tabular-nums">
+                  {(weightLogs[0]?.weightKg ?? profile.weightKg).toFixed(1)} kg
+                  {weightLogs.length > 0 ? ` (${weightLogs.length} catatan)` : ""}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <input
+                  id="quick-weight-log"
+                  type="number"
+                  min={25}
+                  max={300}
+                  step="0.1"
+                  placeholder="kg"
+                  value={newWeightInput}
+                  onChange={(e) => setNewWeightInput(e.target.value)}
+                  className="w-20 min-h-[36px] px-2.5 rounded-xl border border-[#E2EAE3] bg-white text-xs tabular-nums"
+                />
+                <button
+                  type="submit"
+                  disabled={savingWeight || !newWeightInput.trim()}
+                  className="min-h-[36px] px-3 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] disabled:opacity-50"
+                >
+                  {savingWeight ? "..." : "Catat"}
+                </button>
+              </div>
+            </form>
           </div>
         </section>
 

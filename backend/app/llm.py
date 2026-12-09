@@ -80,3 +80,27 @@ def chat_completion(
     if not isinstance(message, dict):
         raise LLMGatewayError("Respons message bukan dictionary.")
     return message
+
+
+def embed_text(text: str, *, settings: Settings | None = None) -> list[float] | None:
+    """Request a vector embedding from Kenari; returns None when unconfigured or unreachable."""
+    cfg = settings or get_settings()
+    cleaned = text.strip()
+    if not cleaned or not cfg.kenari_api_key or not cfg.kenari_base_url:
+        return None
+
+    base = cfg.kenari_base_url.rstrip("/")
+    url = base if base.endswith("/embeddings") else (f"{base}/embeddings" if base.endswith("/v1") else f"{base}/v1/embeddings")
+    headers = {
+        "Authorization": f"Bearer {cfg.kenari_api_key}",
+        "Content-Type": "application/json",
+    }
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.post(url, json={"model": cfg.embedding_model, "input": cleaned}, headers=headers)
+        if resp.status_code >= 400:
+            return None
+        vec = resp.json()["data"][0]["embedding"]
+        return [float(x) for x in vec] if isinstance(vec, list) else None
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError):
+        return None

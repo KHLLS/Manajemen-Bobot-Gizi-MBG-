@@ -2,20 +2,32 @@
 
 from __future__ import annotations
 
+import json
+import re
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .adapters import OpenWAAdapter, TelegramAdapter
-from .agent import run_nutrition_agent
+from .agent import get_audit_events, run_nutrition_agent
+from .calendar_oauth import (
+    build_calendar_auth_url,
+    create_google_calendar_event,
+    exchange_calendar_code,
+)
 from .config import get_settings
 from .food_analyzer import ImageValidationError, analyze_food_photo, analyze_food_text
 from .llm import LLMGatewayError
 from .nutrition import calculate_nutrition_targets, generate_diet_recommendation
 from .supabase_client import SupabaseClient
 from .tools import ALL_TOOLS, TOOLS_BY_NAME
+
+_OTP_RE = re.compile(r"^(?:/link\s+)?(\d{6})$")
+# shortcut: in-memory OAuth access token cache per user_id when SUPABASE_SERVICE_ROLE_KEY is unset
+_CALENDAR_TOKENS: dict[str, dict[str, Any]] = {}
 
 app = FastAPI(
     title="MBG Nutrition Backend",
@@ -70,6 +82,52 @@ class AnalyzeFoodPhotoRequest(BaseModel):
     weight_grams: float | None = Field(default=None, ge=5.0, le=2000.0)
 
 
+class CalendarExchangeRequest(BaseModel):
+    code: str = Field(..., min_length=4)
+    user_id: str | None = None
+
+
+class CalendarEventRequest(BaseModel):
+    user_id: str | None = None
+    title: str = Field(default="Pengingat Makan Malam MBG")
+    time_wib: str = Field(default="19:00", pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
+    meal_note: str = Field(default="")
+
+
+class AdminNutritionItemPayload(BaseModel):
+    food_name: str = Field(..., min_length=1, max_length=160)
+    source: str = Field(default="TKPI", pattern="^(TKPI|USDA|OFF)$")
+    category: str | None = Field(default="Umum")
+    kcal_per_100g: float = Field(..., ge=0.0, le=2000.0)
+    protein_g: float = Field(default=0.0, ge=0.0, le=500.0)
+    carbs_g: float = Field(default=0.0, ge=0.0, le=500.0)
+    fat_g: float = Field(default=0.0, ge=0.0, le=500.0)
+    fiber_g: float = Field(default=0.0, ge=0.0, le=500.0)
+
+
+def _extract_jwt(authorization: str | None) -> str | None:
+    if authorization and authorization.lower().startswith("bearer "):
+        return authorization.split(" ", 1)[1].strip() or None
+    return None
+
+
+def _resolve_ask_context(payload: AskRequest, authorization: str | None) -> dict[str, Any]:
+    jwt = _extract_jwt(authorization)
+    ctx = dict(payload.user_context)
+    if jwt:
+        ctx["user_jwt"] = jwt
+    user_id = str(ctx.get("user_id") or "").strip()
+    if user_id:
+        db_memories = SupabaseClient().list_user_memories(user_id=user_id, user_jwt=jwt, limit=12)
+        if db_memories:
+            ctx["memories"] = db_memories
+    return ctx
+
+
+def _sse_event(event: str, data: dict[str, Any]) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     cfg = get_settings()
@@ -112,7 +170,7 @@ def search_nutrition(
     q: str = Query(default="", max_length=120),
     limit: int = Query(default=8, ge=1, le=25),
 ) -> dict[str, Any]:
-    items = SupabaseClient().search_nutrition_items(q, limit=limit)
+    items = SupabaseClient().search_nutrition_hybrid(q, limit=limit)
     return {"query": q, "count": len(items), "items": items}
 
 
@@ -158,24 +216,89 @@ def ask_assistant(
     payload: AskRequest,
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    jwt = None
-    if authorization and authorization.lower().startswith("bearer "):
-        jwt = authorization.split(" ", 1)[1].strip()
-
-    ctx = dict(payload.user_context)
-    if jwt:
-        ctx["user_jwt"] = jwt
-
-    user_id = str(ctx.get("user_id") or "").strip()
-    if user_id:
-        db_memories = SupabaseClient().list_user_memories(user_id=user_id, user_jwt=jwt, limit=12)
-        if db_memories:
-            ctx["memories"] = db_memories
-
+    ctx = _resolve_ask_context(payload, authorization)
     return run_nutrition_agent(
         payload.question,
         user_context=ctx,
     )
+
+
+@app.post("/ask/stream")
+def ask_assistant_stream(
+    payload: AskRequest,
+    authorization: str | None = Header(default=None),
+) -> StreamingResponse:
+    ctx = _resolve_ask_context(payload, authorization)
+
+    def _generate():
+        result = run_nutrition_agent(payload.question, user_context=ctx)
+        yield _sse_event(
+            "meta",
+            {
+                "route_tier": result.get("route_tier", "fast"),
+                "tools_used": result.get("tools_used", []),
+                "new_memories": result.get("new_memories", []),
+            },
+        )
+        answer = str(result.get("answer") or "")
+        for i in range(0, len(answer), 28):
+            yield _sse_event("token", {"chunk": answer[i : i + 28]})
+        yield _sse_event("done", result)
+
+    return StreamingResponse(_generate(), media_type="text/event-stream")
+
+
+def _handle_channel_webhook(adapter: Any, payload: dict[str, Any]) -> dict[str, Any]:
+    inbound = adapter.parse_webhook(payload)
+    if not inbound:
+        return {"ignored": True, "reason": "empty_or_non_text_message"}
+
+    sb = SupabaseClient()
+    otp_match = _OTP_RE.match(inbound.text.strip())
+    if otp_match:
+        linked = sb.verify_channel_link_code(
+            channel=inbound.channel,
+            external_id=inbound.sender_id,
+            code=otp_match.group(1),
+        )
+        reply = (
+            "Akun MBG Anda berhasil ditautkan. Anda sekarang bisa catat makan atau tanya sisa kalori langsung dari sini."
+            if linked.get("linked")
+            else str(linked.get("reason") or "Kode OTP tidak valid.")
+        )
+        return {**adapter.format_reply(inbound.sender_id, reply), "meta": {"type": "otp_link", **linked}}
+
+    if inbound.image_base64:
+        try:
+            analyzed = analyze_food_photo(inbound.image_base64, inbound.mime_type or "image/jpeg")
+            if analyzed.get("is_food"):
+                reply = (
+                    f"{analyzed['food_name']} ({analyzed['grams']} g) diperkirakan mengandung "
+                    f"{analyzed['calories_kcal']} kkal, protein {analyzed['protein_g']} g, "
+                    f"karbohidrat {analyzed['carbs_g']} g, lemak {analyzed['fat_g']} g."
+                )
+            else:
+                reply = str(analyzed.get("reason") or "Foto tidak terdeteksi berisi makanan.")
+            return {**adapter.format_reply(inbound.sender_id, reply), "meta": {"type": "photo_analysis", **analyzed}}
+        except (ImageValidationError, LLMGatewayError) as exc:
+            return {**adapter.format_reply(inbound.sender_id, f"Foto belum bisa diproses: {exc}"), "meta": {"type": "photo_error"}}
+
+    linked_ctx = sb.resolve_channel_user(channel=inbound.channel, external_id=inbound.sender_id)
+    ctx = {**linked_ctx, "channel": inbound.channel, "sender_id": inbound.sender_id}
+    if linked_ctx.get("user_id"):
+        mems = sb.list_user_memories(user_id=str(linked_ctx["user_id"]), limit=10)
+        if mems:
+            ctx["memories"] = mems
+
+    result = run_nutrition_agent(inbound.text, user_context=ctx)
+    return {
+        **adapter.format_reply(inbound.sender_id, result["answer"]),
+        "meta": {
+            "route_tier": result["route_tier"],
+            "tools_used": result["tools_used"],
+            "linked_user": bool(linked_ctx.get("user_id")),
+        },
+    }
 
 
 @app.post("/webhook/openwa")
@@ -186,43 +309,157 @@ def openwa_webhook(
     cfg = get_settings()
     if cfg.openwa_webhook_secret and x_openwa_secret != cfg.openwa_webhook_secret:
         raise HTTPException(status_code=401, detail="Invalid OpenWA webhook secret")
-
-    adapter = OpenWAAdapter()
-    inbound = adapter.parse_webhook(payload)
-    if not inbound:
-        return {"ignored": True, "reason": "empty_or_non_text_message"}
-
-    result = run_nutrition_agent(
-        inbound.text,
-        user_context={"channel": "openwa", "sender_id": inbound.sender_id},
-    )
-    return {
-        **adapter.format_reply(inbound.sender_id, result["answer"]),
-        "meta": {
-            "route_tier": result["route_tier"],
-            "tools_used": result["tools_used"],
-        },
-    }
+    return _handle_channel_webhook(OpenWAAdapter(), payload)
 
 
 @app.post("/webhook/telegram")
 def telegram_webhook(payload: dict[str, Any]) -> dict[str, Any]:
-    adapter = TelegramAdapter()
-    inbound = adapter.parse_webhook(payload)
-    if not inbound:
-        return {"ignored": True, "reason": "empty_or_non_text_message"}
+    return _handle_channel_webhook(TelegramAdapter(), payload)
 
-    result = run_nutrition_agent(
-        inbound.text,
-        user_context={"channel": "telegram", "sender_id": inbound.sender_id},
+
+@app.get("/api/calendar/auth-url")
+def calendar_auth_url(state: str = Query(default="")) -> dict[str, Any]:
+    return build_calendar_auth_url(state=state)
+
+
+@app.post("/api/calendar/exchange")
+def calendar_exchange(
+    payload: CalendarExchangeRequest,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    exchanged = exchange_calendar_code(payload.code)
+    if not exchanged.get("ok"):
+        return exchanged
+
+    uid = (payload.user_id or "").strip() or "local"
+    _CALENDAR_TOKENS[uid] = exchanged
+    persisted = False
+    if payload.user_id:
+        persisted = SupabaseClient().save_calendar_integration(
+            user_id=payload.user_id,
+            access_token=str(exchanged.get("access_token") or ""),
+            refresh_token=exchanged.get("refresh_token"),
+            expires_at=exchanged.get("expires_at"),
+            user_jwt=_extract_jwt(authorization),
+        )
+    return {"ok": True, "connected": True, "persisted": persisted}
+
+
+@app.post("/api/calendar/events")
+def calendar_create_event(payload: CalendarEventRequest) -> dict[str, Any]:
+    uid = (payload.user_id or "").strip() or "local"
+    token_entry = _CALENDAR_TOKENS.get(uid)
+    access_token = str((token_entry or {}).get("access_token") or "")
+    if not access_token:
+        return {
+            "created": False,
+            "status": "not_connected",
+            "detail": "Google Calendar belum terhubung. Klik Hubungkan Google Calendar terlebih dahulu.",
+        }
+    return create_google_calendar_event(
+        access_token=access_token,
+        title=payload.title,
+        time_wib=payload.time_wib,
+        meal_note=payload.meal_note,
     )
-    return {
-        **adapter.format_reply(inbound.sender_id, result["answer"]),
-        "meta": {
-            "route_tier": result["route_tier"],
-            "tools_used": result["tools_used"],
-        },
-    }
+
+
+@app.get("/api/admin/nutrition")
+def admin_list_nutrition(
+    q: str = Query(default="", max_length=120),
+    limit: int = Query(default=30, ge=1, le=100),
+) -> dict[str, Any]:
+    items = SupabaseClient().search_nutrition_items(q, limit=limit)
+    return {"count": len(items), "items": items}
+
+
+@app.post("/api/admin/nutrition")
+def admin_create_nutrition(
+    payload: AdminNutritionItemPayload,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    row = SupabaseClient().upsert_nutrition_item(payload.model_dump(), user_jwt=_extract_jwt(authorization))
+    if not row:
+        raise HTTPException(status_code=403, detail="Gagal menyimpan item nutrisi (pastikan akun memiliki role admin).")
+    return {"item": row}
+
+
+@app.patch("/api/admin/nutrition/{item_id}")
+def admin_update_nutrition(
+    item_id: str,
+    payload: AdminNutritionItemPayload,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    row = SupabaseClient().upsert_nutrition_item(
+        payload.model_dump(),
+        item_id=item_id,
+        user_jwt=_extract_jwt(authorization),
+    )
+    if not row:
+        raise HTTPException(status_code=403, detail="Gagal memperbarui item nutrisi.")
+    return {"item": row}
+
+
+@app.delete("/api/admin/nutrition/{item_id}")
+def admin_delete_nutrition(
+    item_id: str,
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    ok = SupabaseClient().delete_nutrition_item(item_id, user_jwt=_extract_jwt(authorization))
+    if not ok:
+        raise HTTPException(status_code=403, detail="Gagal menghapus item nutrisi.")
+    return {"deleted": True, "id": item_id}
+
+
+@app.get("/api/admin/audit")
+def admin_audit() -> dict[str, Any]:
+    return {"events": get_audit_events()}
+
+
+@app.post("/mcp")
+def mcp_jsonrpc(payload: dict[str, Any]) -> dict[str, Any]:
+    """Minimal MCP JSON-RPC 2.0 handler supporting initialize, tools/list, and tools/call."""
+    req_id = payload.get("id")
+    method = str(payload.get("method") or "")
+    params = payload.get("params") or {}
+
+    if method == "initialize":
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "protocolVersion": "2024-11-05",
+                "serverInfo": {"name": "mbg-nutrition-mcp", "version": "0.1.0"},
+                "capabilities": {"tools": {}},
+            },
+        }
+    if method == "notifications/initialized":
+        return {"jsonrpc": "2.0", "id": req_id, "result": {}}
+    if method == "tools/list":
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "result": {
+                "tools": [
+                    {
+                        "name": t.name,
+                        "description": t.description,
+                        "inputSchema": t.args_schema.model_json_schema() if t.args_schema else {"type": "object", "properties": {}},
+                    }
+                    for t in ALL_TOOLS
+                ]
+            },
+        }
+    if method == "tools/call":
+        name = str(params.get("name") or "")
+        arguments = params.get("arguments") or {}
+        tool_fn = TOOLS_BY_NAME.get(name)
+        if not tool_fn:
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Unknown tool: {name}"}}
+        out = str(tool_fn.invoke(arguments))
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"content": [{"type": "text", "text": out}]}}
+
+    return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
 
 
 @app.get("/mcp/tools")

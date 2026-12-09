@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, CalendarPlus, CheckCircle2, Clock, MessageCircle } from "lucide-react";
+import { CalendarDays, CalendarPlus, CheckCircle2, Clock, Link2, MessageCircle } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import { Scrub } from "@/components/bencho/time-scrubber/Scrub";
 import {
@@ -11,8 +11,11 @@ import {
 } from "@/lib/nutrition";
 import {
   fetchRemoteUserProfile,
+  getSupabaseAccessToken,
   saveRemoteUserProfile,
 } from "@/lib/supabase/data";
+
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 
 type MealSlot = {
   id: string;
@@ -40,9 +43,12 @@ function parseTimeToMinutes(timeStr: string | undefined): number {
 
 export default function AppJadwalPage() {
   const [profile, setProfile] = useState<UserNutritionProfile>(DEFAULT_PROFILE);
+  const [userId, setUserId] = useState<string | null>(null);
   const [slots, setSlots] = useState<MealSlot[]>(INITIAL_SLOTS);
   const [calendarMinutes, setCalendarMinutes] = useState(1140);
   const [calendarSynced, setCalendarSynced] = useState(false);
+  const [calendarConnected, setCalendarConnected] = useState(false);
+  const [calendarNote, setCalendarNote] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -60,10 +66,42 @@ export default function AppJadwalPage() {
     }
 
     fetchRemoteUserProfile()
-      .then(({ profile: remote }) => {
-        if (active && remote) {
+      .then(({ userId: uid, profile: remote }) => {
+        if (!active) return;
+        if (uid) setUserId(uid);
+        if (remote) {
           setProfile(remote);
           setCalendarMinutes(parseTimeToMinutes(remote.preferredMealTime));
+        }
+
+        const params = new URLSearchParams(window.location.search);
+        const oauthCode = params.get("code");
+        if (oauthCode) {
+          getSupabaseAccessToken()
+            .then((jwt) =>
+              fetch(`${API_BASE_URL}/api/calendar/exchange`, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+                },
+                body: JSON.stringify({ code: oauthCode, user_id: uid }),
+              })
+            )
+            .then((r) => r.json())
+            .then((res) => {
+              if (!active) return;
+              if (res.connected) {
+                setCalendarConnected(true);
+                setCalendarNote("Google Calendar berhasil terhubung.");
+              } else {
+                setCalendarNote(String(res.detail || "Gagal menyelesaikan koneksi OAuth Google Calendar."));
+              }
+              window.history.replaceState({}, "", "/app/jadwal");
+            })
+            .catch(() => {
+              if (active) setCalendarNote("Koneksi backend belum aktif untuk menukar kode OAuth.");
+            });
         }
       })
       .catch(() => {});
@@ -88,6 +126,21 @@ export default function AppJadwalPage() {
     setCalendarSynced(false);
   };
 
+  const handleConnectCalendar = async () => {
+    setCalendarNote(null);
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/calendar/auth-url?state=${encodeURIComponent(userId || "mbg")}`);
+      const data = await res.json();
+      if (data.configured && data.auth_url) {
+        window.location.href = String(data.auth_url);
+        return;
+      }
+      setCalendarNote(String(data.detail || "OAuth Google Calendar belum dikonfigurasi."));
+    } catch {
+      setCalendarNote("Server backend belum aktif di port 8000.");
+    }
+  };
+
   const handleSaveSchedule = async () => {
     const updated = { ...profile, preferredMealTime: formattedDinnerTime };
     try {
@@ -99,6 +152,28 @@ export default function AppJadwalPage() {
     const updatedTargets = calculateNutritionTargets(updated);
     await saveRemoteUserProfile(updated, updatedTargets).catch(() => false);
     setCalendarSynced(true);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/calendar/events`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_id: userId,
+          title: "Pengingat Makan Malam MBG",
+          time_wib: formattedDinnerTime,
+          meal_note: `Target harian ${updatedTargets.targetCalories} kkal`,
+        }),
+      });
+      const ev = await res.json();
+      if (ev.created) {
+        setCalendarConnected(true);
+        setCalendarNote(`Agenda harian pukul ${formattedDinnerTime} WIB berhasil dibuat di Google Calendar.`);
+      } else if (ev.detail) {
+        setCalendarNote(String(ev.detail));
+      }
+    } catch {
+      setCalendarNote("Jadwal tersimpan di profil; sinkronisasi kalender menunggu backend aktif.");
+    }
   };
 
   return (
@@ -215,12 +290,27 @@ export default function AppJadwalPage() {
                 <span>Simpan &amp; Jadwalkan ({formattedDinnerTime} WIB)</span>
               </button>
 
+              <button
+                type="button"
+                onClick={handleConnectCalendar}
+                className="w-full min-h-[40px] px-4 rounded-xl bg-white border border-[#E2EAE3] text-[#112219] text-xs font-semibold hover:border-[#15803D] transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <Link2 size={14} className="text-[#15803D]" />
+                <span>{calendarConnected ? "Perbarui Izin Google Calendar" : "Hubungkan Google Calendar"}</span>
+              </button>
+
               {calendarSynced && (
                 <p className="text-xs font-medium text-[#15803D] flex items-center gap-1.5 text-center">
                   <CheckCircle2 size={14} className="shrink-0" />
                   <span>
-                    Pengingat pukul {formattedDinnerTime} WIB disimpan ke profil dan siap sinkron ke Google Calendar.
+                    Pengingat pukul {formattedDinnerTime} WIB disimpan ke profil Anda.
                   </span>
+                </p>
+              )}
+
+              {calendarNote && (
+                <p className="text-[11px] text-[#47554B] text-center leading-relaxed">
+                  {calendarNote}
                 </p>
               )}
             </div>

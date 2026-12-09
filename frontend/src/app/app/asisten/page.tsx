@@ -118,71 +118,131 @@ export default function AppAsistenPage() {
       text: q,
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    const streamBotId = `a-${Date.now() + 1}`;
+    setMessages((prev) => [...prev, userMsg, { id: streamBotId, role: "assistant", text: "" }]);
     setChatInput("");
     setSending(true);
+
+    const refreshCapturedMemories = async (captured: Array<{ memory_type?: string; content?: string }>) => {
+      if (captured.length === 0) return;
+      const refreshed = await fetchRemoteUserMemories(12).catch(() => []);
+      if (refreshed.length > 0) {
+        setMemories(refreshed);
+        return;
+      }
+      setMemories((prev) => [
+        ...captured.map((m, idx) => ({
+          id: `local-${Date.now()}-${idx}`,
+          memoryType: (
+            m.memory_type === "habit" || m.memory_type === "dislike"
+              ? m.memory_type
+              : "preference"
+          ) as UserMemoryItem["memoryType"],
+          content: String(m.content || ""),
+          createdAt: new Date().toISOString(),
+        })),
+        ...prev,
+      ]);
+    };
 
     try {
       const token = await getSupabaseAccessToken().catch(() => null);
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (token) headers.Authorization = `Bearer ${token}`;
 
-      const res = await fetch(`${API_BASE_URL}/ask`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          question: q,
-          user_context: {
-            user_id: userId,
-            name: profile.name || "Anda",
-            target_kcal: targets.targetCalories,
-            remaining_kcal: remainingKcal,
-            remaining_protein_g: remainingProtein,
-            allergies: profile.allergies,
-            preferred_meal_time: profile.preferredMealTime || "19:00",
-            memories: memories.map((m) => ({
-              memory_type: m.memoryType,
-              content: m.content,
-            })),
-          },
-        }),
+      const bodyPayload = JSON.stringify({
+        question: q,
+        user_context: {
+          user_id: userId,
+          name: profile.name || "Anda",
+          target_kcal: targets.targetCalories,
+          remaining_kcal: remainingKcal,
+          remaining_protein_g: remainingProtein,
+          allergies: profile.allergies,
+          preferred_meal_time: profile.preferredMealTime || "19:00",
+          memories: memories.map((m) => ({
+            memory_type: m.memoryType,
+            content: m.content,
+          })),
+        },
       });
 
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
+      const res = await fetch(`${API_BASE_URL}/ask/stream`, {
+        method: "POST",
+        headers,
+        body: bodyPayload,
+      });
 
-      const data = await res.json();
-      const captured = Array.isArray(data.new_memories) ? data.new_memories : [];
-      if (captured.length > 0) {
-        const refreshed = await fetchRemoteUserMemories(12).catch(() => []);
-        if (refreshed.length > 0) {
-          setMemories(refreshed);
-        } else {
-          setMemories((prev) => [
-            ...captured.map((m: { memory_type?: string; content?: string }, idx: number) => ({
-              id: `local-${Date.now()}-${idx}`,
-              memoryType: (
-                m.memory_type === "habit" || m.memory_type === "dislike"
-                  ? m.memory_type
-                  : "preference"
-              ) as UserMemoryItem["memoryType"],
-              content: String(m.content || ""),
-              createdAt: new Date().toISOString(),
-            })),
-            ...prev,
-          ]);
+      if (res.ok && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let streamedText = "";
+        let captured: Array<{ memory_type?: string; content?: string }> = [];
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split("\n\n");
+          buffer = frames.pop() ?? "";
+
+          for (const frame of frames) {
+            const eventLine = frame.split("\n").find((l) => l.startsWith("event: "));
+            const dataLine = frame.split("\n").find((l) => l.startsWith("data: "));
+            if (!eventLine || !dataLine) continue;
+            const eventName = eventLine.slice(7).trim();
+            const parsed = JSON.parse(dataLine.slice(6));
+            if (eventName === "token" && parsed.chunk) {
+              streamedText += String(parsed.chunk);
+              setMessages((prev) =>
+                prev.map((m) => (m.id === streamBotId ? { ...m, text: streamedText } : m))
+              );
+            } else if (eventName === "done") {
+              streamedText = String(parsed.answer || streamedText || "Permintaan diproses.");
+              captured = Array.isArray(parsed.new_memories) ? parsed.new_memories : [];
+              await refreshCapturedMemories(captured);
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === streamBotId
+                    ? {
+                        ...m,
+                        text: streamedText,
+                        memorySavedNote:
+                          captured.length > 0 ? "Tersimpan ke memori personal Anda" : undefined,
+                      }
+                    : m
+                )
+              );
+            }
+          }
         }
+        return;
       }
 
-      const botMsg: AssistantMsg = {
-        id: `a-${Date.now() + 1}`,
-        role: "assistant",
-        text: String(data.answer || "Permintaan diproses."),
-        memorySavedNote:
-          captured.length > 0 ? "Tersimpan ke memori personal Anda" : undefined,
-      };
-      setMessages((prev) => [...prev, botMsg]);
+      const fallbackRes = await fetch(`${API_BASE_URL}/ask`, {
+        method: "POST",
+        headers,
+        body: bodyPayload,
+      });
+      if (!fallbackRes.ok) throw new Error(`HTTP ${fallbackRes.status}`);
+
+      const data = await fallbackRes.json();
+      const captured = Array.isArray(data.new_memories) ? data.new_memories : [];
+      await refreshCapturedMemories(captured);
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === streamBotId
+            ? {
+                ...m,
+                text: String(data.answer || "Permintaan diproses."),
+                memorySavedNote:
+                  captured.length > 0 ? "Tersimpan ke memori personal Anda" : undefined,
+              }
+            : m
+        )
+      );
     } catch {
       const allergyNote =
         profile.allergies.length > 0
@@ -194,14 +254,9 @@ export default function AppAsistenPage() {
         fallbackReply = `Pengingat makan malam pukul ${profile.preferredMealTime ?? "19:00"} WIB dan ringkasan harian Anda siap dikirim lewat WhatsApp setelah layanan terhubung kembali.`;
       }
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a-${Date.now() + 1}`,
-          role: "assistant",
-          text: fallbackReply,
-        },
-      ]);
+      setMessages((prev) =>
+        prev.map((m) => (m.id === streamBotId ? { ...m, text: fallbackReply } : m))
+      );
     } finally {
       setSending(false);
     }

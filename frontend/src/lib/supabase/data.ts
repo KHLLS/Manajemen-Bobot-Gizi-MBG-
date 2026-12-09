@@ -213,7 +213,8 @@ export async function fetchRemoteTodayFoodLogs(): Promise<{
 
 export async function insertRemoteFoodLog(
   entry: MealLogEntry,
-  portionGrams: number
+  portionGrams: number,
+  imagePath?: string | null
 ): Promise<string | null> {
   const supabase = createSupabaseBrowserClient();
   if (!supabase) return null;
@@ -235,6 +236,7 @@ export async function insertRemoteFoodLog(
       protein_g: entry.proteinG,
       carbs_g: entry.carbsG,
       fat_g: entry.fatG,
+      image_path: imagePath ?? null,
       channel: "web",
     })
     .select("id")
@@ -242,6 +244,89 @@ export async function insertRemoteFoodLog(
 
   if (error || !data) return null;
   return String(data.id);
+}
+
+export async function uploadFoodPhoto(file: File): Promise<string | null> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return null;
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+  const safePath = `${user.id}/${Date.now()}.${ext.replace(/[^a-z0-9]/g, "") || "jpg"}`;
+  const { error } = await supabase.storage
+    .from("food-photos")
+    .upload(safePath, file, { upsert: false, contentType: file.type || "image/jpeg" });
+
+  // shortcut: returns null cleanly when food-photos bucket migration has not been run yet
+  if (error) return null;
+  return safePath;
+}
+
+export interface WeightLogEntry {
+  id: string;
+  weightKg: number;
+  note: string | null;
+  recordedAt: string;
+}
+
+export async function fetchWeightLogs(limit = 20): Promise<WeightLogEntry[]> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return [];
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  const { data, error } = await supabase
+    .from("weight_logs")
+    .select("id,weight_kg,note,recorded_at")
+    .eq("user_id", user.id)
+    .order("recorded_at", { ascending: false })
+    .limit(limit);
+
+  if (error || !data) return [];
+  return data.map((row) => ({
+    id: String(row.id),
+    weightKg: Number(row.weight_kg),
+    note: row.note ? String(row.note) : null,
+    recordedAt: String(row.recorded_at),
+  }));
+}
+
+export async function insertWeightLog(
+  weightKg: number,
+  note?: string
+): Promise<WeightLogEntry | null> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return null;
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from("weight_logs")
+    .insert({
+      user_id: user.id,
+      weight_kg: Number(weightKg),
+      note: note?.trim() || null,
+    })
+    .select("id,weight_kg,note,recorded_at")
+    .single();
+
+  if (error || !data) return null;
+  return {
+    id: String(data.id),
+    weightKg: Number(data.weight_kg),
+    note: data.note ? String(data.note) : null,
+    recordedAt: String(data.recorded_at),
+  };
 }
 
 export async function deleteRemoteFoodLog(id: string): Promise<boolean> {

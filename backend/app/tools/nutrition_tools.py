@@ -58,7 +58,7 @@ def hitung_kebutuhan_gizi(
 def cari_nutrisi_pangan(query: str, limit: int = 5) -> str:
     """Cari nilai energi dan makronutrien bahan pangan per 100 gram dari database TKPI/USDA/OFF di Supabase."""
     safe_limit = max(1, min(10, int(limit)))
-    rows = SupabaseClient().search_nutrition_items(query, limit=safe_limit)
+    rows = SupabaseClient().search_nutrition_hybrid(query, limit=safe_limit)
     return json.dumps(
         {"query": query, "count": len(rows), "items": rows},
         ensure_ascii=False,

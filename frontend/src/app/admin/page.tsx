@@ -2,17 +2,27 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { Check, Pencil, ShieldAlert, X } from "lucide-react";
+import { Check, CheckCircle2, Pencil, ShieldAlert, X } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import { Seek } from "@/components/bencho/seek/Seek";
 import { Toggle } from "@/components/bencho/liq-toggle/Toggle";
 import { SlideConfirm } from "@/components/bencho/slide-confirm/SlideConfirm";
 import { ToastStack } from "@/components/bencho/toast-stack/ToastStack";
 import { FOOD_CATALOG, FoodItem, FoodSource } from "@/lib/nutrition";
+import { getSupabaseAccessToken } from "@/lib/supabase/data";
 
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 const SOURCE_FILTERS: ("Semua" | FoodSource)[] = ["Semua", "TKPI", "USDA", "OFF"];
 
-const ORCHESTRATOR_AUDIT = [
+type AuditEventRow = {
+  id: string;
+  tool: string;
+  route: string;
+  latency: string;
+  status: string;
+};
+
+const ORCHESTRATOR_AUDIT: AuditEventRow[] = [
   {
     id: "aud-1",
     tool: "hitung_bmr_tdee",
@@ -45,12 +55,52 @@ const ORCHESTRATOR_AUDIT = [
 
 export default function AdminConsolePage() {
   const [foods, setFoods] = useState<FoodItem[]>(FOOD_CATALOG);
+  const [auditRows, setAuditRows] = useState<AuditEventRow[]>(ORCHESTRATOR_AUDIT);
+  const [backendLive, setBackendLive] = useState(false);
   const [query, setQuery] = useState("");
   const [sourceFilter, setSourceFilter] = useState<"Semua" | FoodSource>("Semua");
   const [editing, setEditing] = useState<FoodItem | null>(null);
   const [openWaEnabled, setOpenWaEnabled] = useState(true);
   const [calendarWebhookEnabled, setCalendarWebhookEnabled] = useState(true);
   const [restartNotice, setRestartNotice] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      fetch(`${API_BASE_URL}/api/admin/nutrition?limit=50`).then((r) => r.json()),
+      fetch(`${API_BASE_URL}/api/admin/audit`).then((r) => r.json()),
+    ]).then(([nutRes, audRes]) => {
+      if (!active) return;
+      if (nutRes.status === "fulfilled" && Array.isArray(nutRes.value?.items)) {
+        setBackendLive(true);
+        if (nutRes.value.items.length > 0) {
+          setFoods(
+            nutRes.value.items.map((row: Record<string, unknown>) => ({
+              id: String(row.id ?? row.source_code ?? Math.random()),
+              name: String(row.food_name ?? ""),
+              source: (row.source === "USDA" || row.source === "OFF" ? row.source : "TKPI") as FoodSource,
+              portionLabel: "Porsi standar 100 g",
+              gramsDefault: 100,
+              kcalPer100g: Number(row.kcal_per_100g ?? 0),
+              proteinPer100g: Number(row.protein_g ?? 0),
+              carbsPer100g: Number(row.carbs_g ?? 0),
+              fatPer100g: Number(row.fat_g ?? 0),
+              fiberPer100g: Number(row.fiber_g ?? 0),
+            }))
+          );
+        }
+      }
+      if (audRes.status === "fulfilled" && Array.isArray(audRes.value?.events)) {
+        setBackendLive(true);
+        if (audRes.value.events.length > 0) {
+          setAuditRows(audRes.value.events);
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const visibleFoods = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -73,11 +123,33 @@ export default function AdminConsolePage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [editing]);
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
-    setFoods((prev) => prev.map((f) => (f.id === editing.id ? editing : f)));
+    const savedItem = editing;
+    setFoods((prev) => prev.map((f) => (f.id === savedItem.id ? savedItem : f)));
     setEditing(null);
+
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (uuidRe.test(savedItem.id)) {
+      const jwt = await getSupabaseAccessToken().catch(() => null);
+      fetch(`${API_BASE_URL}/api/admin/nutrition/${savedItem.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+        },
+        body: JSON.stringify({
+          food_name: savedItem.name,
+          source: savedItem.source === "MANUAL" ? "TKPI" : savedItem.source,
+          kcal_per_100g: savedItem.kcalPer100g,
+          protein_g: savedItem.proteinPer100g,
+          carbs_g: savedItem.carbsPer100g,
+          fat_g: savedItem.fatPer100g,
+          fiber_g: savedItem.fiberPer100g,
+        }),
+      }).catch(() => {});
+    }
   };
 
   return (
@@ -92,10 +164,17 @@ export default function AdminConsolePage() {
         {/* Header */}
         <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] text-xs font-semibold mb-2">
-              <ShieldAlert size={13} />
-              <span>Data Simulasi Prototipe (Belum Terhubung DB Produksi)</span>
-            </div>
+            {backendLive ? (
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EBF2EC] text-[#15803D] text-xs font-semibold mb-2">
+                <CheckCircle2 size={13} />
+                <span>Terhubung Live ke Backend &amp; Supabase</span>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] text-xs font-semibold mb-2">
+                <ShieldAlert size={13} />
+                <span>Mode Fallback Lokal (Backend Tidak Aktif)</span>
+              </div>
+            )}
             <h1 className="font-editorial text-3xl sm:text-4xl font-normal text-[#112219]">
               Panel Admin & Dataset Gizi
             </h1>
@@ -291,12 +370,14 @@ export default function AdminConsolePage() {
                   Audit Routing jev-1.14
                 </h2>
                 <p className="text-xs text-[#5C6B60]">
-                  Pemisahan tool deterministik dan LLM chat (simulasi log).
+                  {backendLive
+                    ? "Pemisahan tool deterministik dan LLM chat (log live)."
+                    : "Pemisahan tool deterministik dan LLM chat (simulasi log)."}
                 </p>
               </div>
 
               <div className="space-y-2.5">
-                {ORCHESTRATOR_AUDIT.map((row) => (
+                {auditRows.map((row) => (
                   <div
                     key={row.id}
                     className="p-3 rounded-xl bg-[#FAFCFA] border border-[#E2EAE3] flex items-center justify-between gap-2 text-xs"
