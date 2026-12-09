@@ -57,6 +57,16 @@ export function PrismNav({ activeHref }: { activeHref?: string }) {
 
           <div className="flex items-center gap-2">
             <Link
+              href="/login"
+              className={`hidden sm:inline-flex items-center justify-center min-h-[40px] px-3.5 py-2 rounded-full text-sm font-medium transition-colors ${
+                activeHref === "/login"
+                  ? "bg-[#EBF2EC] text-[#112219]"
+                  : "text-[#47554B] hover:text-[#112219] hover:bg-[#F3F7F4]"
+              }`}
+            >
+              Masuk
+            </Link>
+            <Link
               href="/onboarding"
               className="hidden sm:inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-full bg-[#15803D] text-white text-sm font-medium hover:bg-[#166534] transition-colors shadow-[0_2px_10px_rgba(21,128,61,0.25)]"
             >
@@ -87,6 +97,13 @@ export function PrismNav({ activeHref }: { activeHref?: string }) {
                 {item.label}
               </Link>
             ))}
+            <Link
+              href="/login"
+              onClick={() => setMobileOpen(false)}
+              className="min-h-[44px] px-4 rounded-xl flex items-center text-sm font-medium text-[#112219] hover:bg-[#F3F7F4]"
+            >
+              Masuk dengan Google
+            </Link>
             <Link
               href="/onboarding"
               onClick={() => setMobileOpen(false)}
