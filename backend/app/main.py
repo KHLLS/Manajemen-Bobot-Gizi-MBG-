@@ -11,6 +11,8 @@ from pydantic import BaseModel, Field
 from .adapters import OpenWAAdapter, TelegramAdapter
 from .agent import run_nutrition_agent
 from .config import get_settings
+from .food_analyzer import ImageValidationError, analyze_food_photo, analyze_food_text
+from .llm import LLMGatewayError
 from .nutrition import calculate_nutrition_targets, generate_diet_recommendation
 from .supabase_client import SupabaseClient
 from .tools import ALL_TOOLS, TOOLS_BY_NAME
@@ -57,6 +59,17 @@ class McpCallRequest(BaseModel):
     arguments: dict[str, Any] = Field(default_factory=dict)
 
 
+class AnalyzeFoodTextRequest(BaseModel):
+    food_name: str = Field(..., min_length=1, max_length=200)
+    weight_grams: float | None = Field(default=None, ge=5.0, le=2000.0)
+
+
+class AnalyzeFoodPhotoRequest(BaseModel):
+    image_base64: str = Field(..., min_length=16, max_length=8_000_000)
+    mime_type: str | None = Field(default="image/jpeg")
+    weight_grams: float | None = Field(default=None, ge=5.0, le=2000.0)
+
+
 @app.get("/api/health")
 def health() -> dict[str, Any]:
     cfg = get_settings()
@@ -101,6 +114,28 @@ def search_nutrition(
 ) -> dict[str, Any]:
     items = SupabaseClient().search_nutrition_items(q, limit=limit)
     return {"query": q, "count": len(items), "items": items}
+
+
+@app.post("/api/nutrition/analyze-text")
+def analyze_custom_food_text(payload: AnalyzeFoodTextRequest) -> dict[str, Any]:
+    return analyze_food_text(
+        food_name=payload.food_name,
+        weight_grams=payload.weight_grams,
+    )
+
+
+@app.post("/api/nutrition/analyze-photo")
+def analyze_custom_food_photo(payload: AnalyzeFoodPhotoRequest) -> dict[str, Any]:
+    try:
+        return analyze_food_photo(
+            image_base64=payload.image_base64,
+            mime_type=payload.mime_type,
+            weight_grams=payload.weight_grams,
+        )
+    except ImageValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except LLMGatewayError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.post("/api/channels/link-code")

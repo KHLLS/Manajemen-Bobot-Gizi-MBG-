@@ -1,7 +1,7 @@
 export type Gender = "male" | "female";
 export type DietGoal = "deficit" | "maintain" | "surplus";
 export type MealPeriod = "Sarapan" | "Makan Siang" | "Makan Malam" | "Camilan";
-export type FoodSource = "TKPI" | "USDA" | "OFF";
+export type FoodSource = "TKPI" | "USDA" | "OFF" | "MANUAL";
 
 export interface UserNutritionProfile {
   name?: string;

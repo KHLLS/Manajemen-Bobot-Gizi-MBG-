@@ -4,12 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ArrowRight,
   CalendarDays,
+  Camera,
+  CheckCircle2,
   Droplets,
   MessageCircle,
   Plus,
   Trash2,
+  Upload,
+  Utensils,
 } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import { Seek } from "@/components/bencho/seek/Seek";
@@ -51,6 +56,8 @@ const MEAL_IMAGE_BY_PERIOD: Record<MealPeriod, string> = {
   Camilan: "/images/meal-prep-fresh.jpg",
 };
 
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+
 export default function AppDashboardPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<UserNutritionProfile>(DEFAULT_PROFILE);
@@ -60,6 +67,15 @@ export default function AppDashboardPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPeriodForAdd, setSelectedPeriodForAdd] = useState<MealPeriod>("Makan Malam");
   const [waterMl, setWaterMl] = useState(1500);
+  const [entryMode, setEntryMode] = useState<"text" | "photo">("text");
+  const [customFoodName, setCustomFoodName] = useState("");
+  const [customWeightG, setCustomWeightG] = useState("");
+  const [customPeriod, setCustomPeriod] = useState<MealPeriod>("Makan Siang");
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
+  const [photoMime, setPhotoMime] = useState<string>("image/jpeg");
+  const [analyzingFood, setAnalyzingFood] = useState(false);
+  const [foodFeedback, setFoodFeedback] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -172,6 +188,153 @@ export default function AppDashboardPage() {
   const handleRemoveLog = (id: string) => {
     setMealLogs((prev) => prev.filter((item) => item.id !== id));
     deleteRemoteFoodLog(id).catch(() => false);
+  };
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFoodFeedback(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setFoodFeedback({
+        kind: "error",
+        text: "Ukuran foto maksimal 5 MB. Pilih foto makanan yang lebih kecil.",
+      });
+      return;
+    }
+
+    const mime = file.type || "image/jpeg";
+    setPhotoMime(mime);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (result) {
+        setPhotoPreviewUrl(result);
+        setPhotoBase64(result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const appendAnalyzedFood = async (data: {
+    food_name: string;
+    grams: number;
+    calories_kcal: number;
+    protein_g: number;
+    carbs_g: number;
+    fat_g: number;
+  }) => {
+    const tempId = `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const gramsRounded = Math.round(Number(data.grams) || 100);
+    const newEntry: MealLogEntry = {
+      id: tempId,
+      period: customPeriod,
+      time: new Date().toTimeString().slice(0, 5),
+      name: String(data.food_name),
+      portion: `${gramsRounded} g`,
+      source: "MANUAL",
+      kcal: Math.round(Number(data.calories_kcal)),
+      proteinG: Math.round(Number(data.protein_g)),
+      carbsG: Math.round(Number(data.carbs_g)),
+      fatG: Math.round(Number(data.fat_g)),
+    };
+    setMealLogs((prev) => [newEntry, ...prev]);
+
+    const remoteId = await insertRemoteFoodLog(newEntry, gramsRounded).catch(() => null);
+    if (remoteId) {
+      setMealLogs((prev) =>
+        prev.map((item) => (item.id === tempId ? { ...item, id: remoteId } : item))
+      );
+    }
+
+    setFoodFeedback({
+      kind: "ok",
+      text: `${newEntry.name} (${newEntry.portion}) dicatat: ${newEntry.kcal} kkal, P ${newEntry.proteinG}g, K ${newEntry.carbsG}g, L ${newEntry.fatG}g.`,
+    });
+  };
+
+  const handleAnalyzeCustomText = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = customFoodName.trim();
+    if (!trimmed || analyzingFood) return;
+
+    setFoodFeedback(null);
+    setAnalyzingFood(true);
+    try {
+      const parsedWeight = customWeightG.trim() ? Number(customWeightG) : null;
+      const res = await fetch(`${API_BASE_URL}/api/nutrition/analyze-text`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          food_name: trimmed,
+          weight_grams: parsedWeight && parsedWeight >= 5 ? parsedWeight : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || "Gagal menganalisis makanan.");
+      }
+      if (!data.is_food) {
+        setFoodFeedback({
+          kind: "error",
+          text: String(data.reason || "Input tersebut tidak terdeteksi sebagai makanan atau minuman."),
+        });
+        return;
+      }
+
+      await appendAnalyzedFood(data);
+      setCustomFoodName("");
+      setCustomWeightG("");
+    } catch (err) {
+      setFoodFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Layanan analisis makanan belum merespons.",
+      });
+    } finally {
+      setAnalyzingFood(false);
+    }
+  };
+
+  const handleAnalyzePhoto = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!photoBase64 || analyzingFood) return;
+
+    setFoodFeedback(null);
+    setAnalyzingFood(true);
+    try {
+      const parsedWeight = customWeightG.trim() ? Number(customWeightG) : null;
+      const res = await fetch(`${API_BASE_URL}/api/nutrition/analyze-photo`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          image_base64: photoBase64,
+          mime_type: photoMime,
+          weight_grams: parsedWeight && parsedWeight >= 5 ? parsedWeight : null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || "Gagal menganalisis foto makanan.");
+      }
+      if (!data.is_food) {
+        setFoodFeedback({
+          kind: "error",
+          text: String(data.reason || "Foto tersebut tidak terdeteksi berisi makanan atau minuman."),
+        });
+        return;
+      }
+
+      await appendAnalyzedFood(data);
+      setPhotoPreviewUrl(null);
+      setPhotoBase64(null);
+      setCustomWeightG("");
+    } catch (err) {
+      setFoodFeedback({
+        kind: "error",
+        text: err instanceof Error ? err.message : "Gagal memproses foto makanan.",
+      });
+    } finally {
+      setAnalyzingFood(false);
+    }
   };
 
   const handleQuickCreate = (actionId: string) => {
@@ -441,7 +604,7 @@ export default function AppDashboardPage() {
                     Log Makan Hari Ini
                   </h2>
                   <p className="text-xs text-[#5C6B60]">
-                    Tambah menu dari TKPI atau hapus entri untuk menguji empty state.
+                    Ketik menu sendiri, unggah foto makanan, atau pilih menu cepat di bawah.
                   </p>
                 </div>
 
@@ -463,10 +626,202 @@ export default function AppDashboardPage() {
                 </div>
               </div>
 
-              {/* Quick TKPI Add Pills */}
+              {/* Custom AI Food Input & Photo Upload */}
+              <div className="mb-4 p-4 rounded-2xl glass-well space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#112219]">
+                    Catat Makanan Sendiri / Foto
+                  </span>
+                  <div className="inline-flex rounded-full bg-white p-0.5 border border-[#E2EAE3] text-xs font-medium">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEntryMode("text");
+                        setFoodFeedback(null);
+                      }}
+                      className={`min-h-[30px] px-3 rounded-full inline-flex items-center gap-1.5 transition-colors ${
+                        entryMode === "text"
+                          ? "bg-[#15803D] text-white"
+                          : "text-[#47554B] hover:text-[#112219]"
+                      }`}
+                    >
+                      <Utensils size={12} />
+                      <span>Ketik Makanan</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEntryMode("photo");
+                        setFoodFeedback(null);
+                      }}
+                      className={`min-h-[30px] px-3 rounded-full inline-flex items-center gap-1.5 transition-colors ${
+                        entryMode === "photo"
+                          ? "bg-[#15803D] text-white"
+                          : "text-[#47554B] hover:text-[#112219]"
+                      }`}
+                    >
+                      <Camera size={12} />
+                      <span>Upload Foto</span>
+                    </button>
+                  </div>
+                </div>
+
+                {entryMode === "text" ? (
+                  <form onSubmit={handleAnalyzeCustomText} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                    <div className="sm:col-span-5">
+                      <label htmlFor="custom-food-name" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
+                        Nama makanan / minuman
+                      </label>
+                      <input
+                        id="custom-food-name"
+                        type="text"
+                        value={customFoodName}
+                        onChange={(e) => setCustomFoodName(e.target.value)}
+                        placeholder="Mis. Sate ayam tanpa kulit"
+                        className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label htmlFor="custom-food-weight" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
+                        Berat (g, opsional)
+                      </label>
+                      <input
+                        id="custom-food-weight"
+                        type="number"
+                        min={5}
+                        max={2000}
+                        value={customWeightG}
+                        onChange={(e) => setCustomWeightG(e.target.value)}
+                        placeholder="150"
+                        className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219] tabular-nums"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label htmlFor="custom-food-period" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
+                        Waktu
+                      </label>
+                      <select
+                        id="custom-food-period"
+                        value={customPeriod}
+                        onChange={(e) => setCustomPeriod(e.target.value as MealPeriod)}
+                        className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219]"
+                      >
+                        <option value="Sarapan">Sarapan</option>
+                        <option value="Makan Siang">Makan Siang</option>
+                        <option value="Camilan">Camilan</option>
+                        <option value="Makan Malam">Makan Malam</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-3">
+                      <button
+                        type="submit"
+                        disabled={analyzingFood || !customFoodName.trim()}
+                        className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors disabled:opacity-60"
+                      >
+                        {analyzingFood ? "Memeriksa..." : "Hitung & Catat"}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <form onSubmit={handleAnalyzePhoto} className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                      <div className="sm:col-span-5">
+                        <label
+                          htmlFor="custom-food-photo"
+                          className="w-full min-h-[42px] px-3 rounded-xl border border-dashed border-[#A7C4AE] bg-white hover:border-[#15803D] text-xs font-medium text-[#112219] flex items-center gap-2 cursor-pointer"
+                        >
+                          <Upload size={14} className="text-[#15803D] shrink-0" />
+                          <span className="truncate">
+                            {photoPreviewUrl ? "Ganti foto makanan" : "Pilih foto (PNG/JPG/WebP)"}
+                          </span>
+                        </label>
+                        <input
+                          id="custom-food-photo"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={handlePhotoChange}
+                          className="sr-only"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label htmlFor="photo-food-weight" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
+                          Berat (g, opsional)
+                        </label>
+                        <input
+                          id="photo-food-weight"
+                          type="number"
+                          min={5}
+                          max={2000}
+                          value={customWeightG}
+                          onChange={(e) => setCustomWeightG(e.target.value)}
+                          placeholder="Auto"
+                          className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219] tabular-nums"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label htmlFor="photo-food-period" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
+                          Waktu
+                        </label>
+                        <select
+                          id="photo-food-period"
+                          value={customPeriod}
+                          onChange={(e) => setCustomPeriod(e.target.value as MealPeriod)}
+                          className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219]"
+                        >
+                          <option value="Sarapan">Sarapan</option>
+                          <option value="Makan Siang">Makan Siang</option>
+                          <option value="Camilan">Camilan</option>
+                          <option value="Makan Malam">Makan Malam</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-3">
+                        <button
+                          type="submit"
+                          disabled={analyzingFood || !photoBase64}
+                          className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors disabled:opacity-60"
+                        >
+                          {analyzingFood ? "Menganalisis..." : "Analisis Foto"}
+                        </button>
+                      </div>
+                    </div>
+                    {photoPreviewUrl && (
+                      <div className="flex items-center gap-3 p-2.5 rounded-xl bg-white border border-[#E2EAE3]">
+                        <img
+                          src={photoPreviewUrl}
+                          alt="Pratinjau foto makanan"
+                          className="w-12 h-12 rounded-lg object-cover shrink-0"
+                        />
+                        <p className="text-[11px] text-[#47554B]">
+                          Foto siap dianalisis. Kosongkan berat bila ingin diestimasi otomatis dari gambar.
+                        </p>
+                      </div>
+                    )}
+                  </form>
+                )}
+
+                {foodFeedback && (
+                  <div
+                    role="status"
+                    className={`p-3 rounded-xl text-xs flex items-start gap-2 ${
+                      foodFeedback.kind === "error"
+                        ? "bg-[#FFFBEB] border border-[#FDE68A] text-[#92400E]"
+                        : "bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46]"
+                    }`}
+                  >
+                    {foodFeedback.kind === "error" ? (
+                      <AlertTriangle size={14} className="shrink-0 mt-0.5 text-[#B45309]" />
+                    ) : (
+                      <CheckCircle2 size={14} className="shrink-0 mt-0.5 text-[#15803D]" />
+                    )}
+                    <span>{foodFeedback.text}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Quick Add Pills */}
               <div className="mb-4 p-3 rounded-2xl glass-well flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-[#5C6B60]">Tambah cepat:</span>
-                {FOOD_CATALOG.slice(0, 4).map((food) => (
+                {catalog.slice(0, 4).map((food) => (
                   <button
                     key={food.id}
                     type="button"
@@ -486,7 +841,7 @@ export default function AppDashboardPage() {
                     Belum ada catatan makan untuk filter ini
                   </p>
                   <p className="text-xs text-[#5C6B60] mt-1 mb-4">
-                    Tambahkan menu dari kolom pencarian TKPI atau tombol tambah cepat di atas.
+                    Ketik menu sendiri, unggah foto makanan, atau gunakan tombol tambah cepat di atas.
                   </p>
                   <button
                     type="button"
@@ -496,7 +851,7 @@ export default function AppDashboardPage() {
                     }}
                     className="min-h-[40px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold"
                   >
-                    Muat Ulang Contoh Menu TKPI
+                    Muat Ulang Contoh Menu
                   </button>
                 </div>
               ) : (
@@ -523,7 +878,7 @@ export default function AppDashboardPage() {
                               {entry.time}
                             </span>
                             <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#FAFCFA] border border-[#E2EAE3] text-[#47554B]">
-                              {entry.source}
+                              {entry.source === "MANUAL" ? "Kustom" : entry.source}
                             </span>
                           </div>
                           <p className="text-sm font-semibold text-[#112219] mt-1 truncate">

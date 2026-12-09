@@ -197,7 +197,11 @@ export async function fetchRemoteTodayFoodLogs(): Promise<{
         time: `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`,
         name: String(row.food_name),
         portion: `${Math.round(Number(row.portion_gram))} g`,
-        source: (row.source === "USDA" || row.source === "OFF" ? row.source : "TKPI") as FoodSource,
+        source: (
+          row.source === "USDA" || row.source === "OFF" || row.source === "MANUAL"
+            ? row.source
+            : "TKPI"
+        ) as FoodSource,
         kcal: Math.round(Number(row.calories_kcal)),
         proteinG: Math.round(Number(row.protein_g)),
         carbsG: Math.round(Number(row.carbs_g)),
