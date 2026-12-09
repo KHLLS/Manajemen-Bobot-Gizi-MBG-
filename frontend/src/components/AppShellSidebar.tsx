@@ -208,7 +208,13 @@ export function AppShellSidebar({
         }`}
       >
         <div className="flex flex-col gap-5">
-          <div className="flex items-center justify-between gap-2 px-1">
+          <div
+            className={
+              collapsed
+                ? "flex flex-col items-center gap-2.5"
+                : "flex items-center justify-between gap-2 px-1"
+            }
+          >
             <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
               <span className="w-8 h-8 shrink-0 rounded-full bg-[#15803D] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(21,128,61,0.25)]">
                 <Leaf size={16} strokeWidth={2.2} />
@@ -246,7 +252,9 @@ export function AppShellSidebar({
                   key={item.id}
                   href={item.href}
                   title={collapsed ? item.label : undefined}
-                  className={`min-h-[42px] px-3 rounded-xl text-sm font-medium flex items-center justify-between transition-colors ${
+                  className={`min-h-[42px] rounded-xl text-sm font-medium flex items-center transition-colors ${
+                    collapsed ? "justify-center px-0" : "justify-between px-3"
+                  } ${
                     active
                       ? "bg-[#112219] text-white shadow-[0_4px_12px_rgba(17,34,25,0.12)]"
                       : "text-[#47554B] hover:bg-[#EBF2EC] hover:text-[#112219]"
