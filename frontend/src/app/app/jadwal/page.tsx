@@ -10,7 +10,9 @@ import {
   UserNutritionProfile,
 } from "@/lib/nutrition";
 import {
+  connectGoogleCalendarOAuth,
   fetchRemoteUserProfile,
+  getGoogleProviderToken,
   getSupabaseAccessToken,
   saveRemoteUserProfile,
 } from "@/lib/supabase/data";
@@ -66,12 +68,18 @@ export default function AppJadwalPage() {
     }
 
     fetchRemoteUserProfile()
-      .then(({ userId: uid, profile: remote }) => {
+      .then(async ({ userId: uid, profile: remote }) => {
         if (!active) return;
         if (uid) setUserId(uid);
         if (remote) {
           setProfile(remote);
           setCalendarMinutes(parseTimeToMinutes(remote.preferredMealTime));
+        }
+
+        const providerToken = await getGoogleProviderToken().catch(() => null);
+        if (active && providerToken) {
+          setCalendarConnected(true);
+          setCalendarNote("Google Calendar terhubung via akun Google Anda.");
         }
 
         const params = new URLSearchParams(window.location.search);
@@ -128,6 +136,12 @@ export default function AppJadwalPage() {
 
   const handleConnectCalendar = async () => {
     setCalendarNote(null);
+    const oauthRes = await connectGoogleCalendarOAuth().catch(() => ({
+      ok: false,
+      error: "Gagal membuka Google OAuth via Supabase.",
+    }));
+    if (oauthRes.ok) return;
+
     try {
       const res = await fetch(`${API_BASE_URL}/api/calendar/auth-url?state=${encodeURIComponent(userId || "mbg")}`);
       const data = await res.json();
@@ -135,9 +149,9 @@ export default function AppJadwalPage() {
         window.location.href = String(data.auth_url);
         return;
       }
-      setCalendarNote(String(data.detail || "OAuth Google Calendar belum dikonfigurasi."));
+      setCalendarNote(String(oauthRes.error || data.detail || "OAuth Google Calendar belum dikonfigurasi."));
     } catch {
-      setCalendarNote("Server backend belum aktif di port 8000.");
+      setCalendarNote(String(oauthRes.error || "Server backend belum aktif di port 8000."));
     }
   };
 
@@ -154,11 +168,13 @@ export default function AppJadwalPage() {
     setCalendarSynced(true);
 
     try {
+      const providerToken = await getGoogleProviderToken().catch(() => null);
       const res = await fetch(`${API_BASE_URL}/api/calendar/events`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           user_id: userId,
+          provider_token: providerToken,
           title: "Pengingat Makan Malam MBG",
           time_wib: formattedDinnerTime,
           meal_note: `Target harian ${updatedTargets.targetCalories} kkal`,

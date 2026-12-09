@@ -1,0 +1,20 @@
+services:
+  openwa:
+    build:
+      context: ./services/openwa
+      dockerfile: Dockerfile
+    container_name: mbg-openwa
+    environment:
+      BACKEND_URL: ${OPENWA_BACKEND_URL:-http://host.docker.internal:8000}
+      OPENWA_WEBHOOK_SECRET: ${OPENWA_WEBHOOK_SECRET:-}
+      OPENWA_SESSION_ID: ${OPENWA_SESSION_ID:-mbg-bot-session}
+      OPENWA_DATA_DIR: /app/data
+      CHROME_BIN: /usr/bin/chromium
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - openwa_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  openwa_data:

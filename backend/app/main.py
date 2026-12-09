@@ -89,6 +89,7 @@ class CalendarExchangeRequest(BaseModel):
 
 class CalendarEventRequest(BaseModel):
     user_id: str | None = None
+    provider_token: str | None = None
     title: str = Field(default="Pengingat Makan Malam MBG")
     time_wib: str = Field(default="19:00", pattern=r"^([01]\d|2[0-3]):([0-5]\d)$")
     meal_note: str = Field(default="")
@@ -349,7 +350,7 @@ def calendar_exchange(
 def calendar_create_event(payload: CalendarEventRequest) -> dict[str, Any]:
     uid = (payload.user_id or "").strip() or "local"
     token_entry = _CALENDAR_TOKENS.get(uid)
-    access_token = str((token_entry or {}).get("access_token") or "")
+    access_token = (payload.provider_token or "").strip() or str((token_entry or {}).get("access_token") or "")
     if not access_token:
         return {
             "created": False,

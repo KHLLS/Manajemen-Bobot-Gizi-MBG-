@@ -49,6 +49,35 @@ export async function getSupabaseAccessToken(): Promise<string | null> {
   return session?.access_token ?? null;
 }
 
+export async function getGoogleProviderToken(): Promise<string | null> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return null;
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+  return session?.provider_token ?? null;
+}
+
+export async function connectGoogleCalendarOAuth(): Promise<{ ok: boolean; error?: string }> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) {
+    return { ok: false, error: "Supabase Auth belum terkonfigurasi." };
+  }
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      scopes: "https://www.googleapis.com/auth/calendar.events",
+      queryParams: {
+        access_type: "offline",
+        prompt: "consent",
+      },
+      redirectTo: `${window.location.origin}/auth/callback?next=/app/jadwal`,
+    },
+  });
+  if (error) return { ok: false, error: error.message };
+  return { ok: true };
+}
+
 export async function fetchRemoteUserProfile(): Promise<{
   userId: string | null;
   profile: UserNutritionProfile | null;
