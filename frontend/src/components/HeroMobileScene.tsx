@@ -68,13 +68,13 @@ export function HeroMobileScene() {
           >
             {/* Card 1 -> Hub */}
             <path
-              d="M 140 178 C 145 228, 200 254, 258 254"
+              d="M 140 178 C 145 228, 192 254, 248 254"
               fill="none"
               stroke="rgba(21,128,61,0.18)"
               strokeWidth="2"
             />
             <path
-              d="M 140 178 C 145 228, 200 254, 258 254"
+              d="M 140 178 C 145 228, 192 254, 248 254"
               fill="none"
               stroke="#16A34A"
               strokeWidth="2.5"
@@ -84,13 +84,13 @@ export function HeroMobileScene() {
 
             {/* Hub -> Phone Top */}
             <path
-              d="M 294 232 C 316 212, 326 186, 346 178"
+              d="M 284 236 C 310 214, 326 186, 346 178"
               fill="none"
               stroke="rgba(21,128,61,0.18)"
               strokeWidth="2"
             />
             <path
-              d="M 294 232 C 316 212, 326 186, 346 178"
+              d="M 284 236 C 310 214, 326 186, 346 178"
               fill="none"
               stroke="#15803D"
               strokeWidth="2.5"
@@ -100,13 +100,13 @@ export function HeroMobileScene() {
 
             {/* Phone Bottom -> Hub */}
             <path
-              d="M 346 336 C 324 328, 314 300, 294 276"
+              d="M 346 336 C 324 328, 308 298, 284 274"
               fill="none"
               stroke="rgba(21,128,61,0.18)"
               strokeWidth="2"
             />
             <path
-              d="M 346 336 C 324 328, 314 300, 294 276"
+              d="M 346 336 C 324 328, 308 298, 284 274"
               fill="none"
               stroke="#16A34A"
               strokeWidth="2.5"
@@ -116,13 +116,13 @@ export function HeroMobileScene() {
 
             {/* Hub -> Card 2 */}
             <path
-              d="M 258 268 C 204 274, 156 306, 146 344"
+              d="M 248 268 C 196 274, 156 306, 146 344"
               fill="none"
               stroke="rgba(21,128,61,0.18)"
               strokeWidth="2"
             />
             <path
-              d="M 258 268 C 204 274, 156 306, 146 344"
+              d="M 248 268 C 196 274, 156 306, 146 344"
               fill="none"
               stroke="#15803D"
               strokeWidth="2.5"
@@ -178,7 +178,8 @@ export function HeroMobileScene() {
 
           {/* Center Medallion Hub */}
           <div
-            className="absolute left-[188px] xl:left-[224px] top-[214px] w-20 h-20 rounded-full glass-card flex flex-col items-center justify-center shadow-[0_18px_40px_rgba(21,128,61,0.22)] mbg-hub-pulse"
+            data-mbg-hub="true"
+            className="absolute left-[184px] xl:left-[208px] top-[214px] w-20 h-20 rounded-full glass-card flex flex-col items-center justify-center shadow-[0_18px_40px_rgba(21,128,61,0.22)] mbg-hub-pulse"
             style={{ transform: "translateZ(40px)" }}
           >
             <div className="w-8 h-8 rounded-full bg-[#15803D] text-white flex items-center justify-center shadow-[0_4px_14px_rgba(21,128,61,0.35)]">

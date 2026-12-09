@@ -69,8 +69,16 @@ export function HeroAmbientCanvas() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       const isDesktop = width >= 1024;
-      const hubX = isDesktop ? width * 0.67 : width * 0.5;
-      const hubY = isDesktop ? height * 0.52 : height * 0.62;
+      const hubEl = wrap.parentElement?.querySelector<HTMLElement>("[data-mbg-hub]");
+      let hubX = isDesktop ? width * 0.67 : width * 0.5;
+      let hubY = isDesktop ? height * 0.52 : height * 0.62;
+      if (hubEl) {
+        const hubRect = hubEl.getBoundingClientRect();
+        if (hubRect.width > 0) {
+          hubX = hubRect.left - rect.left + hubRect.width / 2;
+          hubY = hubRect.top - rect.top + hubRect.height / 2;
+        }
+      }
 
       const generated: BezierCurve[] = [];
       const count = 20;
@@ -96,8 +104,8 @@ export function HeroAmbientCanvas() {
           cy1,
           cx2,
           cy2,
-          x1: hubX + (fromLeft ? -16 : 16),
-          y1: hubY + (frac - 0.5) * 44,
+          x1: hubX,
+          y1: hubY + (frac - 0.5) * 28,
           alpha: i % 3 === 0 ? 0.17 : 0.1,
           width: i % 4 === 0 ? 1.5 : 1,
         });
@@ -216,6 +224,17 @@ export function HeroAmbientCanvas() {
     };
     window.addEventListener("resize", onResize);
 
+    const ro = new ResizeObserver(() => {
+      buildScene();
+      drawFrame(false);
+    });
+    ro.observe(wrap);
+
+    const mountRafId = requestAnimationFrame(() => {
+      buildScene();
+      drawFrame(false);
+    });
+
     const onPointerMove = (e: PointerEvent) => {
       if (reduced || !glowRef.current) return;
       const r = wrap.getBoundingClientRect();
@@ -230,7 +249,9 @@ export function HeroAmbientCanvas() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      cancelAnimationFrame(mountRafId);
       io.disconnect();
+      ro.disconnect();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onPointerMove);
       mq.removeEventListener("change", onMqChange);

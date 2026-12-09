@@ -217,7 +217,7 @@ function LoginFormContent() {
               value={email}
               onValueChange={setEmail}
               onEnter={handleEmailLogin}
-              width={420}
+              width={360}
             />
           </div>
 
