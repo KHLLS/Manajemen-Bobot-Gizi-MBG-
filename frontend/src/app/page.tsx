@@ -79,10 +79,10 @@ export default function LandingPage() {
 
             <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
-                href="/onboarding"
+                href="/login?next=/onboarding"
                 className="min-h-[48px] px-5 sm:px-6 py-3 rounded-full bg-[#15803D] text-white text-sm sm:text-base font-medium hover:bg-[#166534] transition-colors shadow-[0_8px_24px_rgba(21,128,61,0.28)] inline-flex items-center gap-2 whitespace-nowrap"
               >
-                <span>Hitung Kebutuhan Gizi</span>
+                <span>Daftar Sekarang</span>
                 <ArrowRight size={17} />
               </Link>
               <Link
@@ -382,10 +382,10 @@ export default function LandingPage() {
           </div>
           <div className="lg:col-span-5 flex flex-col sm:flex-row lg:flex-col gap-3 lg:items-end">
             <Link
-              href="/onboarding"
+              href="/login?next=/onboarding"
               className="min-h-[48px] px-6 py-3 rounded-full bg-[#16A34A] text-white text-sm font-semibold hover:bg-[#15803D] transition-colors inline-flex items-center justify-center gap-2"
             >
-              <span>Mulai Kalkulator Gizi</span>
+              <span>Daftar Sekarang</span>
               <ArrowRight size={17} />
             </Link>
             <Link
@@ -416,7 +416,7 @@ export default function LandingPage() {
           <div className="md:col-span-2 space-y-2 text-sm">
             <p className="font-semibold text-[#112219]">Aplikasi</p>
             <ul className="space-y-1.5 text-[#47554B]">
-              <li><Link href="/onboarding" className="hover:text-[#15803D]">Kalkulator Gizi</Link></li>
+              <li><Link href="/login?next=/onboarding" className="hover:text-[#15803D]">Daftar &amp; Hitung Target</Link></li>
               <li><Link href="/app" className="hover:text-[#15803D]">Dashboard Harian</Link></li>
               <li><Link href="/admin" className="hover:text-[#15803D]">Admin Console</Link></li>
             </ul>

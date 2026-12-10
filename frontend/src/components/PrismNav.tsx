@@ -65,10 +65,10 @@ export function PrismNav({ activeHref }: { activeHref?: string }) {
               Masuk
             </Link>
             <Link
-              href="/onboarding"
+              href="/login?next=/onboarding"
               className="hidden sm:inline-flex items-center justify-center min-h-[40px] px-4 py-2 rounded-full bg-[#15803D] text-white text-sm font-medium hover:bg-[#166534] transition-colors shadow-[0_2px_10px_rgba(21,128,61,0.25)]"
             >
-              Hitung Target
+              Daftar
             </Link>
 
             <button
@@ -103,11 +103,11 @@ export function PrismNav({ activeHref }: { activeHref?: string }) {
               Masuk dengan Google
             </Link>
             <Link
-              href="/onboarding"
+              href="/login?next=/onboarding"
               onClick={() => setMobileOpen(false)}
               className="mt-1 min-h-[44px] px-4 rounded-xl bg-[#15803D] text-white text-sm font-medium flex items-center justify-center"
             >
-              Hitung Target Gizi
+              Daftar
             </Link>
           </div>
         )}

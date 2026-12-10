@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { getSupabaseEnv } from "@/lib/supabase/config";
 
-const PROTECTED_PREFIXES = ["/app", "/admin"];
+const PROTECTED_PREFIXES = ["/app", "/admin", "/onboarding"];
 
 export async function middleware(request: NextRequest) {
   const env = getSupabaseEnv();
