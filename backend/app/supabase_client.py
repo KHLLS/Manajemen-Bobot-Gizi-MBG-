@@ -51,12 +51,14 @@ class SupabaseClient:
             if use_service_role and self.settings.supabase_service_role_key
             else self.settings.supabase_anon_key
         )
-        token = api_key if use_service_role else (user_jwt or api_key)
-        return {
+        headers = {
             "apikey": api_key,
-            "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
         }
+        token = api_key if use_service_role else (user_jwt or api_key)
+        if token and not token.startswith(("sb_secret_", "sb_publishable_")):
+            headers["Authorization"] = f"Bearer {token}"
+        return headers
 
     def search_nutrition_items(self, query: str, limit: int = 8) -> list[dict[str, Any]]:
         """Query public.nutrition_items via PostgREST ilike and supplement from local TKPI CSV."""
