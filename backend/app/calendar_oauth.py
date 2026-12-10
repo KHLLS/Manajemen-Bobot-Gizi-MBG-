@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import datetime as dt
+import hmac
+import secrets
+import time
 from typing import Any
 from urllib.parse import urlencode
 
@@ -14,6 +17,63 @@ GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 GOOGLE_CALENDAR_EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events"
+_CALENDAR_STATE_TTL_SECONDS = 600
+_CALENDAR_OAUTH_STATES: dict[str, tuple[str, float]] = {}
+
+
+def _prune_calendar_states(now: float) -> None:
+    expired = [key for key, (_, exp) in _CALENDAR_OAUTH_STATES.items() if exp <= now]
+    for key in expired:
+        _CALENDAR_OAUTH_STATES.pop(key, None)
+
+
+def issue_calendar_state(user_id: str) -> str:
+    """Issue a single-use CSRF state token bound to user_id with 10-minute TTL."""
+    now = time.monotonic()
+    _prune_calendar_states(now)
+    state = secrets.token_urlsafe(32)
+    _CALENDAR_OAUTH_STATES[state] = (user_id, now + _CALENDAR_STATE_TTL_SECONDS)
+    return state
+
+
+def verify_and_consume_calendar_state(state: str, user_id: str) -> bool:
+    """Verify state token matches user_id within TTL and consume it on match."""
+    cleaned = state.strip()
+    if not cleaned or not user_id:
+        return False
+    now = time.monotonic()
+    _prune_calendar_states(now)
+    entry = _CALENDAR_OAUTH_STATES.get(cleaned)
+    if not entry:
+        return False
+    bound_user, expires_at = entry
+    if expires_at <= now or not hmac.compare_digest(bound_user, user_id):
+        return False
+    _CALENDAR_OAUTH_STATES.pop(cleaned, None)
+    return True
+
+
+def refresh_calendar_access_token(refresh_token: str, settings: Settings | None = None) -> str:
+    """Exchange a stored Google refresh token for a short-lived access token."""
+    cfg = settings or get_settings()
+    cleaned = refresh_token.strip()
+    if not cleaned or not cfg.google_calendar_client_id or not cfg.google_calendar_client_secret:
+        return ""
+    payload = {
+        "refresh_token": cleaned,
+        "client_id": cfg.google_calendar_client_id,
+        "client_secret": cfg.google_calendar_client_secret,
+        "grant_type": "refresh_token",
+    }
+    try:
+        with httpx.Client(timeout=12.0) as client:
+            resp = client.post(GOOGLE_TOKEN_URL, data=payload)
+        if resp.status_code >= 400:
+            return ""
+        data = resp.json()
+        return str(data.get("access_token") or "").strip()
+    except (httpx.HTTPError, ValueError):
+        return ""
 
 
 def build_calendar_auth_url(state: str = "", settings: Settings | None = None) -> dict[str, Any]:

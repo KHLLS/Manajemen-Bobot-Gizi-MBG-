@@ -9,9 +9,19 @@ import { LabelInput } from "@/components/bencho/label-input/LabelInput";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
+const ALLOWED_NEXT_PREFIXES = ["/app", "/onboarding", "/admin"];
+
 function sanitizeNextPath(rawNext: string | null): string {
   if (!rawNext) return "/app";
-  if (rawNext.startsWith("/") && !rawNext.startsWith("//")) {
+  if (/[\r\n\t\x00-\x1f\\]/.test(rawNext) || rawNext.startsWith("//")) {
+    return "/app";
+  }
+  if (rawNext === "/") return "/";
+  if (
+    ALLOWED_NEXT_PREFIXES.some(
+      (prefix) => rawNext === prefix || rawNext.startsWith(`${prefix}/`) || rawNext.startsWith(`${prefix}?`)
+    )
+  ) {
     return rawNext;
   }
   return "/app";

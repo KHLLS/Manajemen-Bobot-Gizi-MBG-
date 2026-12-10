@@ -21,6 +21,9 @@ from .calendar_oauth import (
     build_calendar_auth_url,
     create_google_calendar_event,
     exchange_calendar_code,
+    issue_calendar_state,
+    refresh_calendar_access_token,
+    verify_and_consume_calendar_state,
 )
 from .config import get_settings
 from .food_analyzer import ImageValidationError, analyze_food_photo, analyze_food_text
@@ -97,6 +100,7 @@ class AnalyzeFoodPhotoRequest(BaseModel):
 
 class CalendarExchangeRequest(BaseModel):
     code: str = Field(..., min_length=4)
+    state: str = Field(..., min_length=16)
     user_id: str | None = None
 
 
@@ -119,8 +123,14 @@ class AdminNutritionItemPayload(BaseModel):
     fiber_g: float = Field(default=0.0, ge=0.0, le=500.0)
 
 
+_SAFE_ASK_CONTEXT_KEYS = frozenset(
+    {"name", "target_kcal", "remaining_kcal", "remaining_protein_g", "allergies", "preferred_meal_time"}
+)
+
+
 def _resolve_ask_context(payload: AskRequest, user: AuthenticatedUser) -> dict[str, Any]:
-    ctx = dict(payload.user_context)
+    raw_ctx = payload.user_context if isinstance(payload.user_context, dict) else {}
+    ctx: dict[str, Any] = {k: raw_ctx[k] for k in _SAFE_ASK_CONTEXT_KEYS if k in raw_ctx}
     ctx["user_id"] = user.user_id
     ctx["user_jwt"] = user.jwt
     db_memories = SupabaseClient().list_user_memories(
@@ -128,8 +138,7 @@ def _resolve_ask_context(payload: AskRequest, user: AuthenticatedUser) -> dict[s
         user_jwt=user.jwt,
         limit=12,
     )
-    if db_memories:
-        ctx["memories"] = db_memories
+    ctx["memories"] = db_memories or []
     return ctx
 
 
@@ -350,8 +359,9 @@ def telegram_webhook(
 
 
 @app.get("/api/calendar/auth-url")
-def calendar_auth_url(state: str = Query(default="")) -> dict[str, Any]:
-    return build_calendar_auth_url(state=state)
+def calendar_auth_url(user: AuthenticatedUser = Depends(require_user)) -> dict[str, Any]:
+    state = issue_calendar_state(user.user_id)
+    return {**build_calendar_auth_url(state=state), "state": state}
 
 
 @app.post("/api/calendar/exchange")
@@ -359,6 +369,8 @@ def calendar_exchange(
     payload: CalendarExchangeRequest,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
+    if not verify_and_consume_calendar_state(payload.state, user.user_id):
+        raise HTTPException(status_code=400, detail="State OAuth tidak valid atau kedaluwarsa.")
     exchanged = exchange_calendar_code(payload.code)
     if not exchanged.get("ok"):
         return exchanged
@@ -382,7 +394,9 @@ def calendar_create_event(
     access_token = (payload.provider_token or "").strip() or str((token_entry or {}).get("access_token") or "")
     if not access_token:
         db_row = SupabaseClient().get_calendar_integration(user_id=user.user_id)
-        access_token = str((db_row or {}).get("encrypted_refresh_token") or "").strip()
+        refresh_tok = str((db_row or {}).get("encrypted_refresh_token") or "").strip()
+        if refresh_tok:
+            access_token = refresh_calendar_access_token(refresh_tok)
     if not access_token:
         return {
             "created": False,
@@ -494,14 +508,17 @@ def mcp_jsonrpc(
         tool_fn = TOOLS_BY_NAME.get(name)
         if not tool_fn:
             return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Unknown tool: {name}"}}
-        out = str(tool_fn.invoke(arguments))
+        try:
+            out = str(tool_fn.invoke(arguments))
+        except Exception as exc:
+            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": f"Invalid tool arguments: {exc}"}}
         return {"jsonrpc": "2.0", "id": req_id, "result": {"content": [{"type": "text", "text": out}]}}
 
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
 
 
 @app.get("/mcp/tools")
-def mcp_list_tools() -> dict[str, Any]:
+def mcp_list_tools(user: AuthenticatedUser = Depends(require_user)) -> dict[str, Any]:
     return {
         "protocol": "mcp-http-bridge",
         "tools": [
@@ -524,5 +541,8 @@ def mcp_call_tool(
     tool_fn = TOOLS_BY_NAME.get(payload.name)
     if not tool_fn:
         raise HTTPException(status_code=404, detail=f"MCP tool '{payload.name}' not found")
-    output = tool_fn.invoke(payload.arguments)
+    try:
+        output = tool_fn.invoke(payload.arguments)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Gagal menjalankan tool '{payload.name}': {exc}") from exc
     return {"name": payload.name, "output": output}

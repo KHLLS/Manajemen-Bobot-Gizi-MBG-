@@ -275,7 +275,19 @@ export async function insertRemoteFoodLog(
   return String(data.id);
 }
 
+const ALLOWED_PHOTO_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
 export async function uploadFoodPhoto(file: File): Promise<string | null> {
+  const cleanMime = (file.type || "").split(";")[0].trim().toLowerCase();
+  const ext = ALLOWED_PHOTO_EXT[cleanMime];
+  if (!ext || file.size <= 0 || file.size > 5 * 1024 * 1024) {
+    return null;
+  }
+
   const supabase = createSupabaseBrowserClient();
   if (!supabase) return null;
 
@@ -284,11 +296,10 @@ export async function uploadFoodPhoto(file: File): Promise<string | null> {
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
-  const safePath = `${user.id}/${Date.now()}.${ext.replace(/[^a-z0-9]/g, "") || "jpg"}`;
+  const safePath = `${user.id}/${Date.now()}.${ext}`;
   const { error } = await supabase.storage
     .from("food-photos")
-    .upload(safePath, file, { upsert: false, contentType: file.type || "image/jpeg" });
+    .upload(safePath, file, { upsert: false, contentType: cleanMime });
 
   // shortcut: returns null cleanly when food-photos bucket migration has not been run yet
   if (error) return null;
@@ -371,7 +382,9 @@ export async function generateChannelLinkOtp(channel: "openwa" | "telegram"): Pr
   code: string;
   persisted: boolean;
 }> {
-  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const randomBuf = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(randomBuf);
+  const code = String(100000 + (randomBuf[0] % 900000));
   const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
 
   const supabase = createSupabaseBrowserClient();

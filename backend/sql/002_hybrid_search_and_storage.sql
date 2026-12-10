@@ -51,14 +51,17 @@ as $$
     or n.food_name ilike '%' || trim(query_text) || '%'
     or coalesce(n.category, '') ilike '%' || trim(query_text) || '%'
     or n.fts @@ q.tsq
-    or (query_embedding is not null and n.embedding is not null)
+    or (query_embedding is not null and n.embedding is not null and (1 - (n.embedding <=> query_embedding)) >= 0.35)
   order by score desc, n.food_name asc
   limit greatest(1, least(25, coalesce(match_count, 8)));
 $$;
 
-insert into storage.buckets (id, name, public)
-values ('food-photos', 'food-photos', true)
-on conflict (id) do nothing;
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('food-photos', 'food-photos', false, 5242880, array['image/jpeg', 'image/png', 'image/webp'])
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
 
 do $$
 begin
@@ -70,11 +73,12 @@ begin
       with check (bucket_id = 'food-photos' and auth.uid()::text = (storage.foldername(name))[1]);
   end if;
 
+  drop policy if exists "food_photos_public_read" on storage.objects;
   if not exists (
-    select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'food_photos_public_read'
+    select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'food_photos_owner_read'
   ) then
-    create policy "food_photos_public_read"
-      on storage.objects for select to public
-      using (bucket_id = 'food-photos');
+    create policy "food_photos_owner_read"
+      on storage.objects for select to authenticated
+      using (bucket_id = 'food-photos' and auth.uid()::text = (storage.foldername(name))[1]);
   end if;
 end $$;
