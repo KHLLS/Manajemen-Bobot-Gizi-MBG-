@@ -1,4 +1,4 @@
-"""FastAPI entrypoint exposing MBG Deterministic App API, LangGraph AI Agent, Webhooks, and MCP."""
+"""FastAPI entrypoint exposing MBG Deterministic App API, LangGraph AI Agent, and Webhooks."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ from .food_analyzer import ImageValidationError, analyze_food_photo, analyze_foo
 from .llm import LLMGatewayError
 from .nutrition import calculate_nutrition_targets, generate_diet_recommendation
 from .supabase_client import SupabaseClient
-from .tools import ALL_TOOLS, TOOLS_BY_NAME
+from .tools import ALL_TOOLS
 
 _OTP_RE = re.compile(r"^(?:/link\s+)?(\d{6})$")
 # shortcut: in-memory OAuth access token cache per user_id when SUPABASE_SERVICE_ROLE_KEY is unset
@@ -39,7 +39,7 @@ _CALENDAR_TOKENS: dict[str, dict[str, Any]] = {}
 app = FastAPI(
     title="MBG Nutrition Backend",
     version="0.1.0",
-    description="Deterministic Nutrition API, LangChain + LangGraph Orchestrator, Webhooks (OpenWA/Telegram), and MCP Server.",
+    description="Deterministic Nutrition API, LangChain + LangGraph Orchestrator, and Webhooks (OpenWA/Telegram).",
 )
 
 _EXTRA_ORIGINS = [
@@ -80,11 +80,6 @@ class AskRequest(BaseModel):
 class LinkCodeRequest(BaseModel):
     user_id: str = Field(..., min_length=1)
     channel: str = Field(..., pattern="^(openwa|telegram)$")
-
-
-class McpCallRequest(BaseModel):
-    name: str
-    arguments: dict[str, Any] = Field(default_factory=dict)
 
 
 class AnalyzeFoodTextRequest(BaseModel):
@@ -463,87 +458,3 @@ def admin_delete_nutrition(
 @app.get("/api/admin/audit")
 def admin_audit(admin: AuthenticatedUser = Depends(require_admin)) -> dict[str, Any]:
     return {"events": get_audit_events()}
-
-
-@app.post("/mcp")
-def mcp_jsonrpc(
-    payload: dict[str, Any],
-    user: AuthenticatedUser = Depends(require_user),
-) -> dict[str, Any]:
-    """Minimal MCP JSON-RPC 2.0 handler supporting initialize, tools/list, and tools/call."""
-    check_rate_limit(f"mcp:{user.user_id}", max_requests=40)
-    req_id = payload.get("id")
-    method = str(payload.get("method") or "")
-    params = payload.get("params") or {}
-
-    if method == "initialize":
-        return {
-            "jsonrpc": "2.0",
-            "id": req_id,
-            "result": {
-                "protocolVersion": "2024-11-05",
-                "serverInfo": {"name": "mbg-nutrition-mcp", "version": "0.1.0"},
-                "capabilities": {"tools": {}},
-            },
-        }
-    if method == "notifications/initialized":
-        return {"jsonrpc": "2.0", "id": req_id, "result": {}}
-    if method == "tools/list":
-        return {
-            "jsonrpc": "2.0",
-            "id": req_id,
-            "result": {
-                "tools": [
-                    {
-                        "name": t.name,
-                        "description": t.description,
-                        "inputSchema": t.args_schema.model_json_schema() if t.args_schema else {"type": "object", "properties": {}},
-                    }
-                    for t in ALL_TOOLS
-                ]
-            },
-        }
-    if method == "tools/call":
-        name = str(params.get("name") or "")
-        arguments = params.get("arguments") or {}
-        tool_fn = TOOLS_BY_NAME.get(name)
-        if not tool_fn:
-            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Unknown tool: {name}"}}
-        try:
-            out = str(tool_fn.invoke(arguments))
-        except Exception as exc:
-            return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": f"Invalid tool arguments: {exc}"}}
-        return {"jsonrpc": "2.0", "id": req_id, "result": {"content": [{"type": "text", "text": out}]}}
-
-    return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
-
-
-@app.get("/mcp/tools")
-def mcp_list_tools(user: AuthenticatedUser = Depends(require_user)) -> dict[str, Any]:
-    return {
-        "protocol": "mcp-http-bridge",
-        "tools": [
-            {
-                "name": t.name,
-                "description": t.description,
-                "args_schema": t.args_schema.model_json_schema() if t.args_schema else {},
-            }
-            for t in ALL_TOOLS
-        ],
-    }
-
-
-@app.post("/mcp/call")
-def mcp_call_tool(
-    payload: McpCallRequest,
-    user: AuthenticatedUser = Depends(require_user),
-) -> dict[str, Any]:
-    check_rate_limit(f"mcp:{user.user_id}", max_requests=40)
-    tool_fn = TOOLS_BY_NAME.get(payload.name)
-    if not tool_fn:
-        raise HTTPException(status_code=404, detail=f"MCP tool '{payload.name}' not found")
-    try:
-        output = tool_fn.invoke(payload.arguments)
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Gagal menjalankan tool '{payload.name}': {exc}") from exc
-    return {"name": payload.name, "output": output}

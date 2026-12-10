@@ -419,6 +419,8 @@ export default function LandingPage() {
               <li><Link href="/login?next=/onboarding" className="hover:text-[#15803D]">Daftar &amp; Hitung Target</Link></li>
               <li><Link href="/app" className="hover:text-[#15803D]">Dashboard Harian</Link></li>
               <li><Link href="/admin" className="hover:text-[#15803D]">Admin Console</Link></li>
+              <li><Link href="/privacy" className="hover:text-[#15803D]">Kebijakan Privasi</Link></li>
+              <li><Link href="/terms" className="hover:text-[#15803D]">Syarat Layanan</Link></li>
             </ul>
           </div>
 

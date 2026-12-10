@@ -256,6 +256,14 @@ function LoginFormContent() {
             </span>
           </div>
 
+          <p className="text-[11px] text-[#5C6B60] leading-relaxed">
+            Dengan masuk, Anda menyetujui{" "}
+            <Link href="/terms" className="underline hover:text-[#15803D]">Syarat Layanan</Link>{" "}
+            dan{" "}
+            <Link href="/privacy" className="underline hover:text-[#15803D]">Kebijakan Privasi</Link>{" "}
+            MBG.
+          </p>
+
           {!supabaseReady && (
             <Link
               href="/onboarding"
