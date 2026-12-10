@@ -66,37 +66,47 @@ export default function AdminConsolePage() {
 
   useEffect(() => {
     let active = true;
-    Promise.allSettled([
-      fetch(`${API_BASE_URL}/api/admin/nutrition?limit=50`).then((r) => r.json()),
-      fetch(`${API_BASE_URL}/api/admin/audit`).then((r) => r.json()),
-    ]).then(([nutRes, audRes]) => {
-      if (!active) return;
-      if (nutRes.status === "fulfilled" && Array.isArray(nutRes.value?.items)) {
-        setBackendLive(true);
-        if (nutRes.value.items.length > 0) {
-          setFoods(
-            nutRes.value.items.map((row: Record<string, unknown>) => ({
-              id: String(row.id ?? row.source_code ?? Math.random()),
-              name: String(row.food_name ?? ""),
-              source: (row.source === "USDA" || row.source === "OFF" ? row.source : "TKPI") as FoodSource,
-              portionLabel: "Porsi standar 100 g",
-              gramsDefault: 100,
-              kcalPer100g: Number(row.kcal_per_100g ?? 0),
-              proteinPer100g: Number(row.protein_g ?? 0),
-              carbsPer100g: Number(row.carbs_g ?? 0),
-              fatPer100g: Number(row.fat_g ?? 0),
-              fiberPer100g: Number(row.fiber_g ?? 0),
-            }))
-          );
+    getSupabaseAccessToken()
+      .catch(() => null)
+      .then((jwt) => {
+        const headers: Record<string, string> = jwt ? { Authorization: `Bearer ${jwt}` } : {};
+        return Promise.allSettled([
+          fetch(`${API_BASE_URL}/api/admin/nutrition?limit=50`, { headers }).then((r) =>
+            r.ok ? r.json() : Promise.reject(r.status)
+          ),
+          fetch(`${API_BASE_URL}/api/admin/audit`, { headers }).then((r) =>
+            r.ok ? r.json() : Promise.reject(r.status)
+          ),
+        ]);
+      })
+      .then(([nutRes, audRes]) => {
+        if (!active) return;
+        if (nutRes.status === "fulfilled" && Array.isArray(nutRes.value?.items)) {
+          setBackendLive(true);
+          if (nutRes.value.items.length > 0) {
+            setFoods(
+              nutRes.value.items.map((row: Record<string, unknown>) => ({
+                id: String(row.id ?? row.source_code ?? Math.random()),
+                name: String(row.food_name ?? ""),
+                source: (row.source === "USDA" || row.source === "OFF" ? row.source : "TKPI") as FoodSource,
+                portionLabel: "Porsi standar 100 g",
+                gramsDefault: 100,
+                kcalPer100g: Number(row.kcal_per_100g ?? 0),
+                proteinPer100g: Number(row.protein_g ?? 0),
+                carbsPer100g: Number(row.carbs_g ?? 0),
+                fatPer100g: Number(row.fat_g ?? 0),
+                fiberPer100g: Number(row.fiber_g ?? 0),
+              }))
+            );
+          }
         }
-      }
-      if (audRes.status === "fulfilled" && Array.isArray(audRes.value?.events)) {
-        setBackendLive(true);
-        if (audRes.value.events.length > 0) {
-          setAuditRows(audRes.value.events);
+        if (audRes.status === "fulfilled" && Array.isArray(audRes.value?.events)) {
+          setBackendLive(true);
+          if (audRes.value.events.length > 0) {
+            setAuditRows(audRes.value.events);
+          }
         }
-      }
-    });
+      });
     return () => {
       active = false;
     };

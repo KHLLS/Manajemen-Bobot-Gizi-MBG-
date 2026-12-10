@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import re
 from typing import Any
+from uuid import UUID
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .adapters import OpenWAAdapter, TelegramAdapter
 from .agent import get_audit_events, run_nutrition_agent
+from .auth import AuthenticatedUser, check_rate_limit, require_admin, require_user
 from .calendar_oauth import (
     build_calendar_auth_url,
     create_google_calendar_event,
@@ -47,9 +50,9 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        "https://mbg-nutrition.vercel.app",
         *_EXTRA_ORIGINS,
     ],
-    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -116,23 +119,25 @@ class AdminNutritionItemPayload(BaseModel):
     fiber_g: float = Field(default=0.0, ge=0.0, le=500.0)
 
 
-def _extract_jwt(authorization: str | None) -> str | None:
-    if authorization and authorization.lower().startswith("bearer "):
-        return authorization.split(" ", 1)[1].strip() or None
-    return None
-
-
-def _resolve_ask_context(payload: AskRequest, authorization: str | None) -> dict[str, Any]:
-    jwt = _extract_jwt(authorization)
+def _resolve_ask_context(payload: AskRequest, user: AuthenticatedUser) -> dict[str, Any]:
     ctx = dict(payload.user_context)
-    if jwt:
-        ctx["user_jwt"] = jwt
-    user_id = str(ctx.get("user_id") or "").strip()
-    if user_id:
-        db_memories = SupabaseClient().list_user_memories(user_id=user_id, user_jwt=jwt, limit=12)
-        if db_memories:
-            ctx["memories"] = db_memories
+    ctx["user_id"] = user.user_id
+    ctx["user_jwt"] = user.jwt
+    db_memories = SupabaseClient().list_user_memories(
+        user_id=user.user_id,
+        user_jwt=user.jwt,
+        limit=12,
+    )
+    if db_memories:
+        ctx["memories"] = db_memories
     return ctx
+
+
+def _verify_webhook_secret(header_val: str | None, expected: str, provider: str) -> None:
+    if not expected:
+        raise HTTPException(status_code=503, detail=f"{provider} webhook secret belum dikonfigurasi.")
+    if not header_val or not hmac.compare_digest(header_val, expected):
+        raise HTTPException(status_code=401, detail=f"Invalid {provider} webhook secret")
 
 
 def _sse_event(event: str, data: dict[str, Any]) -> str:
@@ -186,7 +191,11 @@ def search_nutrition(
 
 
 @app.post("/api/nutrition/analyze-text")
-def analyze_custom_food_text(payload: AnalyzeFoodTextRequest) -> dict[str, Any]:
+def analyze_custom_food_text(
+    payload: AnalyzeFoodTextRequest,
+    user: AuthenticatedUser = Depends(require_user),
+) -> dict[str, Any]:
+    check_rate_limit(f"analyze:{user.user_id}", max_requests=25)
     return analyze_food_text(
         food_name=payload.food_name,
         weight_grams=payload.weight_grams,
@@ -194,7 +203,11 @@ def analyze_custom_food_text(payload: AnalyzeFoodTextRequest) -> dict[str, Any]:
 
 
 @app.post("/api/nutrition/analyze-photo")
-def analyze_custom_food_photo(payload: AnalyzeFoodPhotoRequest) -> dict[str, Any]:
+def analyze_custom_food_photo(
+    payload: AnalyzeFoodPhotoRequest,
+    user: AuthenticatedUser = Depends(require_user),
+) -> dict[str, Any]:
+    check_rate_limit(f"photo:{user.user_id}", max_requests=15)
     try:
         return analyze_food_photo(
             image_base64=payload.image_base64,
@@ -210,24 +223,23 @@ def analyze_custom_food_photo(payload: AnalyzeFoodPhotoRequest) -> dict[str, Any
 @app.post("/api/channels/link-code")
 def create_channel_link_code(
     payload: LinkCodeRequest,
-    authorization: str | None = Header(default=None),
+    user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
-    jwt = None
-    if authorization and authorization.lower().startswith("bearer "):
-        jwt = authorization.split(" ", 1)[1].strip()
+    check_rate_limit(f"otp:{user.user_id}", max_requests=10)
     return SupabaseClient().create_channel_link_code(
-        user_id=payload.user_id,
+        user_id=user.user_id,
         channel=payload.channel,
-        user_jwt=jwt,
+        user_jwt=user.jwt,
     )
 
 
 @app.post("/ask")
 def ask_assistant(
     payload: AskRequest,
-    authorization: str | None = Header(default=None),
+    user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
-    ctx = _resolve_ask_context(payload, authorization)
+    check_rate_limit(f"ask:{user.user_id}", max_requests=30)
+    ctx = _resolve_ask_context(payload, user)
     return run_nutrition_agent(
         payload.question,
         history=payload.history,
@@ -238,9 +250,10 @@ def ask_assistant(
 @app.post("/ask/stream")
 def ask_assistant_stream(
     payload: AskRequest,
-    authorization: str | None = Header(default=None),
+    user: AuthenticatedUser = Depends(require_user),
 ) -> StreamingResponse:
-    ctx = _resolve_ask_context(payload, authorization)
+    check_rate_limit(f"ask:{user.user_id}", max_requests=30)
+    ctx = _resolve_ask_context(payload, user)
 
     def _generate():
         result = run_nutrition_agent(
@@ -303,7 +316,7 @@ def _handle_channel_webhook(adapter: Any, payload: dict[str, Any]) -> dict[str, 
     linked_ctx = sb.resolve_channel_user(channel=inbound.channel, external_id=inbound.sender_id)
     ctx = {**linked_ctx, "channel": inbound.channel, "sender_id": inbound.sender_id}
     if linked_ctx.get("user_id"):
-        mems = sb.list_user_memories(user_id=str(linked_ctx["user_id"]), limit=10)
+        mems = sb.list_user_memories(user_id=str(linked_ctx["user_id"]), limit=10, from_webhook=True)
         if mems:
             ctx["memories"] = mems
 
@@ -323,14 +336,16 @@ def openwa_webhook(
     payload: dict[str, Any],
     x_openwa_secret: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    cfg = get_settings()
-    if cfg.openwa_webhook_secret and x_openwa_secret != cfg.openwa_webhook_secret:
-        raise HTTPException(status_code=401, detail="Invalid OpenWA webhook secret")
+    _verify_webhook_secret(x_openwa_secret, get_settings().openwa_webhook_secret, "OpenWA")
     return _handle_channel_webhook(OpenWAAdapter(), payload)
 
 
 @app.post("/webhook/telegram")
-def telegram_webhook(payload: dict[str, Any]) -> dict[str, Any]:
+def telegram_webhook(
+    payload: dict[str, Any],
+    x_telegram_bot_api_secret_token: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _verify_webhook_secret(x_telegram_bot_api_secret_token, get_settings().telegram_webhook_secret, "Telegram")
     return _handle_channel_webhook(TelegramAdapter(), payload)
 
 
@@ -342,31 +357,32 @@ def calendar_auth_url(state: str = Query(default="")) -> dict[str, Any]:
 @app.post("/api/calendar/exchange")
 def calendar_exchange(
     payload: CalendarExchangeRequest,
-    authorization: str | None = Header(default=None),
+    user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
     exchanged = exchange_calendar_code(payload.code)
     if not exchanged.get("ok"):
         return exchanged
 
-    uid = (payload.user_id or "").strip() or "local"
-    _CALENDAR_TOKENS[uid] = exchanged
-    persisted = False
-    if payload.user_id:
-        persisted = SupabaseClient().save_calendar_integration(
-            user_id=payload.user_id,
-            access_token=str(exchanged.get("access_token") or ""),
-            refresh_token=exchanged.get("refresh_token"),
-            expires_at=exchanged.get("expires_at"),
-            user_jwt=_extract_jwt(authorization),
-        )
+    _CALENDAR_TOKENS[user.user_id] = exchanged
+    persisted = SupabaseClient().save_calendar_integration(
+        user_id=user.user_id,
+        access_token=str(exchanged.get("access_token") or ""),
+        refresh_token=exchanged.get("refresh_token"),
+        expires_at=exchanged.get("expires_at"),
+    )
     return {"ok": True, "connected": True, "persisted": persisted}
 
 
 @app.post("/api/calendar/events")
-def calendar_create_event(payload: CalendarEventRequest) -> dict[str, Any]:
-    uid = (payload.user_id or "").strip() or "local"
-    token_entry = _CALENDAR_TOKENS.get(uid)
+def calendar_create_event(
+    payload: CalendarEventRequest,
+    user: AuthenticatedUser = Depends(require_user),
+) -> dict[str, Any]:
+    token_entry = _CALENDAR_TOKENS.get(user.user_id)
     access_token = (payload.provider_token or "").strip() or str((token_entry or {}).get("access_token") or "")
+    if not access_token:
+        db_row = SupabaseClient().get_calendar_integration(user_id=user.user_id)
+        access_token = str((db_row or {}).get("encrypted_refresh_token") or "").strip()
     if not access_token:
         return {
             "created": False,
@@ -385,6 +401,7 @@ def calendar_create_event(payload: CalendarEventRequest) -> dict[str, Any]:
 def admin_list_nutrition(
     q: str = Query(default="", max_length=120),
     limit: int = Query(default=30, ge=1, le=100),
+    admin: AuthenticatedUser = Depends(require_admin),
 ) -> dict[str, Any]:
     items = SupabaseClient().search_nutrition_items(q, limit=limit)
     return {"count": len(items), "items": items}
@@ -393,9 +410,9 @@ def admin_list_nutrition(
 @app.post("/api/admin/nutrition")
 def admin_create_nutrition(
     payload: AdminNutritionItemPayload,
-    authorization: str | None = Header(default=None),
+    admin: AuthenticatedUser = Depends(require_admin),
 ) -> dict[str, Any]:
-    row = SupabaseClient().upsert_nutrition_item(payload.model_dump(), user_jwt=_extract_jwt(authorization))
+    row = SupabaseClient().upsert_nutrition_item(payload.model_dump(), user_jwt=admin.jwt)
     if not row:
         raise HTTPException(status_code=403, detail="Gagal menyimpan item nutrisi (pastikan akun memiliki role admin).")
     return {"item": row}
@@ -403,14 +420,14 @@ def admin_create_nutrition(
 
 @app.patch("/api/admin/nutrition/{item_id}")
 def admin_update_nutrition(
-    item_id: str,
+    item_id: UUID,
     payload: AdminNutritionItemPayload,
-    authorization: str | None = Header(default=None),
+    admin: AuthenticatedUser = Depends(require_admin),
 ) -> dict[str, Any]:
     row = SupabaseClient().upsert_nutrition_item(
         payload.model_dump(),
-        item_id=item_id,
-        user_jwt=_extract_jwt(authorization),
+        item_id=str(item_id),
+        user_jwt=admin.jwt,
     )
     if not row:
         raise HTTPException(status_code=403, detail="Gagal memperbarui item nutrisi.")
@@ -419,23 +436,27 @@ def admin_update_nutrition(
 
 @app.delete("/api/admin/nutrition/{item_id}")
 def admin_delete_nutrition(
-    item_id: str,
-    authorization: str | None = Header(default=None),
+    item_id: UUID,
+    admin: AuthenticatedUser = Depends(require_admin),
 ) -> dict[str, Any]:
-    ok = SupabaseClient().delete_nutrition_item(item_id, user_jwt=_extract_jwt(authorization))
+    ok = SupabaseClient().delete_nutrition_item(str(item_id), user_jwt=admin.jwt)
     if not ok:
         raise HTTPException(status_code=403, detail="Gagal menghapus item nutrisi.")
-    return {"deleted": True, "id": item_id}
+    return {"deleted": True, "id": str(item_id)}
 
 
 @app.get("/api/admin/audit")
-def admin_audit() -> dict[str, Any]:
+def admin_audit(admin: AuthenticatedUser = Depends(require_admin)) -> dict[str, Any]:
     return {"events": get_audit_events()}
 
 
 @app.post("/mcp")
-def mcp_jsonrpc(payload: dict[str, Any]) -> dict[str, Any]:
+def mcp_jsonrpc(
+    payload: dict[str, Any],
+    user: AuthenticatedUser = Depends(require_user),
+) -> dict[str, Any]:
     """Minimal MCP JSON-RPC 2.0 handler supporting initialize, tools/list, and tools/call."""
+    check_rate_limit(f"mcp:{user.user_id}", max_requests=40)
     req_id = payload.get("id")
     method = str(payload.get("method") or "")
     params = payload.get("params") or {}
@@ -495,7 +516,11 @@ def mcp_list_tools() -> dict[str, Any]:
 
 
 @app.post("/mcp/call")
-def mcp_call_tool(payload: McpCallRequest) -> dict[str, Any]:
+def mcp_call_tool(
+    payload: McpCallRequest,
+    user: AuthenticatedUser = Depends(require_user),
+) -> dict[str, Any]:
+    check_rate_limit(f"mcp:{user.user_id}", max_requests=40)
     tool_fn = TOOLS_BY_NAME.get(payload.name)
     if not tool_fn:
         raise HTTPException(status_code=404, detail=f"MCP tool '{payload.name}' not found")

@@ -266,6 +266,7 @@ def build_nutrition_graph(
         ctx = state.get("user_context") or {}
         user_id = str(ctx.get("user_id") or "").strip()
         user_jwt = str(ctx.get("user_jwt") or "").strip() or None
+        is_verified_webhook = bool(not user_jwt and ctx.get("channel") in {"openwa", "telegram"})
         running_rem_kcal = float(ctx.get("remaining_kcal", 1850))
         running_rem_pro = float(ctx.get("remaining_protein_g", 60))
 
@@ -294,12 +295,13 @@ def build_nutrition_graph(
                             mem_content = str(parsed_mem.get("content", "")).strip()
                             if mem_content:
                                 new_memories.append({"memory_type": mem_type, "content": mem_content})
-                                if user_id and cfg.supabase_url:
+                                if user_id and cfg.supabase_url and (user_jwt or is_verified_webhook):
                                     SupabaseClient(cfg).save_user_memory(
                                         user_id=user_id,
                                         memory_type=mem_type,
                                         content=mem_content,
                                         user_jwt=user_jwt,
+                                        from_webhook=is_verified_webhook,
                                     )
                     elif name == "catat_makan_harian":
                         parsed_food = _extract_json_object(result_text)
@@ -307,7 +309,7 @@ def build_nutrition_graph(
                             running_rem_kcal = max(0.0, running_rem_kcal - float(parsed_food.get("calories_kcal", 0)))
                             running_rem_pro = max(0.0, running_rem_pro - float(parsed_food.get("protein_g", 0)))
                             persisted = False
-                            if user_id and cfg.supabase_url:
+                            if user_id and cfg.supabase_url and (user_jwt or is_verified_webhook):
                                 persisted = SupabaseClient(cfg).insert_food_log(
                                     user_id=user_id,
                                     food_name=str(parsed_food["food_name"]),
@@ -319,6 +321,7 @@ def build_nutrition_graph(
                                     meal_type=str(parsed_food.get("meal_type", "makan_malam")),
                                     channel=str(ctx.get("channel") or "web"),
                                     user_jwt=user_jwt,
+                                    from_webhook=is_verified_webhook,
                                 )
                             parsed_food["persisted"] = persisted
                             parsed_food["updated_remaining_kcal"] = round(running_rem_kcal)
@@ -339,6 +342,11 @@ def build_nutrition_graph(
 
         return {
             "messages": new_messages,
+            "user_context": {
+                **ctx,
+                "remaining_kcal": round(running_rem_kcal),
+                "remaining_protein_g": round(running_rem_pro),
+            },
             "tools_used": tools_used,
             "new_memories": new_memories,
             "logged_foods": logged_foods,

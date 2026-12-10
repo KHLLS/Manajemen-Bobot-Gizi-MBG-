@@ -168,10 +168,16 @@ export default function AppJadwalPage() {
     setCalendarSynced(true);
 
     try {
-      const providerToken = await getGoogleProviderToken().catch(() => null);
+      const [providerToken, jwt] = await Promise.all([
+        getGoogleProviderToken().catch(() => null),
+        getSupabaseAccessToken().catch(() => null),
+      ]);
       const res = await fetch(`${API_BASE_URL}/api/calendar/events`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+        },
         body: JSON.stringify({
           user_id: userId,
           provider_token: providerToken,

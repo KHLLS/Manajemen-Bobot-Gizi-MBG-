@@ -92,13 +92,16 @@ def create_google_calendar_event(
 
     hour, minute = (int(x) for x in time_wib.split(":", 1))
     wib = dt.timezone(dt.timedelta(hours=7))
-    now_wib = dt.datetime.now(wib).replace(hour=hour, minute=minute, second=0, microsecond=0)
-    end_wib = now_wib + dt.timedelta(minutes=30)
+    now = dt.datetime.now(wib)
+    start_wib = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if start_wib < now:
+        start_wib = start_wib + dt.timedelta(days=1)
+    end_wib = start_wib + dt.timedelta(minutes=30)
 
     body = {
         "summary": title.strip() or "Pengingat Makan MBG",
         "description": meal_note.strip() or "Pengingat jadwal makan dari Asisten MBG.",
-        "start": {"dateTime": now_wib.isoformat(), "timeZone": "Asia/Jakarta"},
+        "start": {"dateTime": start_wib.isoformat(), "timeZone": "Asia/Jakarta"},
         "end": {"dateTime": end_wib.isoformat(), "timeZone": "Asia/Jakarta"},
         "recurrence": ["RRULE:FREQ=DAILY"],
     }

@@ -39,6 +39,7 @@ import {
   fetchRemoteTodayFoodLogs,
   fetchRemoteUserProfile,
   fetchWeightLogs,
+  getSupabaseAccessToken,
   insertRemoteFoodLog,
   insertWeightLog,
   uploadFoodPhoto,
@@ -112,7 +113,7 @@ export default function AppDashboardPage() {
 
     fetchRemoteTodayFoodLogs()
       .then(({ userId, logs }) => {
-        if (active && userId && logs && logs.length > 0) {
+        if (active && userId && logs !== null) {
           setMealLogs(logs);
         }
       })
@@ -279,9 +280,13 @@ export default function AppDashboardPage() {
     setAnalyzingFood(true);
     try {
       const parsedWeight = customWeightG.trim() ? Number(customWeightG) : null;
+      const jwt = await getSupabaseAccessToken().catch(() => null);
       const res = await fetch(`${API_BASE_URL}/api/nutrition/analyze-text`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+        },
         body: JSON.stringify({
           food_name: trimmed,
           weight_grams: parsedWeight && parsedWeight >= 5 ? parsedWeight : null,
@@ -320,9 +325,13 @@ export default function AppDashboardPage() {
     setAnalyzingFood(true);
     try {
       const parsedWeight = customWeightG.trim() ? Number(customWeightG) : null;
+      const jwt = await getSupabaseAccessToken().catch(() => null);
       const res = await fetch(`${API_BASE_URL}/api/nutrition/analyze-photo`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+        },
         body: JSON.stringify({
           image_base64: photoBase64,
           mime_type: photoMime,

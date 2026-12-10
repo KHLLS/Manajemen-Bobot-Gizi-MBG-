@@ -62,6 +62,7 @@ class Settings:
     supabase_service_role_key: str = field(default="", repr=False)
     openwa_webhook_secret: str = field(default="", repr=False)
     telegram_bot_token: str = field(default="", repr=False)
+    telegram_webhook_secret: str = field(default="", repr=False)
     google_calendar_client_id: str = ""
     google_calendar_client_secret: str = field(default="", repr=False)
     google_calendar_redirect_uri: str = "http://localhost:3000/app/jadwal"
@@ -92,6 +93,7 @@ def get_settings(env_file: Path = ROOT_ENV_FILE) -> Settings:
         supabase_service_role_key=vals.get("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
         openwa_webhook_secret=vals.get("OPENWA_WEBHOOK_SECRET", "").strip(),
         telegram_bot_token=vals.get("TELEGRAM_BOT_TOKEN", "").strip(),
+        telegram_webhook_secret=vals.get("TELEGRAM_WEBHOOK_SECRET", "").strip(),
         google_calendar_client_id=vals.get("GOOGLE_CALENDAR_CLIENT_ID", "").strip(),
         google_calendar_client_secret=vals.get("GOOGLE_CALENDAR_CLIENT_SECRET", "").strip(),
         google_calendar_redirect_uri=(

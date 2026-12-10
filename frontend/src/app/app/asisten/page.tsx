@@ -66,7 +66,7 @@ export default function AppAsistenPage() {
 
     fetchRemoteTodayFoodLogs()
       .then(({ userId: uid, logs }) => {
-        if (active && uid && logs && logs.length > 0) setTodayLogs(logs);
+        if (active && uid && logs !== null) setTodayLogs(logs);
       })
       .catch(() => {});
 
@@ -227,7 +227,12 @@ export default function AppAsistenPage() {
             const dataLine = frame.split("\n").find((l) => l.startsWith("data: "));
             if (!eventLine || !dataLine) continue;
             const eventName = eventLine.slice(7).trim();
-            const parsed = JSON.parse(dataLine.slice(6));
+            let parsed: Record<string, unknown>;
+            try {
+              parsed = JSON.parse(dataLine.slice(6));
+            } catch {
+              continue;
+            }
             if (eventName === "token" && parsed.chunk) {
               streamedText += String(parsed.chunk);
               setMessages((prev) =>
