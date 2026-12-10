@@ -5,8 +5,10 @@ import { useState } from "react";
 import { Leaf, Menu, X } from "lucide-react";
 
 const NAV_LINKS = [
+  { href: "/#beranda", label: "Beranda" },
   { href: "/#fitur", label: "Fitur" },
-  { href: "/app", label: "Dashboard" },
+  { href: "/#tentang", label: "Tentang" },
+  { href: "/#kontak", label: "Kontak" },
 ];
 
 export function PrismNav({ activeHref }: { activeHref?: string }) {

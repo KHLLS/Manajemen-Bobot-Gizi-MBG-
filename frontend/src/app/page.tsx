@@ -59,7 +59,7 @@ export default function LandingPage() {
       <PrismNav activeHref="/" />
 
       {/* Hero Section (OpenWA 2-Column 3D Mobile Scene + Grid/Bezier Canvas, MBG Light Botanical Glass) */}
-      <section className="relative pt-24 sm:pt-28 pb-10 px-5 sm:px-8 lg:px-10 overflow-hidden">
+      <section id="beranda" className="relative pt-24 sm:pt-28 pb-10 px-5 sm:px-8 lg:px-10 overflow-hidden scroll-mt-24">
         <HeroAmbientCanvas />
 
         <div className="relative z-10 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center">
@@ -152,7 +152,7 @@ export default function LandingPage() {
       </div>
 
       {/* Section 01: 2x2 Feature Bento */}
-      <section id="fitur" className="py-16 sm:py-24 px-4 sm:px-6 max-w-6xl mx-auto">
+      <section id="fitur" className="py-16 sm:py-24 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
           <div>
             <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D] tabular-nums">
@@ -298,7 +298,7 @@ export default function LandingPage() {
       </section>
 
       {/* Section 02: Inspirasi Porsi Gizi Indonesia */}
-      <section className="py-10 sm:py-14 px-4 sm:px-6 max-w-6xl mx-auto">
+      <section id="tentang" className="py-10 sm:py-14 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D] tabular-nums">
@@ -400,7 +400,7 @@ export default function LandingPage() {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-white/75 bg-white/55 backdrop-blur-xl py-12 px-4 sm:px-6">
+      <footer id="kontak" className="border-t border-white/75 bg-white/55 backdrop-blur-xl py-12 px-4 sm:px-6 scroll-mt-24">
         <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-8">
           <div className="md:col-span-4">
             <p className="font-editorial text-2xl text-[#112219]">MBG</p>
