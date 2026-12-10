@@ -163,6 +163,7 @@ def health() -> dict[str, Any]:
         "guardrail_model": cfg.guardrail_model,
         "opencode_configured": bool(cfg.opencode_api_key),
         "supabase_configured": SupabaseClient(cfg).configured,
+        "tavily_configured": bool(cfg.tavily_api_key),
         "tools": [t.name for t in ALL_TOOLS],
     }
 

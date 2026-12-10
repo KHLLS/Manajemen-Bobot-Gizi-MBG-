@@ -13,6 +13,7 @@ from ..nutrition import (
     scale_food_portion,
 )
 from ..supabase_client import SupabaseClient
+from ..web_search import search_nutrition_web
 
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
@@ -173,9 +174,17 @@ def catat_makan_harian(
     )
 
 
+@tool
+def cari_nutrisi_web(query: str, max_results: int = 3) -> str:
+    """Cari referensi nilai gizi aktual dari web ketika makanan atau merek kemasan tidak ditemukan di katalog utama."""
+    res = search_nutrition_web(query, max_results=max(1, min(5, int(max_results))))
+    return json.dumps(res, ensure_ascii=False)
+
+
 ALL_TOOLS = [
     hitung_kebutuhan_gizi,
     cari_nutrisi_pangan,
+    cari_nutrisi_web,
     hitung_porsi_makan,
     jadwalkan_pengingat_kalender,
     catat_preferensi_user,

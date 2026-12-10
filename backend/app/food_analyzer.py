@@ -12,6 +12,7 @@ from .config import Settings, get_settings
 from .llm import LLMGatewayError, TransportFn, chat_completion
 from .nutrition import scale_food_portion
 from .supabase_client import SupabaseClient
+from .web_search import format_web_nutrition_snippet, search_nutrition_web
 
 ALLOWED_MIME_TYPES = frozenset({"image/png", "image/jpeg", "image/webp"})
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -114,6 +115,30 @@ def _safe_float(val: Any, default: float = 0.0, *, min_val: float = 0.0, max_val
     return max(min_val, min(max_val, num))
 
 
+def _build_reference_context(food_name: str, *, settings: Settings) -> str:
+    """Gather factual nutrition reference from catalog or Tavily web search."""
+    cleaned = food_name.strip()
+    if not cleaned:
+        return ""
+    tokens = [tok for tok in re.split(r"[\s,+]+", cleaned.lower()) if len(tok) >= 3]
+    catalog_hits = SupabaseClient(settings).search_nutrition_items(cleaned, limit=2)
+    matched: list[str] = []
+    for item in catalog_hits:
+        fname = str(item.get("food_name") or "").lower()
+        if cleaned.lower() in fname or any(tok in fname for tok in tokens[:3]):
+            matched.append(
+                f"- {item.get('food_name')} (per 100g): {item.get('kcal_per_100g')} kkal, "
+                f"P {item.get('protein_g')}g, K {item.get('carbs_g')}g, L {item.get('fat_g')}g, Serat {item.get('fiber_g', 0)}g"
+            )
+    if matched:
+        return "\n".join(matched)
+
+    if settings.tavily_api_key:
+        web_res = search_nutrition_web(cleaned, max_results=3, settings=settings)
+        return format_web_nutrition_snippet(web_res)
+    return ""
+
+
 def _format_verified_food(
     *,
     parsed: dict[str, Any],
@@ -179,14 +204,23 @@ def analyze_food_text(
             '{"is_food": true, "reason": "penjelasan singkat Bahasa Indonesia", "normalized_name": "Nama Makanan Rapi", '
             '"estimated_grams": 150, "kcal_per_100g": 150, "protein_per_100g": 8.0, "carbs_per_100g": 18.0, "fat_per_100g": 5.0, "fiber_per_100g": 1.5}'
         )
+        ref_ctx = _build_reference_context(cleaned, settings=cfg)
+        user_msg_content = (
+            f"Input makanan: {cleaned[:200]}"
+            + (f" (berat diisi user: {weight_grams} gram)" if weight_grams else "")
+        )
+        if ref_ctx:
+            user_msg_content += (
+                f"\n<reference_data>\n{ref_ctx}\n</reference_data>\n"
+                "Gunakan angka nutrisi pada <reference_data> sebagai acuan utama bila relevan."
+            )
         try:
             msg = chat_completion(
                 [
                     {"role": "system", "content": prompt},
                     {
                         "role": "user",
-                        "content": f"Input makanan: {cleaned[:200]}"
-                        + (f" (berat diisi user: {weight_grams} gram)" if weight_grams else ""),
+                        "content": user_msg_content,
                     },
                 ],
                 model=cfg.opencode_model,
@@ -281,6 +315,10 @@ def analyze_food_photo(
             {
                 "role": "user",
                 "content": [
+                    {
+                        "type": "text",
+                        "text": "Identifikasi secara akurat semua bahan/menu makanan yang benar-benar terlihat di foto ini dan berikan nilai gizinya dalam JSON.",
+                    },
                     {"type": "image_url", "image_url": {"url": data_url}},
                 ],
             },
@@ -298,6 +336,46 @@ def analyze_food_photo(
             "is_food": False,
             "reason": "Foto belum dapat dikenali dengan jelas. Coba unggah foto makanan yang lebih terang.",
         }
+
+    if bool(parsed.get("is_food", False)) and cfg.tavily_api_key:
+        detected_name = str(parsed.get("normalized_name") or "").strip()
+        if detected_name:
+            ref_ctx = _build_reference_context(detected_name, settings=cfg)
+            if ref_ctx:
+                try:
+                    refine_msg = chat_completion(
+                        [
+                            {
+                                "role": "system",
+                                "content": (
+                                    "Perbaiki estimasi nilai nutrisi per 100g untuk hidangan teridentifikasi dengan mengacu pada <reference_data>. "
+                                    "Pertahankan `is_food`: true serta `normalized_name` dan `estimated_grams` sesuai deteksi visual. "
+                                    "Balas HANYA 1 objek JSON valid tanpa markdown dan tanpa em-dash."
+                                ),
+                            },
+                            {
+                                "role": "user",
+                                "content": (
+                                    f"Hidangan teridentifikasi: {detected_name}\n"
+                                    f"Estimasi awal JSON: {json.dumps(parsed, ensure_ascii=False)}\n"
+                                    f"<reference_data>\n{ref_ctx}\n</reference_data>"
+                                ),
+                            },
+                        ],
+                        model=cfg.opencode_model,
+                        temperature=0.1,
+                        max_tokens=320,
+                        settings=cfg,
+                        transport=transport,
+                    )
+                    refined = _extract_json(str(refine_msg.get("content", "")))
+                    if refined and bool(refined.get("is_food", False)):
+                        refined["normalized_name"] = parsed.get("normalized_name")
+                        if parsed.get("estimated_grams") is not None:
+                            refined["estimated_grams"] = parsed.get("estimated_grams")
+                        parsed = refined
+                except LLMGatewayError:
+                    pass
 
     return _format_verified_food(
         parsed=parsed,

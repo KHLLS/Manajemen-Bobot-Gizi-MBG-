@@ -60,6 +60,7 @@ class Settings:
     supabase_url: str = ""
     supabase_anon_key: str = field(default="", repr=False)
     supabase_service_role_key: str = field(default="", repr=False)
+    tavily_api_key: str = field(default="", repr=False)
     openwa_webhook_secret: str = field(default="", repr=False)
     telegram_bot_token: str = field(default="", repr=False)
     telegram_webhook_secret: str = field(default="", repr=False)
@@ -91,6 +92,7 @@ def get_settings(env_file: Path = ROOT_ENV_FILE) -> Settings:
         supabase_url=vals.get("SUPABASE_URL", "").strip().rstrip("/"),
         supabase_anon_key=vals.get("SUPABASE_ANON_KEY", "").strip(),
         supabase_service_role_key=vals.get("SUPABASE_SERVICE_ROLE_KEY", "").strip(),
+        tavily_api_key=vals.get("TAVILY_API_KEY", "").strip(),
         openwa_webhook_secret=vals.get("OPENWA_WEBHOOK_SECRET", "").strip(),
         telegram_bot_token=vals.get("TELEGRAM_BOT_TOKEN", "").strip(),
         telegram_webhook_secret=vals.get("TELEGRAM_WEBHOOK_SECRET", "").strip(),
