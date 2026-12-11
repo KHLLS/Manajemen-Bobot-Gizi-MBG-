@@ -91,8 +91,11 @@ export default function AppAsistenPage() {
       (acc, item) => ({
         kcal: acc.kcal + item.kcal,
         proteinG: acc.proteinG + item.proteinG,
+        sugarG: Number((acc.sugarG + (item.sugarG ?? 0)).toFixed(1)),
+        sodiumMg: acc.sodiumMg + (item.sodiumMg ?? 0),
+        fiberG: Number((acc.fiberG + (item.fiberG ?? 0)).toFixed(1)),
       }),
-      { kcal: 0, proteinG: 0 }
+      { kcal: 0, proteinG: 0, sugarG: 0, sodiumMg: 0, fiberG: 0 }
     );
   }, [todayLogs]);
 
@@ -196,6 +199,9 @@ export default function AppAsistenPage() {
           target_kcal: targets.targetCalories,
           remaining_kcal: remainingKcal,
           remaining_protein_g: remainingProtein,
+          consumed_sugar_g: consumed.sugarG,
+          consumed_sodium_mg: consumed.sodiumMg,
+          consumed_fiber_g: consumed.fiberG,
           allergies: profile.allergies,
           preferred_meal_time: profile.preferredMealTime || "19:00",
           memories: memories.map((m) => ({

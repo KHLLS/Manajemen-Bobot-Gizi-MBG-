@@ -205,21 +205,35 @@ export async function fetchRemoteTodayFoodLogs(): Promise<{
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("food_logs")
     .select(
-      "id,meal_type,food_name,source,portion_gram,calories_kcal,protein_g,carbs_g,fat_g,logged_at"
+      "id,meal_type,food_name,source,portion_gram,calories_kcal,protein_g,carbs_g,fat_g,sugar_g,sodium_mg,fiber_g,logged_at"
     )
     .eq("user_id", user.id)
     .gte("logged_at", startOfDay.toISOString())
     .order("logged_at", { ascending: false });
 
+  if (error) {
+    // Fallback sebelum migrasi 006_who_micro_tracking.sql dijalankan
+    const fallback = await supabase
+      .from("food_logs")
+      .select(
+        "id,meal_type,food_name,source,portion_gram,calories_kcal,protein_g,carbs_g,fat_g,logged_at"
+      )
+      .eq("user_id", user.id)
+      .gte("logged_at", startOfDay.toISOString())
+      .order("logged_at", { ascending: false });
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
+
   if (error || !data) return { userId: user.id, logs: null };
 
   return {
     userId: user.id,
-    logs: data.map((row) => {
-      const dt = new Date(row.logged_at);
+    logs: data.map((row: Record<string, unknown>) => {
+      const dt = new Date(String(row.logged_at));
       return {
         id: String(row.id),
         period: DB_TO_PERIOD[String(row.meal_type)] ?? "Makan Siang",
@@ -235,6 +249,9 @@ export async function fetchRemoteTodayFoodLogs(): Promise<{
         proteinG: Math.round(Number(row.protein_g)),
         carbsG: Math.round(Number(row.carbs_g)),
         fatG: Math.round(Number(row.fat_g)),
+        sugarG: Number((Number(row.sugar_g ?? 0)).toFixed(1)),
+        sodiumMg: Math.round(Number(row.sodium_mg ?? 0)),
+        fiberG: Number((Number(row.fiber_g ?? 0)).toFixed(1)),
       };
     }),
   };
@@ -253,23 +270,40 @@ export async function insertRemoteFoodLog(
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const { data, error } = await supabase
+  const baseRow = {
+    user_id: user.id,
+    meal_type: PERIOD_TO_DB[entry.period] ?? "makan_siang",
+    food_name: entry.name,
+    source: entry.source,
+    portion_gram: portionGrams,
+    calories_kcal: entry.kcal,
+    protein_g: entry.proteinG,
+    carbs_g: entry.carbsG,
+    fat_g: entry.fatG,
+    image_path: imagePath ?? null,
+    channel: "web",
+  };
+
+  let { data, error } = await supabase
     .from("food_logs")
     .insert({
-      user_id: user.id,
-      meal_type: PERIOD_TO_DB[entry.period] ?? "makan_siang",
-      food_name: entry.name,
-      source: entry.source,
-      portion_gram: portionGrams,
-      calories_kcal: entry.kcal,
-      protein_g: entry.proteinG,
-      carbs_g: entry.carbsG,
-      fat_g: entry.fatG,
-      image_path: imagePath ?? null,
-      channel: "web",
+      ...baseRow,
+      sugar_g: Number((entry.sugarG ?? 0).toFixed(1)),
+      sodium_mg: Math.round(entry.sodiumMg ?? 0),
+      fiber_g: Number((entry.fiberG ?? 0).toFixed(1)),
     })
     .select("id")
     .single();
+
+  if (error) {
+    const fallback = await supabase
+      .from("food_logs")
+      .insert(baseRow)
+      .select("id")
+      .single();
+    data = fallback.data;
+    error = fallback.error;
+  }
 
   if (error || !data) return null;
   return String(data.id);
@@ -377,23 +411,38 @@ export async function updateRemoteFoodLog(
     proteinG: number;
     carbsG: number;
     fatG: number;
+    sugarG?: number;
+    sodiumMg?: number;
+    fiberG?: number;
   }
 ): Promise<boolean> {
   if (!UUID_RE.test(id)) return false;
   const supabase = createSupabaseBrowserClient();
   if (!supabase) return false;
 
+  const basePatch = {
+    portion_gram: Math.max(1, Math.round(patch.portionGram)),
+    calories_kcal: Math.max(0, Math.round(patch.kcal)),
+    protein_g: Math.max(0, Math.round(patch.proteinG)),
+    carbs_g: Math.max(0, Math.round(patch.carbsG)),
+    fat_g: Math.max(0, Math.round(patch.fatG)),
+  };
+
   const { error } = await supabase
     .from("food_logs")
     .update({
-      portion_gram: Math.max(1, Math.round(patch.portionGram)),
-      calories_kcal: Math.max(0, Math.round(patch.kcal)),
-      protein_g: Math.max(0, Math.round(patch.proteinG)),
-      carbs_g: Math.max(0, Math.round(patch.carbsG)),
-      fat_g: Math.max(0, Math.round(patch.fatG)),
+      ...basePatch,
+      sugar_g: Number(Math.max(0, patch.sugarG ?? 0).toFixed(1)),
+      sodium_mg: Math.max(0, Math.round(patch.sodiumMg ?? 0)),
+      fiber_g: Number(Math.max(0, patch.fiberG ?? 0).toFixed(1)),
     })
     .eq("id", id);
-  return !error;
+
+  if (error) {
+    const fallback = await supabase.from("food_logs").update(basePatch).eq("id", id);
+    return !fallback.error;
+  }
+  return true;
 }
 
 export async function deleteRemoteFoodLog(id: string): Promise<boolean> {

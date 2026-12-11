@@ -53,7 +53,17 @@ export interface MealLogEntry {
   proteinG: number;
   carbsG: number;
   fatG: number;
+  sugarG?: number;
+  sodiumMg?: number;
+  fiberG?: number;
 }
+
+export const WHO_LIMITS = {
+  sugarIdealG: 25,
+  sugarMaxG: 50,
+  sodiumMaxMg: 2000,
+  fiberTargetG: 25,
+} as const;
 
 export const ACTIVITY_LEVELS = [
   { id: "sedentary", label: "Sedentary", factor: 1.2, desc: "Kerja meja, minim olahraga" },

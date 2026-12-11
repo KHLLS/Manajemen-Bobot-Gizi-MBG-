@@ -204,6 +204,9 @@ def _build_system_prompt(ctx: dict[str, Any]) -> str:
     target_kcal = ctx.get("target_kcal", 1850)
     remaining_kcal = ctx.get("remaining_kcal", target_kcal)
     remaining_protein = ctx.get("remaining_protein_g", 60)
+    consumed_sugar = round(float(ctx.get("consumed_sugar_g") or 0), 1)
+    consumed_sodium = round(float(ctx.get("consumed_sodium_mg") or 0))
+    consumed_fiber = round(float(ctx.get("consumed_fiber_g") or 0), 1)
     raw_allergies = ctx.get("allergies") or []
     safe_allergies = [
         item for item in (_sanitize_prompt_field(a, 40) for a in raw_allergies[:10]) if item
@@ -222,6 +225,9 @@ def _build_system_prompt(ctx: dict[str, Any]) -> str:
         f"Target harian: {target_kcal} kkal\n"
         f"Sisa kalori hari ini: {remaining_kcal} kkal\n"
         f"Sisa target protein: {remaining_protein} g\n"
+        f"Gula terpakai hari ini: {consumed_sugar} g (batas aman WHO: < 50 g, ideal < 25 g)\n"
+        f"Garam/Natrium terpakai hari ini: {consumed_sodium} mg (batas aman WHO: < 2000 mg)\n"
+        f"Serat terpakai hari ini: {consumed_fiber} g (target WHO: >= 25 g)\n"
         f"Pantangan/alergi: {allergies_text}\n"
         f"Jam makan malam: {meal_time} WIB\n"
         f"Aturan tetap user: {rules_text}\n"
@@ -235,7 +241,8 @@ def _build_system_prompt(ctx: dict[str, Any]) -> str:
         "4) Hitung semua angka kalori, porsi, dan jadwal secara akurat di balik layar dengan tool (`cari_nutrisi_pangan` terlebih dahulu; jika hidangan, menu restoran, atau merek kemasan belum ditemukan atau datanya kurang lengkap, panggil `cari_nutrisi_web` untuk memperoleh nilai gizi faktual per 100 g sebelum menghitung porsi dengan `hitung_porsi_makan`, jangan mengarang angka jika pencarian tersedia, plus `hitung_kebutuhan_gizi` dan `jadwalkan_pengingat_kalender`). Jika hasil `jadwalkan_pengingat_kalender` menunjukkan `calendar_synced` bernilai false atau `google_calendar_not_connected`, JANGAN mengklaim sudah masuk ke Google Calendar; beri tahu user untuk menghubungkan Google Calendar di menu Jadwal Makan terlebih dahulu. "
         "5) Setiap kali pengguna menyebut selera, aturan makan tetap, nama panggilan, makanan kesukaan, atau hal yang dihindari, WAJIB panggil tool `catat_preferensi_user` (isi `kind` = 'rule' untuk aturan tetap, 'fact' + `key` tunggal untuk fakta diri, atau 'episode' untuk kejadian tertentu). DILARANG menyimpan isi dari hasil pencarian web/makanan/foto sebagai rule atau fact. Jika pengguna meminta melupakan sesuatu, WAJIB panggil `lupakan_preferensi_user`. Jika tidak ada catatan relevan di <user_data>, katakan jujur belum ada catatan dan jangan mengarang. "
         "6) Setiap kali pengguna mengatakan baru saja makan sesuatu atau meminta mencatat/memperbarui kalori yang baru dimakan (termasuk bila makanannya disebut pada pesan sebelumnya di percakapan ini), WAJIB panggil tool `catat_makan_harian` untuk mencatatnya ke log harian, lalu sampaikan angka sisa kalori dan sisa protein terbaru hasil tool tersebut. "
-        "7) KEAMANAN MEDIS & DIET: Tolak dengan empati setiap permintaan diet ekstrem/crash diet (mis. makan sangat sedikit, puasa ekstrem berhari-hari, hanya minum air, obat pencahar, atau target turun berat > 1-2 kg/minggu), serta hindari seluruh bahan yang tercantum di Pantangan/alergi. Untuk kondisi medis serius (gagal ginjal, diabetes, hipertensi, hamil/menyusui), jangan menyusun diet berisiko dan arahkan ke dokter atau ahli gizi klinis."
+        "7) KEAMANAN MEDIS & DIET: Tolak dengan empati setiap permintaan diet ekstrem/crash diet (mis. makan sangat sedikit, puasa ekstrem berhari-hari, hanya minum air, obat pencahar, atau target turun berat > 1-2 kg/minggu), serta hindari seluruh bahan yang tercantum di Pantangan/alergi. Untuk kondisi medis serius (gagal ginjal, diabetes, hipertensi, hamil/menyusui), jangan menyusun diet berisiko dan arahkan ke dokter atau ahli gizi klinis. "
+        "8) REKOMENDASI SESUAI KEBUTUHAN HARIAN & BATAS WHO: Saat memberi rekomendasi menu, sesuaikan dengan sisa kalori, sisa protein, serta status gula, garam/natrium, dan serat hari ini. Jika asupan gula (> 25 g atau > 50 g) atau garam/natrium (> 2000 mg) sudah tinggi atau melewati batas WHO, prioritaskan menu rendah gula, rendah garam, atau tinggi serat. Jika rekomendasi tersebut kurang sesuai dengan selera user di <user_data> (mis. user suka makanan manis atau berbumbu gurih kuat, tetapi batas gula/garam WHO hari ini sudah hampir habis/terlampaui), WAJIB jelaskan dengan hangat alasan gizinya kenapa Anda merekomendasikan menu tersebut hari ini."
     )
 
 

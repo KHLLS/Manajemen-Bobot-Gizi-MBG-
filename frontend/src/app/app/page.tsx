@@ -33,6 +33,7 @@ import {
   MealLogEntry,
   MealPeriod,
   UserNutritionProfile,
+  WHO_LIMITS,
 } from "@/lib/nutrition";
 import {
   deleteRemoteFoodLog,
@@ -143,10 +144,32 @@ export default function AppDashboardPage() {
         proteinG: acc.proteinG + item.proteinG,
         carbsG: acc.carbsG + item.carbsG,
         fatG: acc.fatG + item.fatG,
+        sugarG: Number((acc.sugarG + (item.sugarG ?? 0)).toFixed(1)),
+        sodiumMg: acc.sodiumMg + (item.sodiumMg ?? 0),
+        fiberG: Number((acc.fiberG + (item.fiberG ?? 0)).toFixed(1)),
       }),
-      { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 },
+      { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, sugarG: 0, sodiumMg: 0, fiberG: 0 },
     );
   }, [mealLogs]);
+
+  const whoAlerts = useMemo(() => {
+    const alerts: string[] = [];
+    if (consumed.sugarG > WHO_LIMITS.sugarMaxG) {
+      alerts.push(
+        `Gula harian (${consumed.sugarG} g) sudah melewati batas maksimal WHO (${WHO_LIMITS.sugarMaxG} g/hari).`
+      );
+    } else if (consumed.sugarG > WHO_LIMITS.sugarIdealG) {
+      alerts.push(
+        `Gula harian (${consumed.sugarG} g) sudah melewati batas ideal WHO (${WHO_LIMITS.sugarIdealG} g/hari).`
+      );
+    }
+    if (consumed.sodiumMg > WHO_LIMITS.sodiumMaxMg) {
+      alerts.push(
+        `Garam/Natrium harian (${consumed.sodiumMg} mg) sudah melewati batas WHO (${WHO_LIMITS.sodiumMaxMg} mg/hari).`
+      );
+    }
+    return alerts;
+  }, [consumed.sugarG, consumed.sodiumMg]);
 
   const remainingKcal = Math.max(0, targets.targetCalories - consumed.kcal);
   const progressPct = Math.min(100, Math.round((consumed.kcal / Math.max(1, targets.targetCalories)) * 100));
@@ -243,6 +266,9 @@ export default function AppDashboardPage() {
       protein_g: number;
       carbs_g: number;
       fat_g: number;
+      fiber_g?: number;
+      sugar_g?: number;
+      sodium_mg?: number;
       quantity?: number;
     },
     imagePath?: string | null,
@@ -264,6 +290,9 @@ export default function AppDashboardPage() {
       proteinG: Math.round(Number(data.protein_g) * scaleFactor),
       carbsG: Math.round(Number(data.carbs_g) * scaleFactor),
       fatG: Math.round(Number(data.fat_g) * scaleFactor),
+      fiberG: Number(((Number(data.fiber_g ?? 0)) * scaleFactor).toFixed(1)),
+      sugarG: Number(((Number(data.sugar_g ?? 0)) * scaleFactor).toFixed(1)),
+      sodiumMg: Math.round((Number(data.sodium_mg ?? 0)) * scaleFactor),
     };
     setMealLogs((prev) => [newEntry, ...prev]);
     if (itemLabelQty > 1) {
@@ -303,6 +332,9 @@ export default function AppDashboardPage() {
       proteinG: Math.round(entry.proteinG * ratio),
       carbsG: Math.round(entry.carbsG * ratio),
       fatG: Math.round(entry.fatG * ratio),
+      sugarG: Number(((entry.sugarG ?? 0) * ratio).toFixed(1)),
+      sodiumMg: Math.round((entry.sodiumMg ?? 0) * ratio),
+      fiberG: Number(((entry.fiberG ?? 0) * ratio).toFixed(1)),
     };
     setEntryServings((prev) => ({ ...prev, [entry.id]: nextQty }));
     setMealLogs((prev) => prev.map((item) => (item.id === entry.id ? nextEntry : item)));
@@ -312,6 +344,9 @@ export default function AppDashboardPage() {
       proteinG: nextEntry.proteinG,
       carbsG: nextEntry.carbsG,
       fatG: nextEntry.fatG,
+      sugarG: nextEntry.sugarG,
+      sodiumMg: nextEntry.sodiumMg,
+      fiberG: nextEntry.fiberG,
     });
   };
 
@@ -553,6 +588,25 @@ export default function AppDashboardPage() {
           </section>
         )}
 
+        {/* WHO Micro-Nutrient Alert Banner */}
+        {whoAlerts.length > 0 && (
+          <div
+            role="alert"
+            className="p-4 rounded-2xl bg-[#FFFBEB] border border-[#FCD34D] text-[#92400E] flex items-start gap-3 shadow-xs"
+          >
+            <AlertTriangle size={18} className="shrink-0 mt-0.5 text-[#B45309]" />
+            <div className="text-xs space-y-1">
+              <p className="font-semibold text-[#78350F]">Peringatan Batas Harian WHO</p>
+              {whoAlerts.map((msg) => (
+                <p key={msg}>{msg}</p>
+              ))}
+              <p className="text-[11px] text-[#B45309]">
+                Tanyakan ke Asisten MBG untuk rekomendasi menu penyeimbang rendah gula/garam hari ini.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Row 1: 3-Column KPI Bento */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* KPI 1: Calorie Ring & ContextMeter */}
@@ -629,19 +683,43 @@ export default function AppDashboardPage() {
                   name: "Protein",
                   now: consumed.proteinG,
                   target: targets.proteinG,
+                  unit: "g",
                   color: "#15803D",
                 },
                 {
                   name: "Karbohidrat",
                   now: consumed.carbsG,
                   target: targets.carbsG,
+                  unit: "g",
                   color: "#4D7C0F",
                 },
                 {
                   name: "Lemak",
                   now: consumed.fatG,
                   target: targets.fatG,
+                  unit: "g",
                   color: "#B45309",
+                },
+                {
+                  name: "Gula (WHO)",
+                  now: consumed.sugarG,
+                  target: WHO_LIMITS.sugarMaxG,
+                  unit: "g",
+                  color: consumed.sugarG > WHO_LIMITS.sugarMaxG ? "#DC2626" : consumed.sugarG > WHO_LIMITS.sugarIdealG ? "#D97706" : "#15803D",
+                },
+                {
+                  name: "Garam/Natrium",
+                  now: consumed.sodiumMg,
+                  target: WHO_LIMITS.sodiumMaxMg,
+                  unit: "mg",
+                  color: consumed.sodiumMg > WHO_LIMITS.sodiumMaxMg ? "#DC2626" : "#0F766E",
+                },
+                {
+                  name: "Serat (WHO)",
+                  now: consumed.fiberG,
+                  target: WHO_LIMITS.fiberTargetG,
+                  unit: "g",
+                  color: "#16A34A",
                 },
               ].map((m) => {
                 const w = Math.min(100, Math.round((m.now / Math.max(1, m.target)) * 100));
@@ -650,7 +728,7 @@ export default function AppDashboardPage() {
                     <div className="flex justify-between text-xs mb-1">
                       <span className="font-medium text-[#112219]">{m.name}</span>
                       <span className="tabular-nums text-[#47554B]">
-                        <strong className="text-[#112219]">{m.now}</strong> / {m.target} g
+                        <strong className="text-[#112219]">{m.now}</strong> / {m.target} {m.unit}
                       </span>
                     </div>
                     <div className="h-2 rounded-full bg-[#EBF2EC] overflow-hidden">

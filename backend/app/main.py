@@ -119,7 +119,17 @@ class AdminNutritionItemPayload(BaseModel):
 
 
 _SAFE_ASK_CONTEXT_KEYS = frozenset(
-    {"name", "target_kcal", "remaining_kcal", "remaining_protein_g", "allergies", "preferred_meal_time"}
+    {
+        "name",
+        "target_kcal",
+        "remaining_kcal",
+        "remaining_protein_g",
+        "consumed_sugar_g",
+        "consumed_sodium_mg",
+        "consumed_fiber_g",
+        "allergies",
+        "preferred_meal_time",
+    }
 )
 
 
