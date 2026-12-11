@@ -6,6 +6,7 @@ import { AppShellSidebar } from "@/components/AppShellSidebar";
 import {
   calculateNutritionTargets,
   DEFAULT_PROFILE,
+  getEntryMicros,
   INITIAL_MEAL_LOGS,
   UserNutritionProfile,
 } from "@/lib/nutrition";
@@ -88,13 +89,16 @@ export default function AppAsistenPage() {
 
   const consumed = useMemo(() => {
     return todayLogs.reduce(
-      (acc, item) => ({
-        kcal: acc.kcal + item.kcal,
-        proteinG: acc.proteinG + item.proteinG,
-        sugarG: Number((acc.sugarG + (item.sugarG ?? 0)).toFixed(1)),
-        sodiumMg: acc.sodiumMg + (item.sodiumMg ?? 0),
-        fiberG: Number((acc.fiberG + (item.fiberG ?? 0)).toFixed(1)),
-      }),
+      (acc, item) => {
+        const micro = getEntryMicros(item);
+        return {
+          kcal: acc.kcal + item.kcal,
+          proteinG: acc.proteinG + item.proteinG,
+          sugarG: Number((acc.sugarG + micro.sugarG).toFixed(1)),
+          sodiumMg: acc.sodiumMg + micro.sodiumMg,
+          fiberG: Number((acc.fiberG + micro.fiberG).toFixed(1)),
+        };
+      },
       { kcal: 0, proteinG: 0, sugarG: 0, sodiumMg: 0, fiberG: 0 }
     );
   }, [todayLogs]);

@@ -29,6 +29,7 @@ import {
   DEFAULT_PROFILE,
   FOOD_CATALOG,
   FoodItem,
+  getEntryMicros,
   INITIAL_MEAL_LOGS,
   MealLogEntry,
   MealPeriod,
@@ -139,15 +140,18 @@ export default function AppDashboardPage() {
 
   const consumed = useMemo(() => {
     return mealLogs.reduce(
-      (acc, item) => ({
-        kcal: acc.kcal + item.kcal,
-        proteinG: acc.proteinG + item.proteinG,
-        carbsG: acc.carbsG + item.carbsG,
-        fatG: acc.fatG + item.fatG,
-        sugarG: Number((acc.sugarG + (item.sugarG ?? 0)).toFixed(1)),
-        sodiumMg: acc.sodiumMg + (item.sodiumMg ?? 0),
-        fiberG: Number((acc.fiberG + (item.fiberG ?? 0)).toFixed(1)),
-      }),
+      (acc, item) => {
+        const micro = getEntryMicros(item);
+        return {
+          kcal: acc.kcal + item.kcal,
+          proteinG: acc.proteinG + item.proteinG,
+          carbsG: acc.carbsG + item.carbsG,
+          fatG: acc.fatG + item.fatG,
+          sugarG: Number((acc.sugarG + micro.sugarG).toFixed(1)),
+          sodiumMg: acc.sodiumMg + micro.sodiumMg,
+          fiberG: Number((acc.fiberG + micro.fiberG).toFixed(1)),
+        };
+      },
       { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, sugarG: 0, sodiumMg: 0, fiberG: 0 },
     );
   }, [mealLogs]);

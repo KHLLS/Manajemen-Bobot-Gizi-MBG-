@@ -168,6 +168,11 @@ def _format_verified_food(
     fiber_100 = _safe_float(parsed.get("fiber_per_100g"), 1.0, min_val=0.0, max_val=100.0)
     sugar_100 = _safe_float(parsed.get("sugar_per_100g"), 0.0, min_val=0.0, max_val=100.0)
     sodium_100 = _safe_float(parsed.get("sodium_mg_per_100g"), 0.0, min_val=0.0, max_val=5000.0)
+    low_name = name.lower()
+    if sugar_100 <= 0.0 and carbs_100 > 0.0 and any(m in low_name for m in _SWEET_DRINK_MODIFIERS):
+        sugar_100 = round(carbs_100 * 0.85, 1)
+    if sodium_100 <= 0.0 and any(k in low_name for k in ("dadar", "balado", "sambal", "goreng", "rendang", "soto", "bakso", "mie", "kecap")):
+        sodium_100 = 240.0
 
     scaled = scale_food_portion(
         food_name=name,
@@ -364,8 +369,8 @@ def analyze_food_text(
             "(2) jika YA, pecah menjadi daftar item terpisah bila user menyebut beberapa makanan/minuman sekaligus "
             "(mis. 'telur balado 2 sama nasi uduk 2 sendok nasi dan sambal goreng' -> 3 item terpisah). "
             "Konversikan takaran rumah tangga Indonesia ke gram secara akurat: 1 butir telur = ~60g, 1 sendok nasi/centong = ~50g, "
-            "1 sdm = ~15g, 1 gelas minuman = ~220g. Untuk minuman manis/berperisa (seperti kopi hitam manis, es teh manis, kopi susu), "
-            "WAJIB hitung kalori gula/susu di dalamnya (mis. kopi hitam manis 200g ~50-60 kkal, 12-15g karbo; jangan 0-2 kkal). "
+            "1 sdm = ~15g, 1 gelas minuman = ~220g. Untuk minuman manis/berperisa (seperti kopi hitam manis, kopi dengan gula, es teh manis, kopi susu), "
+            "WAJIB hitung kalori gula/susu di dalamnya DAN isi `sugar_per_100g` (mis. kopi dengan gula 200g: `sugar_per_100g` ~6-8g, jangan 0) serta `sodium_mg_per_100g` secara realistis untuk masakan berbumbu/goreng (mis. 200-450 mg). "
             "Jika input benda mati, elektronik, pakaian, bahan beracun, atau omong kosong, set `is_food` menjadi false. "
             "Balas HANYA 1 objek JSON valid tanpa markdown dan tanpa em-dash, format persis:\n"
             '{"is_food": true, "reason": "penjelasan singkat Bahasa Indonesia", "items": [{"normalized_name": "Nama Makanan", "quantity": 1, '
