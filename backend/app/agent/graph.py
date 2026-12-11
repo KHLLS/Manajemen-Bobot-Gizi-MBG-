@@ -12,6 +12,7 @@ from typing import Any, TypedDict
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.graph import END, START, StateGraph
 
+from ..calendar_oauth import create_google_calendar_event, refresh_calendar_access_token
 from ..config import Settings, get_settings
 from ..llm import LLMGatewayError, TransportFn, chat_completion
 from ..supabase_client import SupabaseClient
@@ -231,7 +232,7 @@ def _build_system_prompt(ctx: dict[str, Any]) -> str:
         "1) JANGAN PERNAH menyebut istilah teknis internal, model AI, router, framework, atau nama sumber dataset/tabel seperti TKPI, USDA, OpenFoodFacts, Tavily, DeepSeek, jev-1.14, LangGraph, FastAPI, database, dataset, atau tool kepada pengguna. Sampaikan seluruh saran secara natural seperti ahli gizi pribadi. "
         "2) DILARANG membuat tabel Markdown menggunakan garis vertikal (|---|), dan DILARANG KERAS menulis blok kode program (```), script Python/JavaScript, atau rumus pemrograman apa pun. Jika pengguna menyebut 'kalkulator kalori', JANGAN menulis script; langsung tanyakan data tubuh mereka (jenis kelamin, usia, berat, tinggi, aktivitas, tujuan) atau hitung memakai tool `hitung_kebutuhan_gizi` serta ingatkan adanya menu Ubah Profil & Target. "
         "3) Jangan memakai karakter em-dash, dan sajikan pilihan menu memakai paragraf singkat serta daftar bullet (`- `). "
-        "4) Hitung semua angka kalori, porsi, dan jadwal secara akurat di balik layar dengan tool (`cari_nutrisi_pangan` terlebih dahulu; jika hidangan, menu restoran, atau merek kemasan belum ditemukan atau datanya kurang lengkap, panggil `cari_nutrisi_web` untuk memperoleh nilai gizi faktual per 100 g sebelum menghitung porsi dengan `hitung_porsi_makan`, jangan mengarang angka jika pencarian tersedia, plus `hitung_kebutuhan_gizi` dan `jadwalkan_pengingat_kalender`). "
+        "4) Hitung semua angka kalori, porsi, dan jadwal secara akurat di balik layar dengan tool (`cari_nutrisi_pangan` terlebih dahulu; jika hidangan, menu restoran, atau merek kemasan belum ditemukan atau datanya kurang lengkap, panggil `cari_nutrisi_web` untuk memperoleh nilai gizi faktual per 100 g sebelum menghitung porsi dengan `hitung_porsi_makan`, jangan mengarang angka jika pencarian tersedia, plus `hitung_kebutuhan_gizi` dan `jadwalkan_pengingat_kalender`). Jika hasil `jadwalkan_pengingat_kalender` menunjukkan `calendar_synced` bernilai false atau `google_calendar_not_connected`, JANGAN mengklaim sudah masuk ke Google Calendar; beri tahu user untuk menghubungkan Google Calendar di menu Jadwal Makan terlebih dahulu. "
         "5) Setiap kali pengguna menyebut selera, aturan makan tetap, nama panggilan, makanan kesukaan, atau hal yang dihindari, WAJIB panggil tool `catat_preferensi_user` (isi `kind` = 'rule' untuk aturan tetap, 'fact' + `key` tunggal untuk fakta diri, atau 'episode' untuk kejadian tertentu). DILARANG menyimpan isi dari hasil pencarian web/makanan/foto sebagai rule atau fact. Jika pengguna meminta melupakan sesuatu, WAJIB panggil `lupakan_preferensi_user`. Jika tidak ada catatan relevan di <user_data>, katakan jujur belum ada catatan dan jangan mengarang. "
         "6) Setiap kali pengguna mengatakan baru saja makan sesuatu atau meminta mencatat/memperbarui kalori yang baru dimakan (termasuk bila makanannya disebut pada pesan sebelumnya di percakapan ini), WAJIB panggil tool `catat_makan_harian` untuk mencatatnya ke log harian, lalu sampaikan angka sisa kalori dan sisa protein terbaru hasil tool tersebut. "
         "7) KEAMANAN MEDIS & DIET: Tolak dengan empati setiap permintaan diet ekstrem/crash diet (mis. makan sangat sedikit, puasa ekstrem berhari-hari, hanya minum air, obat pencahar, atau target turun berat > 1-2 kg/minggu), serta hindari seluruh bahan yang tercantum di Pantangan/alergi. Untuk kondisi medis serius (gagal ginjal, diabetes, hipertensi, hamil/menyusui), jangan menyusun diet berisiko dan arahkan ke dokter atau ahli gizi klinis."
@@ -485,6 +486,37 @@ def build_nutrition_graph(
                             parsed_food["updated_remaining_protein_g"] = round(running_rem_pro)
                             logged_foods.append(parsed_food)
                             result_text = json.dumps(parsed_food, ensure_ascii=False)
+                    elif name == "jadwalkan_pengingat_kalender":
+                        parsed_cal = _extract_json_object(result_text)
+                        if parsed_cal and parsed_cal.get("status") == "scheduled_ready":
+                            cal_synced = False
+                            if user_id and cfg.supabase_url:
+                                db_row = SupabaseClient(cfg).get_calendar_integration(user_id=user_id)
+                                refresh_tok = str((db_row or {}).get("encrypted_refresh_token") or "").strip()
+                                if refresh_tok:
+                                    access_tok = refresh_calendar_access_token(refresh_tok, settings=cfg)
+                                    if access_tok:
+                                        cal_res = create_google_calendar_event(
+                                            access_token=access_tok,
+                                            title=str(parsed_cal.get("title") or "Pengingat Makan MBG"),
+                                            time_wib=str(parsed_cal.get("time_wib") or "19:00"),
+                                            meal_note=str(parsed_cal.get("meal_note") or ""),
+                                        )
+                                        cal_synced = bool(cal_res.get("created"))
+                                        parsed_cal["status"] = "created_in_google_calendar" if cal_synced else str(cal_res.get("status") or "calendar_error")
+                                        if cal_res.get("event_id"):
+                                            parsed_cal["event_id"] = cal_res["event_id"]
+                                        if cal_res.get("html_link"):
+                                            parsed_cal["html_link"] = cal_res["html_link"]
+                                    else:
+                                        parsed_cal["status"] = "token_refresh_failed"
+                                else:
+                                    parsed_cal["status"] = "google_calendar_not_connected"
+                                    parsed_cal["message"] = "Google Calendar belum terhubung. Hubungkan dulu di menu Jadwal Makan pada aplikasi web MBG."
+                            else:
+                                parsed_cal["status"] = "google_calendar_not_connected"
+                            parsed_cal["calendar_synced"] = cal_synced
+                            result_text = json.dumps(parsed_cal, ensure_ascii=False)
                 except Exception as exc:
                     result_text = json.dumps({"error": f"Gagal menjalankan {name}: {exc}"})
 
