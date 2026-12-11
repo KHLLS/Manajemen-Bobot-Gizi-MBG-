@@ -2,6 +2,8 @@
 
 **Implementing a Personal Nutrition Assistant (MBG) with LangChain, LangGraph, and Multi-Channel MCP Integration**
 
+LINK : https://mbg-nutrition.vercel.app/
+
 MBG adalah aplikasi asisten gizi dan diet pribadi berbasis web dan kanal pesan (*app-first* dengan pendamping chat). Pengguna memulai dengan menghitung kebutuhan energi dan makronutrien secara deterministik, mengelola asupan serta kebiasaan harian di dashboard web, dan menyinkronkan log maupun pengingat ke WhatsApp (OpenWA), Telegram, dan Google Calendar.
 
 ## Fitur Utama
