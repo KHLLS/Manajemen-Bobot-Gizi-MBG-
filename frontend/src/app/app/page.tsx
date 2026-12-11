@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Droplets,
   MessageCircle,
+  Minus,
   Plus,
   Trash2,
   Upload,
@@ -42,6 +43,7 @@ import {
   getSupabaseAccessToken,
   insertRemoteFoodLog,
   insertWeightLog,
+  updateRemoteFoodLog,
   uploadFoodPhoto,
   WeightLogEntry,
 } from "@/lib/supabase/data";
@@ -85,6 +87,8 @@ export default function AppDashboardPage() {
   const [weightLogs, setWeightLogs] = useState<WeightLogEntry[]>([]);
   const [newWeightInput, setNewWeightInput] = useState("");
   const [savingWeight, setSavingWeight] = useState(false);
+  const [customServings, setCustomServings] = useState(1);
+  const [entryServings, setEntryServings] = useState<Record<string, number>>({});
 
   useEffect(() => {
     let active = true;
@@ -242,32 +246,67 @@ export default function AppDashboardPage() {
     },
     imagePath?: string | null
   ) => {
+    const qty = Math.max(1, Math.min(20, customServings));
     const tempId = `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const gramsRounded = Math.round(Number(data.grams) || 100);
+    const gramsRounded = Math.max(5, Math.round((Number(data.grams) || 100) * qty));
     const newEntry: MealLogEntry = {
       id: tempId,
       period: customPeriod,
       time: new Date().toTimeString().slice(0, 5),
       name: String(data.food_name),
-      portion: `${gramsRounded} g`,
+      portion: qty > 1 ? `${gramsRounded} g (${qty}x)` : `${gramsRounded} g`,
       source: "MANUAL",
-      kcal: Math.round(Number(data.calories_kcal)),
-      proteinG: Math.round(Number(data.protein_g)),
-      carbsG: Math.round(Number(data.carbs_g)),
-      fatG: Math.round(Number(data.fat_g)),
+      kcal: Math.round(Number(data.calories_kcal) * qty),
+      proteinG: Math.round(Number(data.protein_g) * qty),
+      carbsG: Math.round(Number(data.carbs_g) * qty),
+      fatG: Math.round(Number(data.fat_g) * qty),
     };
     setMealLogs((prev) => [newEntry, ...prev]);
+    if (qty > 1) {
+      setEntryServings((prev) => ({ ...prev, [tempId]: qty }));
+    }
 
     const remoteId = await insertRemoteFoodLog(newEntry, gramsRounded, imagePath).catch(() => null);
     if (remoteId) {
       setMealLogs((prev) =>
         prev.map((item) => (item.id === tempId ? { ...item, id: remoteId } : item))
       );
+      if (qty > 1) {
+        setEntryServings((prev) => ({ ...prev, [remoteId]: qty }));
+      }
     }
 
+    setCustomServings(1);
     setFoodFeedback({
       kind: "ok",
       text: `${newEntry.name} (${newEntry.portion}) dicatat: ${newEntry.kcal} kkal, P ${newEntry.proteinG}g, K ${newEntry.carbsG}g, L ${newEntry.fatG}g.`,
+    });
+  };
+
+  const handleAdjustServings = (entry: MealLogEntry, delta: number) => {
+    const curQty = entryServings[entry.id] ?? 1;
+    const nextQty = Math.max(1, Math.min(20, curQty + delta));
+    if (nextQty === curQty) return;
+    const ratio = nextQty / curQty;
+    const gramMatch = entry.portion.match(/(\d+(?:\.\d+)?)\s*g/i);
+    const curGrams = gramMatch ? Number(gramMatch[1]) : 100 * curQty;
+    const nextGrams = Math.max(1, Math.round(curGrams * ratio));
+    const nextEntry: MealLogEntry = {
+      ...entry,
+      portion: nextQty > 1 ? `${nextGrams} g (${nextQty}x)` : `${nextGrams} g`,
+      kcal: Math.round(entry.kcal * ratio),
+      proteinG: Math.round(entry.proteinG * ratio),
+      carbsG: Math.round(entry.carbsG * ratio),
+      fatG: Math.round(entry.fatG * ratio),
+    };
+    setEntryServings((prev) => ({ ...prev, [entry.id]: nextQty }));
+    setMealLogs((prev) => prev.map((item) => (item.id === entry.id ? nextEntry : item)));
+    void updateRemoteFoodLog(entry.id, {
+      portionGram: nextGrams,
+      kcal: nextEntry.kcal,
+      proteinG: nextEntry.proteinG,
+      carbsG: nextEntry.carbsG,
+      fatG: nextEntry.fatG,
     });
   };
 
@@ -748,7 +787,7 @@ export default function AppDashboardPage() {
 
                 {entryMode === "text" ? (
                   <form onSubmit={handleAnalyzeCustomText} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                    <div className="sm:col-span-5">
+                    <div className="sm:col-span-4">
                       <label htmlFor="custom-food-name" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
                         Nama makanan / minuman
                       </label>
@@ -757,13 +796,13 @@ export default function AppDashboardPage() {
                         type="text"
                         value={customFoodName}
                         onChange={(e) => setCustomFoodName(e.target.value)}
-                        placeholder="Mis. Sate ayam tanpa kulit"
+                        placeholder="Mis. Telur dadar"
                         className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219]"
                       />
                     </div>
                     <div className="sm:col-span-2">
                       <label htmlFor="custom-food-weight" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
-                        Berat (g, opsional)
+                        Berat (g)
                       </label>
                       <input
                         id="custom-food-weight"
@@ -772,9 +811,35 @@ export default function AppDashboardPage() {
                         max={2000}
                         value={customWeightG}
                         onChange={(e) => setCustomWeightG(e.target.value)}
-                        placeholder="150"
+                        placeholder="Auto"
                         className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219] tabular-nums"
                       />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <span className="block text-[11px] font-medium text-[#5C6B60] mb-1">
+                        Porsi / Butir
+                      </span>
+                      <div className="min-h-[42px] px-1.5 rounded-xl border border-[#E2EAE3] bg-white flex items-center justify-between gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setCustomServings((s) => Math.max(1, s - 1))}
+                          aria-label="Kurangi porsi"
+                          className="w-7 h-7 rounded-lg hover:bg-[#EBF2EC] text-[#47554B] flex items-center justify-center"
+                        >
+                          <Minus size={13} />
+                        </button>
+                        <span className="text-xs font-semibold text-[#112219] tabular-nums">
+                          {customServings}x
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCustomServings((s) => Math.min(20, s + 1))}
+                          aria-label="Tambah porsi"
+                          className="w-7 h-7 rounded-lg hover:bg-[#EBF2EC] text-[#15803D] flex items-center justify-center"
+                        >
+                          <Plus size={13} />
+                        </button>
+                      </div>
                     </div>
                     <div className="sm:col-span-2">
                       <label htmlFor="custom-food-period" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
@@ -792,13 +857,13 @@ export default function AppDashboardPage() {
                         <option value="Makan Malam">Makan Malam</option>
                       </select>
                     </div>
-                    <div className="sm:col-span-3">
+                    <div className="sm:col-span-2">
                       <button
                         type="submit"
                         disabled={analyzingFood || !customFoodName.trim()}
-                        className="w-full min-h-[42px] px-3.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors disabled:opacity-60"
+                        className="w-full min-h-[42px] px-3 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors disabled:opacity-60"
                       >
-                        {analyzingFood ? "Memeriksa..." : "Hitung & Catat"}
+                        {analyzingFood ? "..." : "Catat"}
                       </button>
                     </div>
                   </form>
@@ -936,42 +1001,58 @@ export default function AppDashboardPage() {
                 </div>
               ) : (
                 <div className="divide-y divide-[#E2EAE3]">
-                  {visibleLogs.map((entry) => (
+                  {visibleLogs.map((entry) => {
+                    const qty = entryServings[entry.id] ?? 1;
+                    return (
                     <div
                       key={entry.id}
                       className="py-3.5 flex items-center justify-between gap-3"
                     >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="glass-media w-14 h-14 rounded-xl border border-white/80 shadow-xs shrink-0">
-                          <img
-                            src={MEAL_IMAGE_BY_PERIOD[entry.period]}
-                            alt={`Ilustrasi menu ${entry.name}`}
-                            className="w-full h-full object-cover"
-                          />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold">
+                            {entry.period}
+                          </span>
+                          <span className="text-xs text-[#5C6B60] tabular-nums">
+                            {entry.time}
+                          </span>
+                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#FAFCFA] border border-[#E2EAE3] text-[#47554B]">
+                            {entry.source === "MANUAL" ? "Kustom" : entry.source}
+                          </span>
                         </div>
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-2 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold">
-                              {entry.period}
-                            </span>
-                            <span className="text-xs text-[#5C6B60] tabular-nums">
-                              {entry.time}
-                            </span>
-                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#FAFCFA] border border-[#E2EAE3] text-[#47554B]">
-                              {entry.source === "MANUAL" ? "Kustom" : entry.source}
-                            </span>
-                          </div>
-                          <p className="text-sm font-semibold text-[#112219] mt-1 truncate">
-                            {entry.name}
-                          </p>
-                          <p className="text-xs text-[#5C6B60] tabular-nums">
-                            {entry.portion} · P {entry.proteinG}g · K {entry.carbsG}g · L {entry.fatG}g
-                          </p>
-                        </div>
+                        <p className="text-sm font-semibold text-[#112219] mt-1 truncate">
+                          {entry.name}
+                        </p>
+                        <p className="text-xs text-[#5C6B60] tabular-nums">
+                          {entry.portion} · P {entry.proteinG}g · K {entry.carbsG}g · L {entry.fatG}g
+                        </p>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
-                        <span className="text-sm font-bold text-[#112219] tabular-nums">
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <div className="inline-flex items-center rounded-xl border border-[#E2EAE3] bg-[#FAFCFA] px-1 h-8 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleAdjustServings(entry, -1)}
+                            disabled={qty <= 1}
+                            aria-label={`Kurangi porsi ${entry.name}`}
+                            className="w-6 h-6 rounded-lg hover:bg-[#EBF2EC] text-[#47554B] disabled:opacity-35 flex items-center justify-center"
+                          >
+                            <Minus size={12} />
+                          </button>
+                          <span className="text-[11px] font-semibold text-[#112219] tabular-nums min-w-[20px] text-center">
+                            {qty}x
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleAdjustServings(entry, 1)}
+                            disabled={qty >= 20}
+                            aria-label={`Tambah porsi ${entry.name}`}
+                            className="w-6 h-6 rounded-lg hover:bg-[#EBF2EC] text-[#15803D] disabled:opacity-35 flex items-center justify-center"
+                          >
+                            <Plus size={12} />
+                          </button>
+                        </div>
+                        <span className="text-sm font-bold text-[#112219] tabular-nums min-w-[64px] text-right">
                           {entry.kcal} kkal
                         </span>
                         <button
@@ -984,7 +1065,7 @@ export default function AppDashboardPage() {
                         </button>
                       </div>
                     </div>
-                  ))}
+                  );})}
                 </div>
               )}
             </div>

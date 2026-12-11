@@ -369,6 +369,33 @@ export async function insertWeightLog(
   };
 }
 
+export async function updateRemoteFoodLog(
+  id: string,
+  patch: {
+    portionGram: number;
+    kcal: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+  }
+): Promise<boolean> {
+  if (!UUID_RE.test(id)) return false;
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return false;
+
+  const { error } = await supabase
+    .from("food_logs")
+    .update({
+      portion_gram: Math.max(1, Math.round(patch.portionGram)),
+      calories_kcal: Math.max(0, Math.round(patch.kcal)),
+      protein_g: Math.max(0, Math.round(patch.proteinG)),
+      carbs_g: Math.max(0, Math.round(patch.carbsG)),
+      fat_g: Math.max(0, Math.round(patch.fatG)),
+    })
+    .eq("id", id);
+  return !error;
+}
+
 export async function deleteRemoteFoodLog(id: string): Promise<boolean> {
   if (!UUID_RE.test(id)) return false;
   const supabase = createSupabaseBrowserClient();
