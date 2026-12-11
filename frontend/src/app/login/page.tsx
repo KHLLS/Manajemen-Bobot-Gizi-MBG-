@@ -238,7 +238,7 @@ function LoginFormContent() {
           >
             <Mail size={16} aria-hidden="true" />
             <span>
-              {loadingEmail ? "Mengirim Tautan..." : "Kirim Tautan Masuk (Magic Link)"}
+              {loadingEmail ? "Mengirim Tautan..." : "Kirim Tautan Masuk"}
             </span>
           </button>
         </form>
