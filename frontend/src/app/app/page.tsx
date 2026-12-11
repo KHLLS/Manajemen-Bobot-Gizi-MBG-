@@ -243,27 +243,31 @@ export default function AppDashboardPage() {
       protein_g: number;
       carbs_g: number;
       fat_g: number;
+      quantity?: number;
     },
-    imagePath?: string | null
+    imagePath?: string | null,
+    multiplierOverride?: number
   ) => {
-    const qty = Math.max(1, Math.min(20, customServings));
+    const qty = Math.max(1, Math.min(20, multiplierOverride ?? customServings));
+    const itemLabelQty = Math.max(1, Math.min(20, Number(data.quantity ?? qty)));
+    const scaleFactor = multiplierOverride ? 1 : qty;
     const tempId = `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const gramsRounded = Math.max(5, Math.round((Number(data.grams) || 100) * qty));
+    const gramsRounded = Math.max(5, Math.round((Number(data.grams) || 100) * scaleFactor));
     const newEntry: MealLogEntry = {
       id: tempId,
       period: customPeriod,
       time: new Date().toTimeString().slice(0, 5),
       name: String(data.food_name),
-      portion: qty > 1 ? `${gramsRounded} g (${qty}x)` : `${gramsRounded} g`,
+      portion: itemLabelQty > 1 ? `${gramsRounded} g (${itemLabelQty}x)` : `${gramsRounded} g`,
       source: "MANUAL",
-      kcal: Math.round(Number(data.calories_kcal) * qty),
-      proteinG: Math.round(Number(data.protein_g) * qty),
-      carbsG: Math.round(Number(data.carbs_g) * qty),
-      fatG: Math.round(Number(data.fat_g) * qty),
+      kcal: Math.round(Number(data.calories_kcal) * scaleFactor),
+      proteinG: Math.round(Number(data.protein_g) * scaleFactor),
+      carbsG: Math.round(Number(data.carbs_g) * scaleFactor),
+      fatG: Math.round(Number(data.fat_g) * scaleFactor),
     };
     setMealLogs((prev) => [newEntry, ...prev]);
-    if (qty > 1) {
-      setEntryServings((prev) => ({ ...prev, [tempId]: qty }));
+    if (itemLabelQty > 1) {
+      setEntryServings((prev) => ({ ...prev, [tempId]: itemLabelQty }));
     }
 
     const remoteId = await insertRemoteFoodLog(newEntry, gramsRounded, imagePath).catch(() => null);
@@ -271,8 +275,8 @@ export default function AppDashboardPage() {
       setMealLogs((prev) =>
         prev.map((item) => (item.id === tempId ? { ...item, id: remoteId } : item))
       );
-      if (qty > 1) {
-        setEntryServings((prev) => ({ ...prev, [remoteId]: qty }));
+      if (itemLabelQty > 1) {
+        setEntryServings((prev) => ({ ...prev, [remoteId]: itemLabelQty }));
       }
     }
 
@@ -281,6 +285,7 @@ export default function AppDashboardPage() {
       kind: "ok",
       text: `${newEntry.name} (${newEntry.portion}) dicatat: ${newEntry.kcal} kkal, P ${newEntry.proteinG}g, K ${newEntry.carbsG}g, L ${newEntry.fatG}g.`,
     });
+    return newEntry;
   };
 
   const handleAdjustServings = (entry: MealLogEntry, delta: number) => {
@@ -343,7 +348,21 @@ export default function AppDashboardPage() {
         return;
       }
 
-      await appendAnalyzedFood(data);
+      if (Array.isArray(data.items) && data.items.length > 1) {
+        const loggedItems: MealLogEntry[] = [];
+        for (const item of data.items) {
+          const entry = await appendAnalyzedFood(item, null, Number(item.quantity ?? 1));
+          loggedItems.push(entry);
+        }
+        const totalKcal = loggedItems.reduce((sum, item) => sum + item.kcal, 0);
+        setFoodFeedback({
+          kind: "ok",
+          text: `${loggedItems.length} item dicatat (${loggedItems.map((i) => i.name).join(", ")}): Total ${totalKcal} kkal.`,
+        });
+      } else {
+        const single = Array.isArray(data.items) && data.items.length === 1 ? data.items[0] : data;
+        await appendAnalyzedFood(single);
+      }
       setCustomFoodName("");
       setCustomWeightG("");
     } catch (err) {

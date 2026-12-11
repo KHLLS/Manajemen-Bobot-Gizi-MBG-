@@ -115,17 +115,25 @@ def _safe_float(val: Any, default: float = 0.0, *, min_val: float = 0.0, max_val
     return max(min_val, min(max_val, num))
 
 
+_SWEET_DRINK_MODIFIERS = ("manis", "gula", "susu", "latte", "krim", "boba", "sirup", "madu", "coklat", "matcha", "aren")
+
+
 def _build_reference_context(food_name: str, *, settings: Settings) -> str:
     """Gather factual nutrition reference from catalog or Tavily web search."""
     cleaned = food_name.strip()
     if not cleaned:
         return ""
-    tokens = [tok for tok in re.split(r"[\s,+]+", cleaned.lower()) if len(tok) >= 3]
-    catalog_hits = SupabaseClient(settings).search_nutrition_items(cleaned, limit=2)
+    low_cleaned = cleaned.lower()
+    has_sweet_mod = any(mod in low_cleaned for mod in _SWEET_DRINK_MODIFIERS)
+    tokens = [tok for tok in re.split(r"[\s,+]+", low_cleaned) if len(tok) >= 3]
+    catalog_hits = SupabaseClient(settings).search_nutrition_items(cleaned, limit=3)
     matched: list[str] = []
     for item in catalog_hits:
         fname = str(item.get("food_name") or "").lower()
-        if cleaned.lower() in fname or any(tok in fname for tok in tokens[:3]):
+        # Jangan paksakan referensi kopi/teh tawar jika user menyebut manis/gula/susu
+        if has_sweet_mod and float(item.get("kcal_per_100g") or 0) <= 5 and not any(m in fname for m in _SWEET_DRINK_MODIFIERS):
+            continue
+        if low_cleaned in fname or any(tok in fname for tok in tokens[:3]):
             matched.append(
                 f"- {item.get('food_name')} (per 100g): {item.get('kcal_per_100g')} kkal, "
                 f"P {item.get('protein_g')}g, K {item.get('carbs_g')}g, L {item.get('fat_g')}g, Serat {item.get('fiber_g', 0)}g"
@@ -182,79 +190,116 @@ def _format_verified_food(
     }
 
 
-def analyze_food_text(
-    food_name: str,
-    weight_grams: float | None = None,
+def _format_multi_items(
     *,
-    settings: Settings | None = None,
-    transport: TransportFn | None = None,
+    parsed: dict[str, Any],
+    weight_grams: float | None,
+    fallback_name: str,
 ) -> dict[str, Any]:
-    """Filter whether text represents real edible food/drink and compute nutrition deterministically."""
-    cleaned = food_name.strip()
-    if not cleaned:
-        return {"is_food": False, "reason": "Masukkan nama makanan atau minuman terlebih dahulu."}
+    if not bool(parsed.get("is_food", False)):
+        reason = str(parsed.get("reason") or "Input bukan merupakan makanan atau minuman yang dapat dikonsumsi.").replace("\u2014", "-").strip()
+        return {"is_food": False, "reason": reason, "items": []}
 
-    cfg = settings or get_settings()
-    if cfg.opencode_api_key:
-        prompt = (
-            "Tugasmu hanya 2: (1) periksa apakah input user benar-benar merupakan makanan atau minuman yang dapat dimakan/diminum manusia, "
-            "(2) jika YA, berikan komposisi nutrisi rata-rata per 100 gram dan estimasi berat satu porsi wajar dalam gram. "
-            "Jika input berupa benda mati, elektronik, pakaian, hewan hidup bukan masakan, bahan beracun, atau omong kosong, set `is_food` menjadi false. "
-            "Balas HANYA 1 objek JSON valid tanpa markdown dan tanpa em-dash, format persis:\n"
-            '{"is_food": true, "reason": "penjelasan singkat Bahasa Indonesia", "normalized_name": "Nama Makanan Rapi", '
-            '"estimated_grams": 150, "kcal_per_100g": 150, "protein_per_100g": 8.0, "carbs_per_100g": 18.0, "fat_per_100g": 5.0, "fiber_per_100g": 1.5}'
-        )
-        ref_ctx = _build_reference_context(cleaned, settings=cfg)
-        user_msg_content = (
-            f"Input makanan: {cleaned[:200]}"
-            + (f" (berat diisi user: {weight_grams} gram)" if weight_grams else "")
-        )
-        if ref_ctx:
-            user_msg_content += (
-                f"\n<reference_data>\n{ref_ctx}\n</reference_data>\n"
-                "Gunakan angka nutrisi pada <reference_data> sebagai acuan utama bila relevan."
-            )
-        try:
-            msg = chat_completion(
-                [
-                    {"role": "system", "content": prompt},
-                    {
-                        "role": "user",
-                        "content": user_msg_content,
-                    },
-                ],
-                model=cfg.opencode_model,
-                temperature=0.1,
-                max_tokens=320,
-                settings=cfg,
-                transport=transport,
-            )
-            parsed = _extract_json(str(msg.get("content", "")))
-            if parsed is not None:
-                return _format_verified_food(
-                    parsed=parsed,
-                    weight_grams=weight_grams,
-                    fallback_name=cleaned,
-                )
-        except LLMGatewayError:
-            pass
+    raw_items = parsed.get("items")
+    if not isinstance(raw_items, list) or not raw_items:
+        single = _format_verified_food(parsed=parsed, weight_grams=weight_grams, fallback_name=fallback_name)
+        if not single.get("is_food"):
+            return {**single, "items": []}
+        single["quantity"] = max(1, int(_safe_float(parsed.get("quantity"), 1.0, min_val=1.0, max_val=20.0)))
+        return {**single, "items": [single]}
 
-    # Fallback deterministik bila gateway LLM offline/tanpa key
-    lower = cleaned.lower()
-    if any(k in lower for k in _NON_FOOD_FALLBACK_KEYWORDS):
-        return {
-            "is_food": False,
-            "reason": f"'{cleaned}' bukan merupakan makanan atau minuman yang bisa dicatat ke asupan gizi.",
-        }
+    formatted: list[dict[str, Any]] = []
+    for entry in raw_items[:8]:
+        if not isinstance(entry, dict):
+            continue
+        item_payload = {"is_food": True, "reason": parsed.get("reason", ""), **entry}
+        one = _format_verified_food(
+            parsed=item_payload,
+            weight_grams=weight_grams if len(raw_items) == 1 else None,
+            fallback_name=str(entry.get("normalized_name") or fallback_name),
+        )
+        if one.get("is_food"):
+            one["quantity"] = max(1, int(_safe_float(entry.get("quantity"), 1.0, min_val=1.0, max_val=20.0)))
+            formatted.append(one)
+
+    if not formatted:
+        return {"is_food": False, "reason": "Tidak ada makanan atau minuman yang valid.", "items": []}
+
+    if len(formatted) == 1:
+        return {**formatted[0], "items": formatted}
+
+    return {
+        "is_food": True,
+        "food_name": ", ".join(it["food_name"] for it in formatted),
+        "grams": round(sum(float(it["grams"]) for it in formatted), 1),
+        "calories_kcal": sum(int(it["calories_kcal"]) for it in formatted),
+        "protein_g": round(sum(float(it["protein_g"]) for it in formatted), 1),
+        "carbs_g": round(sum(float(it["carbs_g"]) for it in formatted), 1),
+        "fat_g": round(sum(float(it["fat_g"]) for it in formatted), 1),
+        "fiber_g": round(sum(float(it["fiber_g"]) for it in formatted), 1),
+        "note": str(parsed.get("reason") or f"{len(formatted)} item makanan/minuman terverifikasi.").replace("\u2014", "-").strip(),
+        "items": formatted,
+    }
+
+
+def _fallback_parse_segment(segment: str, *, cfg: Settings, weight_grams: float | None = None) -> dict[str, Any]:
+    cleaned = segment.strip()
+    low = cleaned.lower()
+
+    # Estimasi berat berdasarkan takaran rumah tangga Indonesia
+    est_grams = 120.0
+    qty = 1
+    m_butir = re.search(r"(\d+)\s*(?:butir|biji|buah|potong|tusuk|ekor|telur|porsi)\b|\btelur\b.*?(\d+)", low)
+    m_sendok = re.search(r"(\d+)\s*(?:sendok\s*nasi|centong|sdm|sendok\s*makan)\b", low)
+    m_gelas = re.search(r"(\d+)?\s*(?:gelas|cup|cangkir|botol)\b", low)
+    m_tail_num = re.search(r"\b(\d+)\s*$", low)
+    if m_sendok:
+        cnt = int(m_sendok.group(1))
+        qty = 1
+        est_grams = cnt * (50.0 if ("nasi" in low or "centong" in low) else 15.0)
+    elif m_butir:
+        cnt = int(m_butir.group(1) or m_butir.group(2) or 1)
+        qty = max(1, min(20, cnt))
+        est_grams = cnt * (60.0 if "telur" in low else 80.0)
+    elif m_tail_num and not any(u in low for u in ("g", "gr", "gram", "ml")):
+        cnt = int(m_tail_num.group(1))
+        if 1 <= cnt <= 20:
+            qty = cnt
+            est_grams = cnt * (60.0 if "telur" in low else 80.0)
+    elif m_gelas or any(w in low for w in ("kopi", "teh", "jus", "susu", "latte", "boba")):
+        cnt = int(m_gelas.group(1)) if (m_gelas and m_gelas.group(1)) else 1
+        qty = max(1, min(10, cnt))
+        est_grams = cnt * 220.0
+
+    # Minuman manis (gula / susu / sirup) jangan dianggap 0-2 kkal
+    if any(w in low for w in ("kopi", "teh")) and any(m in low for m in _SWEET_DRINK_MODIFIERS):
+        has_milk = any(m in low for m in ("susu", "latte", "krim", "boba"))
+        one = _format_verified_food(
+            parsed={
+                "is_food": True,
+                "normalized_name": re.sub(r"\s+", " ", cleaned).title(),
+                "estimated_grams": est_grams,
+                "kcal_per_100g": 55.0 if has_milk else 26.0,
+                "protein_per_100g": 1.8 if has_milk else 0.1,
+                "carbs_per_100g": 8.0 if has_milk else 6.5,
+                "fat_per_100g": 1.6 if has_milk else 0.0,
+                "fiber_per_100g": 0.0,
+                "reason": "Dihitung termasuk kandungan gula/pemanis minuman.",
+            },
+            weight_grams=weight_grams,
+            fallback_name=cleaned,
+        )
+        one["quantity"] = qty
+        return one
 
     catalog_hits = SupabaseClient(cfg).search_nutrition_items(cleaned, limit=1)
     if catalog_hits:
         top = catalog_hits[0]
-        return _format_verified_food(
+        one = _format_verified_food(
             parsed={
                 "is_food": True,
                 "normalized_name": top["food_name"],
-                "estimated_grams": 100.0,
+                "estimated_grams": est_grams,
                 "kcal_per_100g": top["kcal_per_100g"],
                 "protein_per_100g": top["protein_g"],
                 "carbs_per_100g": top["carbs_g"],
@@ -265,22 +310,112 @@ def analyze_food_text(
             weight_grams=weight_grams,
             fallback_name=cleaned,
         )
+        one["quantity"] = qty
+        return one
 
-    return _format_verified_food(
+    one = _format_verified_food(
         parsed={
             "is_food": True,
             "normalized_name": cleaned.title(),
-            "estimated_grams": 150.0,
-            "kcal_per_100g": 135.0,
+            "estimated_grams": est_grams,
+            "kcal_per_100g": 145.0,
             "protein_per_100g": 6.5,
             "carbs_per_100g": 16.0,
-            "fat_per_100g": 4.5,
-            "fiber_per_100g": 1.5,
-            "reason": "Estimasi porsi makanan campuran.",
+            "fat_per_100g": 5.5,
+            "fiber_per_100g": 1.2,
+            "reason": "Estimasi porsi makanan Indonesia.",
         },
         weight_grams=weight_grams,
         fallback_name=cleaned,
     )
+    one["quantity"] = qty
+    return one
+
+
+def analyze_food_text(
+    food_name: str,
+    weight_grams: float | None = None,
+    *,
+    settings: Settings | None = None,
+    transport: TransportFn | None = None,
+) -> dict[str, Any]:
+    """Filter whether text represents real edible food/drink (single or multi-item) and compute nutrition."""
+    cleaned = food_name.strip()
+    if not cleaned:
+        return {"is_food": False, "reason": "Masukkan nama makanan atau minuman terlebih dahulu.", "items": []}
+
+    cfg = settings or get_settings()
+    if cfg.opencode_api_key:
+        prompt = (
+            "Tugasmu: (1) periksa apakah input user berisi makanan/minuman yang dapat dikonsumsi manusia; "
+            "(2) jika YA, pecah menjadi daftar item terpisah bila user menyebut beberapa makanan/minuman sekaligus "
+            "(mis. 'telur balado 2 sama nasi uduk 2 sendok nasi dan sambal goreng' -> 3 item terpisah). "
+            "Konversikan takaran rumah tangga Indonesia ke gram secara akurat: 1 butir telur = ~60g, 1 sendok nasi/centong = ~50g, "
+            "1 sdm = ~15g, 1 gelas minuman = ~220g. Untuk minuman manis/berperisa (seperti kopi hitam manis, es teh manis, kopi susu), "
+            "WAJIB hitung kalori gula/susu di dalamnya (mis. kopi hitam manis 200g ~50-60 kkal, 12-15g karbo; jangan 0-2 kkal). "
+            "Jika input benda mati, elektronik, pakaian, bahan beracun, atau omong kosong, set `is_food` menjadi false. "
+            "Balas HANYA 1 objek JSON valid tanpa markdown dan tanpa em-dash, format persis:\n"
+            '{"is_food": true, "reason": "penjelasan singkat Bahasa Indonesia", "items": [{"normalized_name": "Nama Makanan", "quantity": 1, '
+            '"estimated_grams": 120, "kcal_per_100g": 195, "protein_per_100g": 11.0, "carbs_per_100g": 4.5, "fat_per_100g": 14.5, "fiber_per_100g": 0.8}]}'
+        )
+        ref_ctx = _build_reference_context(cleaned, settings=cfg)
+        user_msg_content = (
+            f"Input makanan/minuman: {cleaned[:260]}"
+            + (f" (berat total diisi user: {weight_grams} gram)" if weight_grams else "")
+        )
+        if ref_ctx:
+            user_msg_content += (
+                f"\n<reference_data>\n{ref_ctx}\n</reference_data>\n"
+                "Gunakan angka nutrisi pada <reference_data> bila sesuai (tetap sesuaikan jika user menambahkan gula, susu, atau bumbu)."
+            )
+        try:
+            msg = chat_completion(
+                [
+                    {"role": "system", "content": prompt},
+                    {"role": "user", "content": user_msg_content},
+                ],
+                model=cfg.opencode_model,
+                temperature=0.1,
+                max_tokens=550,
+                settings=cfg,
+                transport=transport,
+            )
+            parsed = _extract_json(str(msg.get("content", "")))
+            if parsed is not None:
+                return _format_multi_items(
+                    parsed=parsed,
+                    weight_grams=weight_grams,
+                    fallback_name=cleaned,
+                )
+        except LLMGatewayError:
+            pass
+
+    lower = cleaned.lower()
+    if any(k in lower for k in _NON_FOOD_FALLBACK_KEYWORDS):
+        return {
+            "is_food": False,
+            "reason": f"'{cleaned}' bukan merupakan makanan atau minuman yang bisa dicatat ke asupan gizi.",
+            "items": [],
+        }
+
+    parts = [p.strip() for p in re.split(r"\s*(?:,|\+| sama | dan | plus | dengan )\s*", cleaned, flags=re.IGNORECASE) if p.strip()]
+    if not parts:
+        parts = [cleaned]
+    formatted = [_fallback_parse_segment(p, cfg=cfg, weight_grams=weight_grams if len(parts) == 1 else None) for p in parts[:8]]
+    if len(formatted) == 1:
+        return {**formatted[0], "items": formatted}
+    return {
+        "is_food": True,
+        "food_name": ", ".join(it["food_name"] for it in formatted),
+        "grams": round(sum(float(it["grams"]) for it in formatted), 1),
+        "calories_kcal": sum(int(it["calories_kcal"]) for it in formatted),
+        "protein_g": round(sum(float(it["protein_g"]) for it in formatted), 1),
+        "carbs_g": round(sum(float(it["carbs_g"]) for it in formatted), 1),
+        "fat_g": round(sum(float(it["fat_g"]) for it in formatted), 1),
+        "fiber_g": round(sum(float(it["fiber_g"]) for it in formatted), 1),
+        "note": f"{len(formatted)} item makanan/minuman berhasil dipisahkan dan dihitung.",
+        "items": formatted,
+    }
 
 
 def analyze_food_photo(
