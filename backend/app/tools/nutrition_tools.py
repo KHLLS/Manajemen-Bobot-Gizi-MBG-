@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 
@@ -119,22 +120,59 @@ def jadwalkan_pengingat_kalender(
 
 @tool
 def catat_preferensi_user(
-    memory_type: str,
     content: str,
+    kind: str = "fact",
+    key: str = "",
+    memory_type: str = "preference",
+    expires_in_days: int = 0,
 ) -> str:
-    """Simpan selera, kebiasaan makan, makanan favorit, atau ketidaksukaan user agar selalu diingat asisten. memory_type wajib salah satu dari: preference, habit, dislike."""
+    """Simpan aturan, fakta diri, atau kejadian penting yang diucapkan langsung oleh user (bukan dari hasil pencarian web/tool).
+    - kind: 'rule' (aturan tetap mis. jangan hambar, hindari alergen), 'fact' (fakta tunggal mis. nickname, jam_makan, selera_utama), atau 'episode' (kejadian/riwayat tertentu).
+    - key: kunci singkat snake_case untuk fact/rule tunggal agar pembaruan menggantikan nilai lama (mis. nickname, flavor_preference, meal_time, allergy).
+    - expires_in_days: isi > 0 jika hanya berlaku sementara (mis. 7 hari)."""
+    safe_kind = kind.strip().lower()
+    if safe_kind not in {"rule", "fact", "episode"}:
+        safe_kind = "fact"
     safe_type = memory_type.strip().lower()
     if safe_type not in {"preference", "habit", "dislike"}:
-        safe_type = "preference"
+        safe_type = "dislike" if safe_kind == "rule" else "preference"
+    safe_key = re.sub(r"[^a-z0-9_]", "_", key.strip().lower())[:64] if key.strip() else ""
     cleaned_content = content.strip()[:300]
     if not cleaned_content:
         return json.dumps({"status": "ignored", "reason": "Konten memori kosong."}, ensure_ascii=False)
 
+    expires_at = None
+    if expires_in_days and expires_in_days > 0:
+        expires_at = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=min(365, int(expires_in_days)))).isoformat()
+
     return json.dumps(
         {
             "status": "memory_captured",
+            "kind": safe_kind,
+            "key": safe_key or None,
             "memory_type": safe_type,
             "content": cleaned_content,
+            "expires_at": expires_at,
+        },
+        ensure_ascii=False,
+    )
+
+
+@tool
+def lupakan_preferensi_user(
+    query: str = "",
+    key: str = "",
+) -> str:
+    """Hapus permanen memori user ketika user meminta melupakan sesuatu (mis. 'lupakan kalau aku suka kopi')."""
+    cleaned_query = query.strip()[:160]
+    cleaned_key = re.sub(r"[^a-z0-9_]", "_", key.strip().lower())[:64] if key.strip() else ""
+    if not cleaned_query and not cleaned_key:
+        return json.dumps({"status": "ignored", "reason": "Kata kunci memori yang dilupakan kosong."}, ensure_ascii=False)
+    return json.dumps(
+        {
+            "status": "memory_forget_requested",
+            "query": cleaned_query or None,
+            "key": cleaned_key or None,
         },
         ensure_ascii=False,
     )
@@ -188,6 +226,7 @@ ALL_TOOLS = [
     hitung_porsi_makan,
     jadwalkan_pengingat_kalender,
     catat_preferensi_user,
+    lupakan_preferensi_user,
     catat_makan_harian,
 ]
 

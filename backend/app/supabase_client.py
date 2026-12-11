@@ -35,6 +35,41 @@ def _parse_utc_iso(raw: object) -> dt.datetime | None:
         return None
 
 
+_SENSITIVE_MEMORY_PATTERNS = (
+    re.compile(r"\b(?:password|kata\s*sandi|pin\s*atm|cvv|otp|api[_\s-]?key|secret[_\s-]?key|access[_\s-]?token)\b", re.IGNORECASE),
+    re.compile(r"\b(?:sk-[A-Za-z0-9]{16,}|tvly-[A-Za-z0-9_-]{12,}|sb_secret_[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{16,}|AIza[0-9A-Za-z_-]{20,})\b"),
+    re.compile(r"\b(?:\d[ -]?){13,19}\b"),  # credit card / NIK 16-digit numbers
+)
+
+
+def contains_sensitive_memory(text: str) -> bool:
+    """Return True if text contains passwords, tokens, card numbers, or ID numbers."""
+    cleaned = str(text or "").strip()
+    if not cleaned:
+        return False
+    return any(pat.search(cleaned) for pat in _SENSITIVE_MEMORY_PATTERNS)
+
+
+def _normalize_memory_text(text: str) -> str:
+    return re.sub(r"[^a-z0-9\s]", " ", str(text or "").lower()).split().__str__()
+
+
+def _memory_tokens(text: str) -> set[str]:
+    return set(re.sub(r"[^a-z0-9\s]", " ", str(text or "").lower()).split())
+
+
+def is_duplicate_memory(existing: str, candidate: str) -> bool:
+    """Detect exact or near-duplicate memory strings to prevent redundant rows."""
+    a_tokens = _memory_tokens(existing)
+    b_tokens = _memory_tokens(candidate)
+    if not a_tokens or not b_tokens:
+        return False
+    if a_tokens == b_tokens:
+        return True
+    overlap = len(a_tokens & b_tokens) / max(len(a_tokens), len(b_tokens))
+    return overlap >= 0.85
+
+
 class SupabaseClient:
     """Thin REST wrapper around PostgREST endpoints on Supabase."""
 
@@ -446,22 +481,26 @@ class SupabaseClient:
         *,
         user_id: str,
         user_jwt: str | None = None,
-        limit: int = 12,
+        limit: int = 20,
         from_webhook: bool = False,
+        include_superseded: bool = False,
     ) -> list[dict[str, Any]]:
-        """Fetch latest preferences from public.user_semantic_memories under user JWT or verified webhook."""
+        """Fetch active structured memories (rule/fact/episode) from public.user_semantic_memories."""
         if not self.configured or not user_id:
             return []
         if not user_jwt and not (from_webhook and self.settings.supabase_service_role_key):
             return []
 
         headers = self._headers(use_service_role=from_webhook and not user_jwt, user_jwt=user_jwt)
-        params = {
-            "select": "id,memory_type,content,created_at",
+        params: dict[str, str] = {
+            "select": "id,kind,key,memory_type,content,created_at,superseded_at,expires_at",
             "user_id": f"eq.{user_id}",
             "order": "created_at.desc",
-            "limit": str(max(1, min(30, limit))),
+            "limit": str(max(1, min(50, limit))),
         }
+        if not include_superseded:
+            params["superseded_at"] = "is.null"
+
         try:
             with httpx.Client(timeout=8.0) as client:
                 resp = client.get(
@@ -469,36 +508,166 @@ class SupabaseClient:
                     headers=headers,
                     params=params,
                 )
+                if resp.status_code == 400:
+                    # Fallback for v1 schema before migration 005 is applied
+                    resp = client.get(
+                        f"{self.settings.supabase_rest_url}/user_semantic_memories",
+                        headers=headers,
+                        params={
+                            "select": "id,memory_type,content,created_at",
+                            "user_id": f"eq.{user_id}",
+                            "order": "created_at.desc",
+                            "limit": str(max(1, min(30, limit))),
+                        },
+                    )
             if resp.status_code < 400:
                 rows = resp.json()
                 if isinstance(rows, list):
-                    return rows
+                    now_utc = dt.datetime.now(dt.timezone.utc)
+                    active: list[dict[str, Any]] = []
+                    for row in rows:
+                        if not isinstance(row, dict):
+                            continue
+                        exp = _parse_utc_iso(row.get("expires_at"))
+                        if exp is not None and exp <= now_utc:
+                            continue
+                        if not row.get("kind"):
+                            row["kind"] = "rule" if row.get("memory_type") == "dislike" else "fact"
+                        active.append(row)
+                    return active
         except httpx.HTTPError:
             pass
         return []
+
+    def search_user_episodes(
+        self,
+        *,
+        user_id: str,
+        query: str,
+        user_jwt: str | None = None,
+        limit: int = 4,
+        from_webhook: bool = False,
+    ) -> list[dict[str, Any]]:
+        """Retrieve top-k relevant active episode memories via pgvector RPC with text fallback."""
+        if not self.configured or not user_id or not query.strip():
+            return []
+        if not user_jwt and not (from_webhook and self.settings.supabase_service_role_key):
+            return []
+
+        headers = self._headers(use_service_role=from_webhook and not user_jwt, user_jwt=user_jwt)
+        vec = embed_text(query, settings=self.settings)
+        if vec:
+            try:
+                with httpx.Client(timeout=8.0) as client:
+                    resp = client.post(
+                        f"{self.settings.supabase_rest_url}/rpc/search_user_episodes",
+                        headers=headers,
+                        json={
+                            "target_user_id": user_id,
+                            "query_embedding": f"[{','.join(f'{x:.6f}' for x in vec)}]",
+                            "match_count": max(1, min(12, limit)),
+                        },
+                    )
+                if resp.status_code < 400 and isinstance(resp.json(), list):
+                    return resp.json()
+            except httpx.HTTPError:
+                pass
+
+        # Text overlap fallback over active episodes
+        q_tokens = _memory_tokens(query)
+        episodes = [
+            m
+            for m in self.list_user_memories(
+                user_id=user_id,
+                user_jwt=user_jwt,
+                limit=30,
+                from_webhook=from_webhook,
+            )
+            if m.get("kind") == "episode"
+        ]
+        scored: list[tuple[int, dict[str, Any]]] = []
+        for ep in episodes:
+            overlap = len(q_tokens & _memory_tokens(str(ep.get("content", ""))))
+            if overlap > 0:
+                scored.append((overlap, ep))
+        scored.sort(key=lambda item: item[0], reverse=True)
+        return [ep for _, ep in scored[:limit]]
 
     def save_user_memory(
         self,
         *,
         user_id: str,
-        memory_type: str,
         content: str,
+        kind: str = "fact",
+        key: str | None = None,
+        memory_type: str = "preference",
+        source_message_id: str | None = None,
+        expires_at: str | None = None,
+        source_type: str = "user_message",
         user_jwt: str | None = None,
         from_webhook: bool = False,
-    ) -> bool:
-        """Persist a learned preference into public.user_semantic_memories."""
-        if not self.configured or not user_id or not content.strip():
-            return False
+    ) -> dict[str, Any]:
+        """Persist rule/fact/episode memory with dedup, single-key supersede, and poisoning guards."""
+        if source_type != "user_message":
+            return {"action": "rejected", "reason": "non_user_source"}
+        cleaned = content.strip()[:400]
+        if not self.configured or not user_id or not cleaned:
+            return {"action": "ignored", "reason": "empty_or_unconfigured"}
+        if contains_sensitive_memory(cleaned):
+            return {"action": "rejected", "reason": "sensitive_data"}
         if not user_jwt and not (from_webhook and self.settings.supabase_service_role_key):
-            return False
+            return {"action": "ignored", "reason": "unauthenticated"}
 
+        safe_kind = kind if kind in {"rule", "fact", "episode"} else "fact"
+        safe_key = re.sub(r"[^a-z0-9_]", "_", key.strip().lower())[:64] if key and key.strip() else None
         safe_type = memory_type if memory_type in {"preference", "habit", "dislike"} else "preference"
         headers = self._headers(use_service_role=from_webhook and not user_jwt, user_jwt=user_jwt)
-        payload = {
+
+        existing = self.list_user_memories(
+            user_id=user_id,
+            user_jwt=user_jwt,
+            limit=40,
+            from_webhook=from_webhook,
+        )
+        for row in existing:
+            if is_duplicate_memory(str(row.get("content", "")), cleaned):
+                return {"action": "ignored", "reason": "duplicate", "id": row.get("id")}
+
+        # Supersede active fact (or same-key rule) when value changes
+        superseded_ids: list[str] = []
+        if safe_key and safe_kind in {"fact", "rule"}:
+            now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
+            for row in existing:
+                if row.get("key") == safe_key and row.get("id"):
+                    superseded_ids.append(str(row["id"]))
+                    try:
+                        with httpx.Client(timeout=8.0) as client:
+                            client.patch(
+                                f"{self.settings.supabase_rest_url}/user_semantic_memories",
+                                headers=headers,
+                                params={"id": f"eq.{row['id']}", "user_id": f"eq.{user_id}"},
+                                json={"superseded_at": now_iso},
+                            )
+                    except httpx.HTTPError:
+                        pass
+
+        payload: dict[str, Any] = {
             "user_id": user_id,
+            "kind": safe_kind,
             "memory_type": safe_type,
-            "content": content.strip()[:400],
+            "content": cleaned,
         }
+        if safe_key:
+            payload["key"] = safe_key
+        if source_message_id:
+            payload["source_message_id"] = source_message_id
+        if expires_at:
+            payload["expires_at"] = expires_at
+        if safe_kind == "episode":
+            vec = embed_text(cleaned, settings=self.settings)
+            if vec:
+                payload["embedding"] = f"[{','.join(f'{x:.6f}' for x in vec)}]"
+
         try:
             with httpx.Client(timeout=8.0) as client:
                 resp = client.post(
@@ -506,9 +675,167 @@ class SupabaseClient:
                     headers=headers,
                     json=payload,
                 )
-            return resp.status_code < 400
+                if resp.status_code == 400:
+                    # Fallback for v1 schema before migration 005
+                    resp = client.post(
+                        f"{self.settings.supabase_rest_url}/user_semantic_memories",
+                        headers=headers,
+                        json={"user_id": user_id, "memory_type": safe_type, "content": cleaned},
+                    )
+            if resp.status_code < 400:
+                return {
+                    "action": "superseded" if superseded_ids else "added",
+                    "superseded_ids": superseded_ids,
+                    "kind": safe_kind,
+                    "key": safe_key,
+                }
         except httpx.HTTPError:
-            return False
+            pass
+        return {"action": "failed", "reason": "storage_error"}
+
+    def forget_user_memory(
+        self,
+        *,
+        user_id: str,
+        key: str | None = None,
+        query: str | None = None,
+        user_jwt: str | None = None,
+        from_webhook: bool = False,
+    ) -> dict[str, int]:
+        """Permanently delete matching memories (active + superseded + embeddings) and derived summaries."""
+        if not self.configured or not user_id or (not key and not query):
+            return {"deleted_memories": 0, "deleted_summaries": 0}
+        if not user_jwt and not (from_webhook and self.settings.supabase_service_role_key):
+            return {"deleted_memories": 0, "deleted_summaries": 0}
+
+        headers = self._headers(use_service_role=from_webhook and not user_jwt, user_jwt=user_jwt)
+        all_rows = self.list_user_memories(
+            user_id=user_id,
+            user_jwt=user_jwt,
+            limit=50,
+            from_webhook=from_webhook,
+            include_superseded=True,
+        )
+        safe_key = re.sub(r"[^a-z0-9_]", "_", key.strip().lower()) if key and key.strip() else None
+        q_tokens = _memory_tokens(query or "")
+        target_ids: list[str] = []
+        for row in all_rows:
+            row_key = str(row.get("key") or "").lower()
+            row_tokens = _memory_tokens(str(row.get("content", "")))
+            if (safe_key and row_key == safe_key) or (q_tokens and q_tokens <= row_tokens):
+                if row.get("id"):
+                    target_ids.append(str(row["id"]))
+            elif query and query.strip().lower() in str(row.get("content", "")).lower():
+                if row.get("id"):
+                    target_ids.append(str(row["id"]))
+
+        deleted_memories = 0
+        for mid in target_ids:
+            try:
+                with httpx.Client(timeout=8.0) as client:
+                    resp = client.delete(
+                        f"{self.settings.supabase_rest_url}/user_semantic_memories",
+                        headers=headers,
+                        params={"id": f"eq.{mid}", "user_id": f"eq.{user_id}"},
+                    )
+                if resp.status_code < 400:
+                    deleted_memories += 1
+            except httpx.HTTPError:
+                pass
+
+        deleted_summaries = 0
+        if deleted_memories > 0:
+            try:
+                with httpx.Client(timeout=8.0) as client:
+                    s_resp = client.delete(
+                        f"{self.settings.supabase_rest_url}/chat_messages",
+                        headers={**headers, "Prefer": "return=representation"},
+                        params={"user_id": f"eq.{user_id}", "is_summary": "eq.true"},
+                    )
+                if s_resp.status_code < 400 and isinstance(s_resp.json(), list):
+                    deleted_summaries = len(s_resp.json())
+            except httpx.HTTPError:
+                pass
+        return {"deleted_memories": deleted_memories, "deleted_summaries": deleted_summaries}
+
+    def list_chat_messages(
+        self,
+        *,
+        user_id: str,
+        channel: str = "web",
+        limit: int = 12,
+        user_jwt: str | None = None,
+        from_webhook: bool = False,
+    ) -> list[dict[str, str]]:
+        """Load recent session messages for (user_id, channel) in chronological order."""
+        if not self.configured or not user_id:
+            return []
+        if not user_jwt and not (from_webhook and self.settings.supabase_service_role_key):
+            return []
+        ch = channel if channel in {"web", "openwa", "telegram"} else "web"
+        headers = self._headers(use_service_role=from_webhook and not user_jwt, user_jwt=user_jwt)
+        try:
+            with httpx.Client(timeout=8.0) as client:
+                resp = client.get(
+                    f"{self.settings.supabase_rest_url}/chat_messages",
+                    headers=headers,
+                    params={
+                        "select": "role,content,created_at",
+                        "user_id": f"eq.{user_id}",
+                        "channel": f"eq.{ch}",
+                        "order": "created_at.desc",
+                        "limit": str(max(1, min(30, limit))),
+                    },
+                )
+            if resp.status_code < 400 and isinstance(resp.json(), list):
+                rows = list(reversed(resp.json()))
+                return [
+                    {"role": str(r["role"]), "content": str(r["content"])}
+                    for r in rows
+                    if isinstance(r, dict) and r.get("role") in {"user", "assistant"} and r.get("content")
+                ]
+        except httpx.HTTPError:
+            pass
+        return []
+
+    def save_chat_message(
+        self,
+        *,
+        user_id: str,
+        role: str,
+        content: str,
+        channel: str = "web",
+        is_summary: bool = False,
+        user_jwt: str | None = None,
+        from_webhook: bool = False,
+    ) -> str | None:
+        """Persist a chat message and return its UUID if available."""
+        if not self.configured or not user_id or not content.strip():
+            return None
+        if not user_jwt and not (from_webhook and self.settings.supabase_service_role_key):
+            return None
+        ch = channel if channel in {"web", "openwa", "telegram"} else "web"
+        safe_role = role if role in {"user", "assistant"} else "user"
+        headers = self._headers(use_service_role=from_webhook and not user_jwt, user_jwt=user_jwt)
+        headers["Prefer"] = "return=representation"
+        try:
+            with httpx.Client(timeout=8.0) as client:
+                resp = client.post(
+                    f"{self.settings.supabase_rest_url}/chat_messages",
+                    headers=headers,
+                    json={
+                        "user_id": user_id,
+                        "channel": ch,
+                        "role": safe_role,
+                        "content": content.strip()[:4000],
+                        "is_summary": bool(is_summary),
+                    },
+                )
+            if resp.status_code < 400 and isinstance(resp.json(), list) and resp.json():
+                return str(resp.json()[0].get("id") or "") or None
+        except httpx.HTTPError:
+            pass
+        return None
 
     def insert_food_log(
         self,

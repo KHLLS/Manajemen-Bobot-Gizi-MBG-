@@ -128,12 +128,38 @@ def _resolve_ask_context(payload: AskRequest, user: AuthenticatedUser) -> dict[s
     ctx: dict[str, Any] = {k: raw_ctx[k] for k in _SAFE_ASK_CONTEXT_KEYS if k in raw_ctx}
     ctx["user_id"] = user.user_id
     ctx["user_jwt"] = user.jwt
-    db_memories = SupabaseClient().list_user_memories(
+    sb = SupabaseClient()
+    db_memories = sb.list_user_memories(
         user_id=user.user_id,
         user_jwt=user.jwt,
-        limit=12,
+        limit=25,
+    )
+    episodes = sb.search_user_episodes(
+        user_id=user.user_id,
+        query=payload.question,
+        user_jwt=user.jwt,
+        limit=4,
     )
     ctx["memories"] = db_memories or []
+    ctx["episodes"] = episodes or []
+    history = list(payload.history or [])
+    if not history:
+        history = sb.list_chat_messages(
+            user_id=user.user_id,
+            channel="web",
+            limit=12,
+            user_jwt=user.jwt,
+        )
+    ctx["_resolved_history"] = history
+    source_msg_id = sb.save_chat_message(
+        user_id=user.user_id,
+        role="user",
+        content=payload.question,
+        channel="web",
+        user_jwt=user.jwt,
+    )
+    if source_msg_id:
+        ctx["source_message_id"] = source_msg_id
     return ctx
 
 
@@ -238,6 +264,22 @@ def create_channel_link_code(
     )
 
 
+@app.get("/api/chat/history")
+def get_chat_history(
+    channel: str = "web",
+    limit: int = 20,
+    user: AuthenticatedUser = Depends(require_user),
+) -> dict[str, Any]:
+    check_rate_limit(f"chat_history:{user.user_id}", max_requests=30)
+    messages = SupabaseClient().list_chat_messages(
+        user_id=user.user_id,
+        channel=channel,
+        limit=limit,
+        user_jwt=user.jwt,
+    )
+    return {"messages": messages}
+
+
 @app.post("/ask")
 def ask_assistant(
     payload: AskRequest,
@@ -245,11 +287,21 @@ def ask_assistant(
 ) -> dict[str, Any]:
     check_rate_limit(f"ask:{user.user_id}", max_requests=30)
     ctx = _resolve_ask_context(payload, user)
-    return run_nutrition_agent(
+    history = ctx.pop("_resolved_history", payload.history)
+    result = run_nutrition_agent(
         payload.question,
-        history=payload.history,
+        history=history,
         user_context=ctx,
     )
+    if result.get("answer"):
+        SupabaseClient().save_chat_message(
+            user_id=user.user_id,
+            role="assistant",
+            content=str(result["answer"]),
+            channel="web",
+            user_jwt=user.jwt,
+        )
+    return result
 
 
 @app.post("/ask/stream")
@@ -259,13 +311,22 @@ def ask_assistant_stream(
 ) -> StreamingResponse:
     check_rate_limit(f"ask:{user.user_id}", max_requests=30)
     ctx = _resolve_ask_context(payload, user)
+    history = ctx.pop("_resolved_history", payload.history)
 
     def _generate():
         result = run_nutrition_agent(
             payload.question,
-            history=payload.history,
+            history=history,
             user_context=ctx,
         )
+        if result.get("answer"):
+            SupabaseClient().save_chat_message(
+                user_id=user.user_id,
+                role="assistant",
+                content=str(result["answer"]),
+                channel="web",
+                user_jwt=user.jwt,
+            )
         yield _sse_event(
             "meta",
             {
@@ -320,12 +381,35 @@ def _handle_channel_webhook(adapter: Any, payload: dict[str, Any]) -> dict[str, 
 
     linked_ctx = sb.resolve_channel_user(channel=inbound.channel, external_id=inbound.sender_id)
     ctx = {**linked_ctx, "channel": inbound.channel, "sender_id": inbound.sender_id}
+    channel_history: list[dict[str, str]] = []
     if linked_ctx.get("user_id"):
-        mems = sb.list_user_memories(user_id=str(linked_ctx["user_id"]), limit=10, from_webhook=True)
+        uid = str(linked_ctx["user_id"])
+        mems = sb.list_user_memories(user_id=uid, limit=25, from_webhook=True)
+        eps = sb.search_user_episodes(user_id=uid, query=inbound.text, limit=4, from_webhook=True)
+        channel_history = sb.list_chat_messages(user_id=uid, channel=inbound.channel, limit=12, from_webhook=True)
         if mems:
             ctx["memories"] = mems
+        if eps:
+            ctx["episodes"] = eps
+        src_id = sb.save_chat_message(
+            user_id=uid,
+            role="user",
+            content=inbound.text,
+            channel=inbound.channel,
+            from_webhook=True,
+        )
+        if src_id:
+            ctx["source_message_id"] = src_id
 
-    result = run_nutrition_agent(inbound.text, user_context=ctx)
+    result = run_nutrition_agent(inbound.text, history=channel_history, user_context=ctx)
+    if linked_ctx.get("user_id") and result.get("answer"):
+        sb.save_chat_message(
+            user_id=str(linked_ctx["user_id"]),
+            role="assistant",
+            content=str(result["answer"]),
+            channel=inbound.channel,
+            from_webhook=True,
+        )
     return {
         **adapter.format_reply(inbound.sender_id, result["answer"]),
         "meta": {
