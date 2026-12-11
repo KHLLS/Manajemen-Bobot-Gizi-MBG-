@@ -151,15 +151,6 @@ def _resolve_ask_context(payload: AskRequest, user: AuthenticatedUser) -> dict[s
             user_jwt=user.jwt,
         )
     ctx["_resolved_history"] = history
-    source_msg_id = sb.save_chat_message(
-        user_id=user.user_id,
-        role="user",
-        content=payload.question,
-        channel="web",
-        user_jwt=user.jwt,
-    )
-    if source_msg_id:
-        ctx["source_message_id"] = source_msg_id
     return ctx
 
 
@@ -293,8 +284,16 @@ def ask_assistant(
         history=history,
         user_context=ctx,
     )
-    if result.get("answer"):
-        SupabaseClient().save_chat_message(
+    if result.get("gate_allowed", True) and result.get("answer"):
+        sb = SupabaseClient()
+        sb.save_chat_message(
+            user_id=user.user_id,
+            role="user",
+            content=payload.question,
+            channel="web",
+            user_jwt=user.jwt,
+        )
+        sb.save_chat_message(
             user_id=user.user_id,
             role="assistant",
             content=str(result["answer"]),
@@ -319,8 +318,16 @@ def ask_assistant_stream(
             history=history,
             user_context=ctx,
         )
-        if result.get("answer"):
-            SupabaseClient().save_chat_message(
+        if result.get("gate_allowed", True) and result.get("answer"):
+            sb = SupabaseClient()
+            sb.save_chat_message(
+                user_id=user.user_id,
+                role="user",
+                content=payload.question,
+                channel="web",
+                user_jwt=user.jwt,
+            )
+            sb.save_chat_message(
                 user_id=user.user_id,
                 role="assistant",
                 content=str(result["answer"]),

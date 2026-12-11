@@ -205,17 +205,6 @@ def build_nutrition_graph(
     cfg = settings or get_settings()
 
     def input_gate(state: AgentState) -> dict[str, Any]:
-        for msg in state["messages"]:
-            if msg.get("role") == "user":
-                prev_ok, prev_reason, _ = _heuristic_gate(str(msg.get("content", "")))
-                if not prev_ok:
-                    return {
-                        "gate_allowed": False,
-                        "gate_reason": prev_reason,
-                        "route_tier": "fast",
-                        "final_answer": "Maaf, permintaan tidak dapat diproses karena berada di luar kebijakan asisten gizi MBG.",
-                    }
-
         last_user = ""
         for msg in reversed(state["messages"]):
             if msg.get("role") == "user":
