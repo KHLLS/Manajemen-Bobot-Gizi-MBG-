@@ -23,7 +23,7 @@ import { Create } from "@/components/bencho/liq-create/Create";
 import { ContextMeter, MeterKind } from "@/components/bencho/context-meter/ContextMeter";
 import { StackedBars } from "@/components/bencho/stacked-bars/StackedBars";
 import { Checklist } from "@/components/bencho/checklist/Checklist";
-import { ToastStack } from "@/components/bencho/toast-stack/ToastStack";
+import { ToastItem, ToastStack } from "@/components/bencho/toast-stack/ToastStack";
 import {
   calculateNutritionTargets,
   DEFAULT_PROFILE,
@@ -172,7 +172,70 @@ export default function AppDashboardPage() {
   }, [consumed.sugarG, consumed.sodiumMg]);
 
   const remainingKcal = Math.max(0, targets.targetCalories - consumed.kcal);
+  const remainingProtein = Math.max(0, targets.proteinG - consumed.proteinG);
   const progressPct = Math.min(100, Math.round((consumed.kcal / Math.max(1, targets.targetCalories)) * 100));
+
+  const liveToasts: ToastItem[] = useMemo(() => {
+    const list: ToastItem[] = [];
+    if (consumed.sugarG > WHO_LIMITS.sugarMaxG) {
+      list.push({
+        kind: "warning",
+        title: `Gula ${consumed.sugarG} g (> ${WHO_LIMITS.sugarMaxG} g WHO)`,
+        body: "Kurangi minuman atau makanan manis hari ini.",
+        action: "Sarankan",
+      });
+    } else if (consumed.sodiumMg > WHO_LIMITS.sodiumMaxMg) {
+      list.push({
+        kind: "warning",
+        title: `Garam ${consumed.sodiumMg} mg (> ${WHO_LIMITS.sodiumMaxMg} mg WHO)`,
+        body: "Pilih menu rendah garam pada jam makan berikutnya.",
+        action: "Sarankan",
+      });
+    }
+    if (remainingProtein > 10) {
+      list.push({
+        kind: "warning",
+        title: `Sisa protein ${remainingProtein} g`,
+        body: `Target harian ${targets.proteinG} g (terpenuhi ${consumed.proteinG} g).`,
+        action: "Sarankan",
+      });
+    } else {
+      list.push({
+        kind: "success",
+        title: "Target protein tercapai",
+        body: `${consumed.proteinG} g dari target ${targets.proteinG} g terpenuhi.`,
+      });
+    }
+    if (mealLogs.length > 0) {
+      const latest = mealLogs[0];
+      list.push({
+        kind: "success",
+        title: `${latest.period} tercatat`,
+        body: `${latest.name} (${latest.kcal} kkal).`,
+      });
+    } else {
+      list.push({
+        kind: "info",
+        title: "Belum ada catatan hari ini",
+        body: "Catat makanan pertama Anda lewat form atau foto.",
+      });
+    }
+    list.push({
+      kind: waterMl >= targets.waterL * 1000 ? "success" : "info",
+      title: `Hidrasi ${(waterMl / 1000).toFixed(2)} L / ${targets.waterL} L`,
+      body:
+        waterMl >= targets.waterL * 1000
+          ? "Kebutuhan air harian sudah terpenuhi."
+          : "Tambah asupan air putih bertahap.",
+    });
+    list.push({
+      kind: "info",
+      title: `Jadwal makan malam ${profile.preferredMealTime || "19:00"} WIB`,
+      body: "Sinkronkan pengingat ke Google Calendar Anda.",
+      action: "Jadwal",
+    });
+    return list;
+  }, [consumed.sugarG, consumed.sodiumMg, consumed.proteinG, remainingProtein, targets.proteinG, targets.waterL, mealLogs, waterMl, profile.preferredMealTime]);
 
   const meterKinds: MeterKind[] = useMemo(() => {
     const byPeriod = (p: MealPeriod) =>
@@ -1187,9 +1250,18 @@ export default function AppDashboardPage() {
               </div>
               <Checklist
                 initialItems={[
-                  { text: "Sarapan tinggi protein", done: true },
-                  { text: "Minum 2.4L air putih", done: false },
-                  { text: "Makan malam <= 19:30", done: false },
+                  {
+                    text: "Sarapan tinggi protein (>= 15g)",
+                    done: mealLogs.some((m) => m.period === "Sarapan" && m.proteinG >= 15),
+                  },
+                  {
+                    text: `Minum ${targets.waterL} L air putih`,
+                    done: waterMl >= targets.waterL * 1000,
+                  },
+                  {
+                    text: `Makan malam <= ${profile.preferredMealTime || "19:00"} WIB`,
+                    done: mealLogs.some((m) => m.period === "Makan Malam"),
+                  },
                 ]}
                 addLabel="Tambah kebiasaan"
                 placeholder="Kebiasaan baru..."
@@ -1252,7 +1324,16 @@ export default function AppDashboardPage() {
                   Notifikasi &amp; Peringatan
                 </h2>
               </div>
-              <ToastStack />
+              <ToastStack
+                items={liveToasts}
+                onActionClick={(toast) => {
+                  if (toast.action === "Jadwal") {
+                    router.push("/app/jadwal");
+                  } else {
+                    router.push("/app/asisten");
+                  }
+                }}
+              />
             </div>
           </div>
         </section>

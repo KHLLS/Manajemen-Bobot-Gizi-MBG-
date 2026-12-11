@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { CircleCheck, CircleX, Info, TriangleAlert, X, type LucideIcon } from "lucide-react";
 
@@ -83,6 +83,11 @@ export function ToastStack({
   const [leaving, setLeaving] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setStack(pool.slice(0, SHOWN).map((t, i) => ({ ...t, id: next.current + i })));
+    next.current += SHOWN;
+  }, [items]);
 
   /* the frame is the open list's size; both states sit in its middle */
   const listH = SHOWN * H + (SHOWN - 1) * gap;
