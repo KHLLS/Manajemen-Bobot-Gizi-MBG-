@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BookmarkCheck, CheckCircle2, Leaf, MessageCircle, Send } from "lucide-react";
+import { BookmarkCheck, Check, CheckCircle2, Copy, ExternalLink, Leaf, MessageCircle, Send } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import {
   calculateNutritionTargets,
@@ -19,6 +19,8 @@ import {
 } from "@/lib/supabase/data";
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+const TELEGRAM_BOT_USERNAME = "Manajemen_Bobot_Gizi_bot";
+const WHATSAPP_BOT_NUMBER = (process.env.NEXT_PUBLIC_WHATSAPP_BOT_NUMBER ?? "").replace(/\D/g, "");
 
 type AssistantMsg = {
   id: string;
@@ -35,6 +37,7 @@ export default function AppAsistenPage() {
   const [sending, setSending] = useState(false);
   const [todayLogs, setTodayLogs] = useState(INITIAL_MEAL_LOGS);
   const [otpInfo, setOtpInfo] = useState<{ channel: "openwa" | "telegram"; code: string; persisted: boolean } | null>(null);
+  const [copiedOtp, setCopiedOtp] = useState(false);
   const [messages, setMessages] = useState<AssistantMsg[]>([
     {
       id: "m1",
@@ -453,39 +456,137 @@ export default function AppAsistenPage() {
                 </h2>
               </div>
               <div className="space-y-3 text-xs text-[#47554B]">
+                <p className="text-[11px] leading-relaxed text-[#5C6B60]">
+                  Hubungkan akun MBG ke chat bot agar Anda bisa catat makan, cek sisa kalori,
+                  dan terima pengingat jadwal langsung dari WhatsApp atau Telegram.
+                </p>
                 <p className="flex items-center gap-1.5 text-[#15803D] font-semibold">
                   <CheckCircle2 size={14} />
-                  <span>Kode Tautan OTP 6 digit</span>
+                  <span>Langkah 1: Buat Kode Tautan OTP 6 digit</span>
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => handleGenerateOtp("openwa")}
+                    onClick={() => {
+                      setCopiedOtp(false);
+                      void handleGenerateOtp("openwa");
+                    }}
                     className="min-h-[38px] px-3.5 rounded-xl bg-[#15803D] text-white font-semibold hover:bg-[#166534] transition-colors"
                   >
                     Buat OTP WhatsApp
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleGenerateOtp("telegram")}
+                    onClick={() => {
+                      setCopiedOtp(false);
+                      void handleGenerateOtp("telegram");
+                    }}
                     className="min-h-[38px] px-3.5 rounded-xl border border-[#E2EAE3] bg-[#FAFCFA] text-[#112219] font-semibold hover:border-[#15803D] transition-colors"
                   >
                     Buat OTP Telegram
                   </button>
                 </div>
                 {otpInfo && (
-                  <div className="p-3 rounded-xl glass-well space-y-1">
-                    <p className="font-semibold text-[#112219]">
-                      Kode {otpInfo.channel === "openwa" ? "WhatsApp" : "Telegram"}:{" "}
-                      <span className="font-mono text-[#15803D] text-sm tracking-widest">
-                        {otpInfo.code}
-                      </span>
-                    </p>
-                    <p className="text-[11px] text-[#5C6B60]">
-                      {otpInfo.persisted
-                        ? "Tersimpan di akun Anda (berlaku 5 menit)."
-                        : "Mode lokal: masuk dulu dengan Google agar OTP tersimpan."}
-                    </p>
+                  <div className="p-3.5 rounded-xl glass-well space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[11px] text-[#5C6B60]">
+                          Kode {otpInfo.channel === "openwa" ? "WhatsApp" : "Telegram"} (berlaku 5 menit):
+                        </p>
+                        <p className="font-mono text-[#15803D] text-base font-bold tracking-widest mt-0.5">
+                          {otpInfo.code}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (typeof navigator !== "undefined" && navigator.clipboard) {
+                            void navigator.clipboard.writeText(otpInfo.code);
+                            setCopiedOtp(true);
+                            setTimeout(() => setCopiedOtp(false), 2000);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-[#D4E2D7] bg-white text-[11px] font-semibold text-[#112219] hover:border-[#15803D] transition-colors shrink-0"
+                      >
+                        {copiedOtp ? <Check size={13} className="text-[#15803D]" /> : <Copy size={13} />}
+                        <span>{copiedOtp ? "Tersalin" : "Salin"}</span>
+                      </button>
+                    </div>
+
+                    <div className="space-y-1.5 pt-2 border-t border-[#E2EAE3] text-[11px] text-[#47554B]">
+                      <p className="font-semibold text-[#112219]">
+                        Langkah 2: Kirim kode ini ke chat bot (bukan di halaman web)
+                      </p>
+                      {otpInfo.channel === "telegram" ? (
+                        <>
+                          <ol className="list-decimal pl-4 space-y-1">
+                            <li>
+                              Klik tombol <strong>Buka Bot Telegram</strong> di bawah untuk membuka{" "}
+                              <span className="font-mono text-[#15803D]">@{TELEGRAM_BOT_USERNAME}</span>.
+                            </li>
+                            <li>
+                              Tekan <strong>Start</strong> di Telegram, atau kirim angka{" "}
+                              <span className="font-mono font-semibold">{otpInfo.code}</span> langsung ke chat bot.
+                            </li>
+                            <li>Tunggu balasan konfirmasi akun berhasil ditautkan.</li>
+                          </ol>
+                          <a
+                            href={`https://t.me/${TELEGRAM_BOT_USERNAME}?start=${otpInfo.code}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-2 w-full inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] transition-colors"
+                          >
+                            <span>Buka Bot Telegram (@{TELEGRAM_BOT_USERNAME})</span>
+                            <ExternalLink size={13} />
+                          </a>
+                        </>
+                      ) : (
+                        <>
+                          <ol className="list-decimal pl-4 space-y-1">
+                            <li>Buka ruang chat WhatsApp bot <strong>Asisten MBG</strong>.</li>
+                            <li>
+                              Kirim pesan berisi 6 digit{" "}
+                              <span className="font-mono font-semibold">{otpInfo.code}</span> ke chat bot tersebut.
+                            </li>
+                            <li>Bot akan membalas konfirmasi bahwa akun Anda sudah tertaut.</li>
+                          </ol>
+                          {WHATSAPP_BOT_NUMBER && (
+                            <a
+                              href={`https://wa.me/${WHATSAPP_BOT_NUMBER}?text=${otpInfo.code}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-2 w-full inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] transition-colors"
+                            >
+                              <span>Buka Chat WhatsApp Bot</span>
+                              <ExternalLink size={13} />
+                            </a>
+                          )}
+                        </>
+                      )}
+                    </div>
+
+                    {/* Visual mini-preview cara mengirim kode di chat bot */}
+                    <div className="rounded-xl border border-[#DCE8DF] bg-[#F4F9F5] p-2.5 space-y-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5C6B60]">
+                        Contoh Tampilan di Chat {otpInfo.channel === "openwa" ? "WhatsApp" : "Telegram"}
+                      </p>
+                      <div className="flex justify-end">
+                        <span className="px-2.5 py-1 rounded-xl rounded-br-sm bg-[#15803D] text-white font-mono text-[11px]">
+                          {otpInfo.code}
+                        </span>
+                      </div>
+                      <div className="flex justify-start">
+                        <span className="px-2.5 py-1 rounded-xl rounded-bl-sm bg-white border border-[#E2EAE3] text-[#112219] text-[11px]">
+                          Akun MBG Anda berhasil ditautkan.
+                        </span>
+                      </div>
+                    </div>
+
+                    {!otpInfo.persisted && (
+                      <p className="text-[11px] text-[#B45309]">
+                        Mode lokal: masuk dulu dengan Google agar OTP tersimpan ke akun Anda.
+                      </p>
+                    )}
                   </div>
                 )}
               </div>

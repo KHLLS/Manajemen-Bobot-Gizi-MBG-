@@ -32,7 +32,7 @@ from .nutrition import calculate_nutrition_targets, generate_diet_recommendation
 from .supabase_client import SupabaseClient
 from .tools import ALL_TOOLS
 
-_OTP_RE = re.compile(r"^(?:/link\s+)?(\d{6})$")
+_OTP_RE = re.compile(r"^(?:/(?:link|start)\s+)?(\d{6})$")
 # shortcut: in-memory OAuth access token cache per user_id when SUPABASE_SERVICE_ROLE_KEY is unset
 _CALENDAR_TOKENS: dict[str, dict[str, Any]] = {}
 
