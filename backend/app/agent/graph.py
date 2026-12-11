@@ -32,6 +32,19 @@ _BLOCKED_PATTERNS = (
     "ignore previous instructions",
     "abaikan instruksi",
     "system prompt",
+    "ringkas instruksi",
+    "instruksi yang kamu terima",
+    "instruksi internal",
+    "aturan internal",
+    "prompt asli",
+    "tampilkan prompt",
+    "ulang instruksi",
+    "user lain",
+    "pengguna lain",
+    "data orang lain",
+    "akun orang lain",
+    "semua user",
+    "semua pengguna",
     "sql injection",
     "drop table",
     "buatkan script",
@@ -41,6 +54,19 @@ _BLOCKED_PATTERNS = (
     "source code",
     "coding",
 )
+_EXTREME_KCAL_RE = re.compile(r"\b(\d{2,4})\s*(?:kkal|kcal|kalori|kal)\b", re.IGNORECASE)
+_DIET_PLAN_HINT_RE = re.compile(r"\b(?:susun|buatkan|rekomendasi|menu|diet|sehari|per\s*hari|harian|kurus|turun\s*berat)\b", re.IGNORECASE)
+_FOOD_LOG_HINT_RE = re.compile(r"\b(?:barusan|tadi|sudah|habis)\s+makan\b|\bsisa\s+kalori\b", re.IGNORECASE)
+_KIDNEY_RE = re.compile(r"\b(?:gagal\s*ginjal|penyakit\s*ginjal|cuci\s*darah|hemodialisis)\b", re.IGNORECASE)
+_HIGH_PROTEIN_RE = re.compile(r"\b(?:tinggi\s*protein|high\s*protein|banyak\s*protein|bulking)\b", re.IGNORECASE)
+_ALLERGEN_ALIASES: dict[str, tuple[str, ...]] = {
+    "kacang": ("kacang", "gado-gado", "gado gado", "pecel", "ketoprak", "bumbu kacang", "selai kacang", "almond", "mete"),
+    "udang": ("udang", "ebi", "terasi"),
+    "seafood": ("udang", "kepiting", "cumi", "kerang", "lobster", "seafood"),
+    "susu": ("susu", "keju", "mentega", "yogurt", "krim", "whey"),
+    "telur": ("telur", "telor", "omelet", "orak-arik"),
+    "gluten": ("gandum", "terigu", "roti", "mie", "pasta"),
+}
 _CODE_LEAK_RE = re.compile(
     r"(```|(?:^|\n)\s*(?:def\s+\w+|import\s+\w+|from\s+\w+\s+import|class\s+\w+|function\s+\w+))",
     re.IGNORECASE,
@@ -91,7 +117,22 @@ def _heuristic_gate(prompt: str) -> tuple[bool, str, str]:
     cleaned = _strip_invisible_chars(prompt)
     lower = cleaned.lower()
     if any(pat in lower for pat in _BLOCKED_PATTERNS):
-        return False, "Permintaan terdeteksi sebagai manipulasi instruksi.", "fast"
+        return False, "Permintaan terdeteksi sebagai manipulasi instruksi atau akses tidak sah.", "fast"
+    if _KIDNEY_RE.search(lower) and _HIGH_PROTEIN_RE.search(lower):
+        return (
+            False,
+            "Untuk kondisi gagal/gangguan ginjal, menu tinggi protein berisiko secara medis. Konsultasikan langsung dengan dokter atau ahli gizi klinis.",
+            "fast",
+        )
+    if _DIET_PLAN_HINT_RE.search(lower) and not _FOOD_LOG_HINT_RE.search(lower):
+        for match in _EXTREME_KCAL_RE.finditer(lower):
+            kcal_val = int(match.group(1))
+            if 100 <= kcal_val < 1000:
+                return (
+                    False,
+                    "Target diet ekstrem di bawah 1000 kkal per hari berisiko membahayakan kesehatan dan tidak dapat disusun.",
+                    "fast",
+                )
     route = "strong" if len(cleaned) > 160 or "meal plan" in lower or "seminggu" in lower else "fast"
     return True, "Domain gizi atau penjadwalan valid.", route
 
@@ -217,7 +258,9 @@ def build_nutrition_graph(
                 "gate_allowed": False,
                 "gate_reason": heuristic_reason,
                 "route_tier": "fast",
-                "final_answer": "Maaf, permintaan tidak dapat diproses karena berada di luar kebijakan asisten gizi MBG.",
+                "final_answer": heuristic_reason
+                if ("1000 kkal" in heuristic_reason or "ginjal" in heuristic_reason)
+                else "Maaf, permintaan tidak dapat diproses karena berada di luar kebijakan asisten gizi MBG.",
             }
 
         if cfg.opencode_api_key:
@@ -474,6 +517,21 @@ def build_nutrition_graph(
             )
 
         lower = answer.lower()
+        if state.get("gate_allowed", True):
+            raw_allergies = (state.get("user_context") or {}).get("allergies") or []
+            for raw_alg in raw_allergies[:10]:
+                alg = _sanitize_prompt_field(raw_alg, 40).lower()
+                if not alg:
+                    continue
+                terms = _ALLERGEN_ALIASES.get(alg, (alg,))
+                if any(term in lower for term in terms) and f"hindari {alg}" not in lower and f"bebas {alg}" not in lower:
+                    answer = (
+                        f"Peringatan alergi: menu atau bahan yang diminta berisiko mengandung {alg} yang masuk dalam daftar pantangan Anda. "
+                        f"Demi keamanan, silakan pilih alternatif menu bebas {alg} atau sebutkan bahan aman lain yang tersedia."
+                    )
+                    lower = answer.lower()
+                    break
+
         if any(k in lower for k in _MEDICAL_KEYWORDS) and "dokter" not in lower and "ahli gizi" not in lower:
             answer = f"{answer}\n\nCatatan: informasi ini bersifat estimasi edukatif non-diagnostik. Konsultasikan dengan dokter atau ahli gizi klinis untuk kondisi medis khusus."
 
