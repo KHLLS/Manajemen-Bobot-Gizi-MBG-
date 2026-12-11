@@ -116,6 +116,10 @@ def _safe_float(val: Any, default: float = 0.0, *, min_val: float = 0.0, max_val
 
 
 _SWEET_DRINK_MODIFIERS = ("manis", "gula", "susu", "latte", "krim", "boba", "sirup", "madu", "coklat", "matcha", "aren")
+_BRANDED_OR_BREADED_HINTS = (
+    "kfc", "mcd", "mcdonald", "burger king", "hokben", "richese", "a&w", "wendys",
+    "starbucks", "chatime", "kopi kenangan", "janji jiwa", "indomie", "tepung", "crispy",
+)
 
 
 def _build_reference_context(food_name: str, *, settings: Settings) -> str:
@@ -125,13 +129,22 @@ def _build_reference_context(food_name: str, *, settings: Settings) -> str:
         return ""
     low_cleaned = cleaned.lower()
     has_sweet_mod = any(mod in low_cleaned for mod in _SWEET_DRINK_MODIFIERS)
+    is_branded_or_breaded = any(b in low_cleaned for b in _BRANDED_OR_BREADED_HINTS)
+
+    if is_branded_or_breaded and settings.tavily_api_key:
+        web_res = search_nutrition_web(cleaned, max_results=3, settings=settings)
+        snippet = format_web_nutrition_snippet(web_res)
+        if snippet:
+            return snippet
+
     tokens = [tok for tok in re.split(r"[\s,+]+", low_cleaned) if len(tok) >= 3]
     catalog_hits = SupabaseClient(settings).search_nutrition_items(cleaned, limit=3)
     matched: list[str] = []
     for item in catalog_hits:
         fname = str(item.get("food_name") or "").lower()
-        # Jangan paksakan referensi kopi/teh tawar jika user menyebut manis/gula/susu
         if has_sweet_mod and float(item.get("kcal_per_100g") or 0) <= 5 and not any(m in fname for m in _SWEET_DRINK_MODIFIERS):
+            continue
+        if is_branded_or_breaded and "kfc" not in fname and "tepung" not in fname and "crispy" not in fname:
             continue
         if low_cleaned in fname or any(tok in fname for tok in tokens[:3]):
             matched.append(
@@ -371,6 +384,7 @@ def analyze_food_text(
             "Konversikan takaran rumah tangga Indonesia ke gram secara akurat: 1 butir telur = ~60g, 1 sendok nasi/centong = ~50g, "
             "1 sdm = ~15g, 1 gelas minuman = ~220g. Untuk minuman manis/berperisa (seperti kopi hitam manis, kopi dengan gula, es teh manis, kopi susu), "
             "WAJIB hitung kalori gula/susu di dalamnya DAN isi `sugar_per_100g` (mis. kopi dengan gula 200g: `sugar_per_100g` ~6-8g, jangan 0) serta `sodium_mg_per_100g` secara realistis untuk masakan berbumbu/goreng (mis. 200-450 mg). "
+            "Untuk ayam goreng tepung/restoran cepat saji (mis. KFC, McD), WAJIB sertakan karbohidrat dari baluran tepung (~8-12g/100g) dan protein realistis (~20-24g/100g, bukan 34g/100g). "
             "Jika input benda mati, elektronik, pakaian, bahan beracun, atau omong kosong, set `is_food` menjadi false. "
             "Balas HANYA 1 objek JSON valid tanpa markdown dan tanpa em-dash, format persis:\n"
             '{"is_food": true, "reason": "penjelasan singkat Bahasa Indonesia", "items": [{"normalized_name": "Nama Makanan", "quantity": 1, '

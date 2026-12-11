@@ -9,6 +9,8 @@ import {
   CalendarDays,
   Camera,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Droplets,
   MessageCircle,
   Minus,
@@ -46,6 +48,7 @@ import {
   insertRemoteFoodLog,
   insertWeightLog,
   updateRemoteFoodLog,
+  updateRemoteFoodLogPeriod,
   uploadFoodPhoto,
   WeightLogEntry,
 } from "@/lib/supabase/data";
@@ -91,6 +94,7 @@ export default function AppDashboardPage() {
   const [savingWeight, setSavingWeight] = useState(false);
   const [customServings, setCustomServings] = useState(1);
   const [entryServings, setEntryServings] = useState<Record<string, number>>({});
+  const [expandedLogId, setExpandedLogId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -415,6 +419,13 @@ export default function AppDashboardPage() {
       sodiumMg: nextEntry.sodiumMg,
       fiberG: nextEntry.fiberG,
     });
+  };
+
+  const handleChangePeriod = (entryId: string, newPeriod: MealPeriod) => {
+    setMealLogs((prev) =>
+      prev.map((item) => (item.id === entryId ? { ...item, period: newPeriod } : item))
+    );
+    void updateRemoteFoodLogPeriod(entryId, newPeriod);
   };
 
   const handleAnalyzeCustomText = async (e: React.FormEvent) => {
@@ -951,22 +962,22 @@ export default function AppDashboardPage() {
 
                 {entryMode === "text" ? (
                   <form onSubmit={handleAnalyzeCustomText} className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                    <div className="sm:col-span-4">
+                    <div className="sm:col-span-8">
                       <label htmlFor="custom-food-name" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
-                        Nama makanan / minuman
+                        Nama makanan / minuman (bisa lebih dari 1 item)
                       </label>
                       <input
                         id="custom-food-name"
                         type="text"
                         value={customFoodName}
                         onChange={(e) => setCustomFoodName(e.target.value)}
-                        placeholder="Mis. Telur dadar"
+                        placeholder="Mis. Telur balado 2 sama nasi uduk 2 sendok nasi"
                         className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219]"
                       />
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="sm:col-span-4">
                       <label htmlFor="custom-food-weight" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
-                        Berat (g)
+                        Berat (g, opsional)
                       </label>
                       <input
                         id="custom-food-weight"
@@ -979,11 +990,11 @@ export default function AppDashboardPage() {
                         className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219] tabular-nums"
                       />
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="sm:col-span-4">
                       <span className="block text-[11px] font-medium text-[#5C6B60] mb-1">
                         Porsi / Butir
                       </span>
-                      <div className="min-h-[42px] px-1.5 rounded-xl border border-[#E2EAE3] bg-white flex items-center justify-between gap-1">
+                      <div className="min-h-[42px] px-2 rounded-xl border border-[#E2EAE3] bg-white flex items-center justify-between gap-1">
                         <button
                           type="button"
                           onClick={() => setCustomServings((s) => Math.max(1, s - 1))}
@@ -1005,7 +1016,7 @@ export default function AppDashboardPage() {
                         </button>
                       </div>
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="sm:col-span-5">
                       <label htmlFor="custom-food-period" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
                         Waktu
                       </label>
@@ -1013,7 +1024,7 @@ export default function AppDashboardPage() {
                         id="custom-food-period"
                         value={customPeriod}
                         onChange={(e) => setCustomPeriod(e.target.value as MealPeriod)}
-                        className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219]"
+                        className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219]"
                       >
                         <option value="Sarapan">Sarapan</option>
                         <option value="Makan Siang">Makan Siang</option>
@@ -1021,20 +1032,20 @@ export default function AppDashboardPage() {
                         <option value="Makan Malam">Makan Malam</option>
                       </select>
                     </div>
-                    <div className="sm:col-span-2">
+                    <div className="sm:col-span-3">
                       <button
                         type="submit"
                         disabled={analyzingFood || !customFoodName.trim()}
                         className="w-full min-h-[42px] px-3 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-xs font-semibold transition-colors disabled:opacity-60"
                       >
-                        {analyzingFood ? "..." : "Catat"}
+                        {analyzingFood ? "Menghitung..." : "Catat"}
                       </button>
                     </div>
                   </form>
                 ) : (
                   <form onSubmit={handleAnalyzePhoto} className="space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                      <div className="sm:col-span-5">
+                      <div className="sm:col-span-8">
                         <label
                           htmlFor="custom-food-photo"
                           className="w-full min-h-[42px] px-3 rounded-xl border border-dashed border-[#A7C4AE] bg-white hover:border-[#15803D] text-xs font-medium text-[#112219] flex items-center gap-2 cursor-pointer"
@@ -1052,7 +1063,7 @@ export default function AppDashboardPage() {
                           className="sr-only"
                         />
                       </div>
-                      <div className="sm:col-span-2">
+                      <div className="sm:col-span-4">
                         <label htmlFor="photo-food-weight" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
                           Berat (g, opsional)
                         </label>
@@ -1067,7 +1078,7 @@ export default function AppDashboardPage() {
                           className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219] tabular-nums"
                         />
                       </div>
-                      <div className="sm:col-span-2">
+                      <div className="sm:col-span-7">
                         <label htmlFor="photo-food-period" className="block text-[11px] font-medium text-[#5C6B60] mb-1">
                           Waktu
                         </label>
@@ -1075,7 +1086,7 @@ export default function AppDashboardPage() {
                           id="photo-food-period"
                           value={customPeriod}
                           onChange={(e) => setCustomPeriod(e.target.value as MealPeriod)}
-                          className="w-full min-h-[42px] px-2.5 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219]"
+                          className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-xs text-[#112219]"
                         >
                           <option value="Sarapan">Sarapan</option>
                           <option value="Makan Siang">Makan Siang</option>
@@ -1083,7 +1094,7 @@ export default function AppDashboardPage() {
                           <option value="Makan Malam">Makan Malam</option>
                         </select>
                       </div>
-                      <div className="sm:col-span-3">
+                      <div className="sm:col-span-5">
                         <button
                           type="submit"
                           disabled={analyzingFood || !photoBase64}
@@ -1167,67 +1178,124 @@ export default function AppDashboardPage() {
                 <div className="divide-y divide-[#E2EAE3]">
                   {visibleLogs.map((entry) => {
                     const qty = entryServings[entry.id] ?? 1;
+                    const isExpanded = expandedLogId === entry.id;
+                    const micro = getEntryMicros(entry);
                     return (
-                    <div
-                      key={entry.id}
-                      className="py-3.5 flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold">
-                            {entry.period}
-                          </span>
-                          <span className="text-xs text-[#5C6B60] tabular-nums">
-                            {entry.time}
-                          </span>
-                          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#FAFCFA] border border-[#E2EAE3] text-[#47554B]">
-                            {entry.source === "MANUAL" ? "Kustom" : entry.source}
-                          </span>
+                    <div key={entry.id} className="py-3.5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              aria-label={`Ubah waktu makan ${entry.name}`}
+                              value={entry.period}
+                              onChange={(e) => handleChangePeriod(entry.id, e.target.value as MealPeriod)}
+                              className="px-2.5 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold border border-[#CDE3D1] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#15803D]/30"
+                            >
+                              <option value="Sarapan">Sarapan</option>
+                              <option value="Makan Siang">Makan Siang</option>
+                              <option value="Camilan">Camilan</option>
+                              <option value="Makan Malam">Makan Malam</option>
+                            </select>
+                            <span className="text-xs text-[#5C6B60] tabular-nums">
+                              {entry.time}
+                            </span>
+                            <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#FAFCFA] border border-[#E2EAE3] text-[#47554B]">
+                              {entry.source === "MANUAL" ? "Kustom" : entry.source}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setExpandedLogId(isExpanded ? null : entry.id)}
+                            className="text-left group mt-1 inline-flex items-center gap-1.5 max-w-full"
+                          >
+                            <span className="text-sm font-semibold text-[#112219] group-hover:text-[#15803D] truncate transition-colors">
+                              {entry.name}
+                            </span>
+                            {isExpanded ? (
+                              <ChevronUp size={14} className="text-[#15803D] shrink-0" />
+                            ) : (
+                              <ChevronDown size={14} className="text-[#5C6B60] shrink-0" />
+                            )}
+                          </button>
+                          <p className="text-xs text-[#5C6B60] tabular-nums">
+                            {entry.portion} · P {entry.proteinG}g · K {entry.carbsG}g · L {entry.fatG}g
+                          </p>
                         </div>
-                        <p className="text-sm font-semibold text-[#112219] mt-1 truncate">
-                          {entry.name}
-                        </p>
-                        <p className="text-xs text-[#5C6B60] tabular-nums">
-                          {entry.portion} · P {entry.proteinG}g · K {entry.carbsG}g · L {entry.fatG}g
-                        </p>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="inline-flex items-center rounded-xl border border-[#E2EAE3] bg-[#FAFCFA] px-1 h-8 gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleAdjustServings(entry, -1)}
+                              disabled={qty <= 1}
+                              aria-label={`Kurangi porsi ${entry.name}`}
+                              className="w-6 h-6 rounded-lg hover:bg-[#EBF2EC] text-[#47554B] disabled:opacity-35 flex items-center justify-center"
+                            >
+                              <Minus size={12} />
+                            </button>
+                            <span className="text-[11px] font-semibold text-[#112219] tabular-nums min-w-[20px] text-center">
+                              {qty}x
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleAdjustServings(entry, 1)}
+                              disabled={qty >= 20}
+                              aria-label={`Tambah porsi ${entry.name}`}
+                              className="w-6 h-6 rounded-lg hover:bg-[#EBF2EC] text-[#15803D] disabled:opacity-35 flex items-center justify-center"
+                            >
+                              <Plus size={12} />
+                            </button>
+                          </div>
+                          <span className="text-sm font-bold text-[#112219] tabular-nums min-w-[64px] text-right">
+                            {entry.kcal} kkal
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveLog(entry.id)}
+                            aria-label={`Hapus ${entry.name}`}
+                            className="w-9 h-9 rounded-xl border border-[#E2EAE3] text-[#5C6B60] hover:text-[#B45309] hover:border-[#B45309] flex items-center justify-center transition-colors"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
                       </div>
 
-                      <div className="flex items-center gap-2.5 shrink-0">
-                        <div className="inline-flex items-center rounded-xl border border-[#E2EAE3] bg-[#FAFCFA] px-1 h-8 gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleAdjustServings(entry, -1)}
-                            disabled={qty <= 1}
-                            aria-label={`Kurangi porsi ${entry.name}`}
-                            className="w-6 h-6 rounded-lg hover:bg-[#EBF2EC] text-[#47554B] disabled:opacity-35 flex items-center justify-center"
-                          >
-                            <Minus size={12} />
-                          </button>
-                          <span className="text-[11px] font-semibold text-[#112219] tabular-nums min-w-[20px] text-center">
-                            {qty}x
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleAdjustServings(entry, 1)}
-                            disabled={qty >= 20}
-                            aria-label={`Tambah porsi ${entry.name}`}
-                            className="w-6 h-6 rounded-lg hover:bg-[#EBF2EC] text-[#15803D] disabled:opacity-35 flex items-center justify-center"
-                          >
-                            <Plus size={12} />
-                          </button>
+                      {isExpanded && (
+                        <div className="p-3 rounded-2xl bg-[#F4F8F5] border border-[#DCE8DF] grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] tabular-nums">
+                          <div>
+                            <span className="text-[#5C6B60] block">Energi</span>
+                            <strong className="text-[#112219]">{entry.kcal} kkal</strong>
+                          </div>
+                          <div>
+                            <span className="text-[#5C6B60] block">Protein</span>
+                            <strong className="text-[#15803D]">{entry.proteinG} g</strong>
+                          </div>
+                          <div>
+                            <span className="text-[#5C6B60] block">Karbohidrat</span>
+                            <strong className="text-[#112219]">{entry.carbsG} g</strong>
+                          </div>
+                          <div>
+                            <span className="text-[#5C6B60] block">Lemak</span>
+                            <strong className="text-[#112219]">{entry.fatG} g</strong>
+                          </div>
+                          <div>
+                            <span className="text-[#5C6B60] block">Gula</span>
+                            <strong className="text-[#112219]">{micro.sugarG} g</strong>
+                          </div>
+                          <div>
+                            <span className="text-[#5C6B60] block">Garam / Natrium</span>
+                            <strong className="text-[#112219]">{micro.sodiumMg} mg</strong>
+                          </div>
+                          <div>
+                            <span className="text-[#5C6B60] block">Serat</span>
+                            <strong className="text-[#112219]">{micro.fiberG} g</strong>
+                          </div>
+                          <div>
+                            <span className="text-[#5C6B60] block">Takaran / Porsi</span>
+                            <strong className="text-[#112219]">{entry.portion}</strong>
+                          </div>
                         </div>
-                        <span className="text-sm font-bold text-[#112219] tabular-nums min-w-[64px] text-right">
-                          {entry.kcal} kkal
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveLog(entry.id)}
-                          aria-label={`Hapus ${entry.name}`}
-                          className="w-9 h-9 rounded-xl border border-[#E2EAE3] text-[#5C6B60] hover:text-[#B45309] hover:border-[#B45309] flex items-center justify-center transition-colors"
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
+                      )}
                     </div>
                   );})}
                 </div>

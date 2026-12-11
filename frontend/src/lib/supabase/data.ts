@@ -445,6 +445,21 @@ export async function updateRemoteFoodLog(
   return true;
 }
 
+export async function updateRemoteFoodLogPeriod(
+  id: string,
+  period: MealPeriod
+): Promise<boolean> {
+  if (!UUID_RE.test(id)) return false;
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return false;
+
+  const { error } = await supabase
+    .from("food_logs")
+    .update({ meal_type: PERIOD_TO_DB[period] ?? "makan_siang" })
+    .eq("id", id);
+  return !error;
+}
+
 export async function deleteRemoteFoodLog(id: string): Promise<boolean> {
   if (!UUID_RE.test(id)) return false;
   const supabase = createSupabaseBrowserClient();
