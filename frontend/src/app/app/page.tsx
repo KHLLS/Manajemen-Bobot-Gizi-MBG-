@@ -627,7 +627,7 @@ export default function AppDashboardPage() {
           </div>
 
           {/* KPI 3: StackedBars 20-day / Week View + Quick Weight Log */}
-          <div className="lg:col-span-4 glass-card glass-hover rounded-[24px] p-6 flex flex-col justify-between gap-4 overflow-x-auto">
+          <div className="lg:col-span-4 glass-card glass-hover rounded-[24px] p-6 flex flex-col justify-between gap-4 overflow-hidden">
             <StackedBars
               title="Tren Asupan 20 Hari"
               unit="kkal"

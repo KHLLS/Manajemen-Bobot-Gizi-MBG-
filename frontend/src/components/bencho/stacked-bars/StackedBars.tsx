@@ -114,6 +114,20 @@ export function StackedBars({
   const [seen, setSeen] = useState(true);
   const root = useRef<HTMLDivElement | null>(null);
   const plot = useRef<HTMLDivElement | null>(null);
+  const [plotWidth, setPlotWidth] = useState(CW);
+
+  useEffect(() => {
+    const el = plot.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const updateWidth = () => {
+      const w = el.clientWidth;
+      if (w > 0) setPlotWidth(w);
+    };
+    updateWidth();
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   /* grow in once, the first time the card is on screen */
   useEffect(() => {
@@ -131,8 +145,8 @@ export function StackedBars({
 
   /* geometry: the gap gives way before a bar gets thinner than 3px,
      so 30 bars at the widest gap still draw */
-  const g = Math.max(1, Math.min(gap, (CW - 3 * n) / (n - 1)));
-  const bw = (CW - g * (n - 1)) / n;
+  const g = Math.max(1, Math.min(gap, (plotWidth - 3 * n) / (n - 1)));
+  const bw = (plotWidth - g * (n - 1)) / n;
   const r = Math.min(2.5, bw / 2);
   const totals = data.map((b) => sum(b.vals));
   const maxT = Math.max(...totals);
@@ -179,8 +193,8 @@ export function StackedBars({
     const h = up + LIFT + 1 + LIFT + down + 6;
     /* beside the column: right while it fits there, else left */
     const right = left + bw + 8;
-    const tx = right + TIP_W <= CW || left - 8 - TIP_W < 0
-      ? Math.min(CW - TIP_W, right)
+    const tx = right + TIP_W <= plotWidth || left - 8 - TIP_W < 0
+      ? Math.min(plotWidth - TIP_W, right)
       : left - 8 - TIP_W;
     const go = (mv: typeof ringX, v: number) => {
       if (was.current === null) mv.set(v);
@@ -209,7 +223,7 @@ export function StackedBars({
       className="stb"
       data-colour={colour === "Colour" ? "on" : "off"}
       data-scrub={cur ? "" : undefined}
-      style={{ width: W, ["--stb-r" as string]: `${r}px`, ["--stb-rr" as string]: `${r + 3}px` } as CSSProperties}
+      style={{ width: "100%", maxWidth: "100%", ["--stb-r" as string]: `${r}px`, ["--stb-rr" as string]: `${r + 3}px` } as CSSProperties}
     >
       <div className="stb-head">
         <div className="stb-titles">
