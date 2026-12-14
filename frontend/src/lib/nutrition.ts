@@ -73,6 +73,7 @@ export function getEntryMicros(entry: MealLogEntry): { sugarG: number; sodiumMg:
 
   const isBreadedFried = /(tepung|crispy|krispi|kfc|mcd|geprek|fried chicken|nugget|karaage)/i.test(low);
   const isSweetBraised = /(kalasan|bacem|semur|teriyaki|kecap|asam manis|bbq|gudeg|orek)/i.test(low);
+  const isSauceCondiment = /(saus|saos|sambal|kecap|mayo|mayones|dressing|bumbu)/i.test(low);
 
   let sugarG = entry.sugarG;
   if (sugarG === undefined || sugarG <= 0) {
@@ -81,11 +82,13 @@ export function getEntryMicros(entry: MealLogEntry): { sugarG: number; sodiumMg:
       /(gula|manis|sirup|boba|latte|susu|madu|coklat|donat|kue|teh botol|jus)/i.test(low)
     ) {
       sugarG = Number((entry.carbsG * 0.85).toFixed(1));
+    } else if (isSauceCondiment && entry.carbsG > 0) {
+      sugarG = Number(Math.max(grams * 0.06, entry.carbsG * 0.7).toFixed(1));
     } else if (isSweetBraised) {
       sugarG = Number(Math.max(grams * 0.045, entry.carbsG * 0.65).toFixed(1));
     } else if (entry.carbsG > 0 && isBreadedFried) {
       sugarG = Number(Math.max(grams * 0.008, entry.carbsG * 0.08).toFixed(1));
-    } else if (entry.carbsG > 0 && /(nasi|roti|mie|kentang|pasta|oat|bubur|singkong|ubi)/i.test(low)) {
+    } else if (entry.carbsG >= 5) {
       sugarG = Number(Math.max(0.2, entry.carbsG * 0.02).toFixed(1));
     } else {
       sugarG = entry.sugarG ?? 0;
@@ -94,14 +97,16 @@ export function getEntryMicros(entry: MealLogEntry): { sugarG: number; sodiumMg:
 
   let sodiumMg = entry.sodiumMg;
   if (sodiumMg === undefined || sodiumMg <= 0) {
-    if (isBreadedFried) {
+    if (isSauceCondiment) {
+      sodiumMg = Math.round(grams * (/(saus|saos|kecap|bumbu)/i.test(low) ? 9.5 : 4.2));
+    } else if (isBreadedFried) {
       sodiumMg = Math.round(grams * 5.2);
     } else if (isSweetBraised || /(sambal|balado|goreng|rendang|kecap|asin|mie|bakso|soto|telur dadar|nasi uduk|tumis|bakar|panggang)/i.test(low)) {
       sodiumMg = Math.round(grams * (isSweetBraised ? 3.2 : 2.8));
-    } else if (/(telur|ayam|ikan|tempe|tahu)/i.test(low)) {
-      sodiumMg = Math.round(grams * 1.1);
     } else if (/(nasi putih|nasi merah|nasi kukus)/i.test(low)) {
       sodiumMg = Math.round(grams * 0.03);
+    } else if (entry.proteinG >= 3 || entry.fatG >= 2) {
+      sodiumMg = Math.round(grams * 1.8);
     } else {
       sodiumMg = entry.sodiumMg ?? 0;
     }

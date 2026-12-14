@@ -172,22 +172,32 @@ def _format_verified_food(
         k in low_name
         for k in ("kalasan", "bacem", "semur", "teriyaki", "kecap", "asam manis", "bbq", "gudeg", "orek")
     )
-    if sugar_100 <= 0.0:
-        if carbs_100 > 0.0 and any(m in low_name for m in _SWEET_DRINK_MODIFIERS):
+    is_sauce_condiment = any(
+        k in low_name
+        for k in ("saus", "saos", "sambal", "kecap", "mayo", "mayones", "dressing", "bumbu")
+    )
+    if sugar_100 <= 0.0 and carbs_100 > 0.0:
+        if any(m in low_name for m in _SWEET_DRINK_MODIFIERS):
             sugar_100 = round(carbs_100 * 0.85, 1)
+        elif is_sauce_condiment:
+            sugar_100 = round(max(6.0, carbs_100 * 0.7), 1)
         elif is_sweet_braised:
             sugar_100 = round(max(4.5, carbs_100 * 0.65), 1)
-        elif is_breaded_fried and carbs_100 > 0.0:
+        elif is_breaded_fried:
             sugar_100 = round(max(0.8, carbs_100 * 0.08), 1)
-        elif carbs_100 > 0.0 and any(k in low_name for k in ("nasi", "roti", "mie", "kentang", "pasta", "oat", "bubur", "singkong", "ubi")):
+        elif carbs_100 >= 5.0:
             sugar_100 = round(max(0.2, carbs_100 * 0.02), 1)
     if sodium_100 <= 0.0:
-        if is_breaded_fried:
+        if is_sauce_condiment:
+            sodium_100 = 950.0 if any(k in low_name for k in ("saus", "saos", "kecap", "bumbu")) else 420.0
+        elif is_breaded_fried:
             sodium_100 = 520.0
-        elif is_sweet_braised or any(k in low_name for k in ("dadar", "balado", "sambal", "goreng", "rendang", "soto", "bakso", "mie", "kecap", "uduk", "tumis", "bakar", "panggang")):
-            sodium_100 = 320.0 if is_sweet_braised else 280.0
+        elif is_sweet_braised:
+            sodium_100 = 320.0
         elif any(k in low_name for k in ("nasi putih", "nasi merah", "nasi kukus")):
             sodium_100 = 3.0
+        elif pro_100 >= 3.0 or fat_100 >= 2.0:
+            sodium_100 = 240.0
 
     scaled = scale_food_portion(
         food_name=name,
@@ -394,6 +404,7 @@ def analyze_food_text(
             "Untuk makanan berkarbohidrat seperti nasi/roti/mie, isi `sugar_per_100g` secara realistis (termasuk gula alami/glukosa ~0.2-1.5g/100g, jangan biarkan 0 jika mengandung karbohidrat). "
             "Untuk ayam goreng tepung/restoran cepat saji (mis. KFC, McD, ayam tepung), WAJIB sertakan karbohidrat dari baluran tepung (~10-16g/100g), gula dari tepung/bumbu (~0.8-2.0g/100g), natrium tinggi (~450-650 mg/100g), dan protein realistis (~20-24g/100g, bukan 34g/100g). "
             "Untuk masakan berbumbu manis/gula merah/kecap (seperti ayam kalasan, bacem, semur, teriyaki, gudeg), WAJIB hitung karbohidrat (~6-12g/100g), gula (`sugar_per_100g` ~4-8g/100g), dan natrium (`sodium_mg_per_100g` ~300-450 mg/100g) dari bumbu gula merah/kecapnya, JANGAN memakai angka daging polos. "
+            "Untuk saus dan kondimen (seperti saus cabai, saus tomat, kecap, mayones, sambal), WAJIB isi `sugar_per_100g` (~10-25g/100g untuk saus kemasan) dan `sodium_mg_per_100g` tinggi (~600-1400 mg/100g) sesuai komposisi aslinya, jangan dibiarkan 0. "
             "Jika input benda mati, elektronik, pakaian, bahan beracun, atau omong kosong, set `is_food` menjadi false. "
             "Balas HANYA 1 objek JSON valid tanpa markdown dan tanpa em-dash, format persis:\n"
             '{"is_food": true, "reason": "penjelasan singkat Bahasa Indonesia", "items": [{"normalized_name": "Nama Makanan", "quantity": 1, '
