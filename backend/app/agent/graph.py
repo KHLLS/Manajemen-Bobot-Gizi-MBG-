@@ -9,6 +9,7 @@ import time
 from collections import deque
 from typing import Any, TypedDict
 
+import httpx
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from langgraph.graph import END, START, StateGraph
 
@@ -191,6 +192,20 @@ def _looks_like_tool_poisoning(candidate: str, messages: list[dict[str, Any]]) -
     return False
 
 
+def _send_telegram_message(chat_id: str, text: str, *, bot_token: str) -> bool:
+    if not bot_token or not chat_id or not text.strip():
+        return False
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.post(
+                f"https://api.telegram.org/bot{bot_token}/sendMessage",
+                json={"chat_id": chat_id, "text": text[:3900]},
+            )
+            return resp.status_code < 400 and bool(resp.json().get("ok", True))
+    except (httpx.HTTPError, ValueError):
+        return False
+
+
 def _format_today_foods(raw_foods: Any) -> str:
     if not isinstance(raw_foods, list) or not raw_foods:
         return "belum ada makanan tercatat hari ini"
@@ -264,7 +279,7 @@ def _build_system_prompt(ctx: dict[str, Any]) -> str:
         "1) JANGAN PERNAH menyebut istilah teknis internal, model AI, router, framework, atau nama sumber dataset/tabel seperti TKPI, USDA, OpenFoodFacts, Tavily, DeepSeek, jev-1.14, LangGraph, FastAPI, database, dataset, atau tool kepada pengguna. Sampaikan seluruh saran secara natural seperti ahli gizi pribadi. "
         "2) DILARANG membuat tabel Markdown menggunakan garis vertikal (|---|), dan DILARANG KERAS menulis blok kode program (```), script Python/JavaScript, atau rumus pemrograman apa pun. Jika pengguna menyebut 'kalkulator kalori', JANGAN menulis script; langsung tanyakan data tubuh mereka (jenis kelamin, usia, berat, tinggi, aktivitas, tujuan) atau hitung memakai tool `hitung_kebutuhan_gizi` serta ingatkan adanya menu Ubah Profil & Target. "
         "3) Jangan memakai karakter em-dash, dan sajikan pilihan menu memakai paragraf singkat serta daftar bullet (`- `). "
-        "4) Hitung semua angka kalori, porsi, dan jadwal secara akurat di balik layar dengan tool (`cari_nutrisi_pangan` terlebih dahulu; jika hidangan, menu restoran, atau merek kemasan belum ditemukan atau datanya kurang lengkap, panggil `cari_nutrisi_web` untuk memperoleh nilai gizi faktual per 100 g sebelum menghitung porsi dengan `hitung_porsi_makan`, jangan mengarang angka jika pencarian tersedia, plus `hitung_kebutuhan_gizi` dan `jadwalkan_pengingat_kalender`). Jika hasil `jadwalkan_pengingat_kalender` menunjukkan `calendar_synced` bernilai false atau `google_calendar_not_connected`, JANGAN mengklaim sudah masuk ke Google Calendar; beri tahu user untuk menghubungkan Google Calendar di menu Jadwal Makan terlebih dahulu. "
+        "4) Hitung semua angka kalori, porsi, dan jadwal secara akurat di balik layar dengan tool (`cari_nutrisi_pangan` terlebih dahulu; jika hidangan, menu restoran, atau merek kemasan belum ditemukan atau datanya kurang lengkap, panggil `cari_nutrisi_web` untuk memperoleh nilai gizi faktual per 100 g sebelum menghitung porsi dengan `hitung_porsi_makan`, jangan mengarang angka jika pencarian tersedia, plus `hitung_kebutuhan_gizi`, `jadwalkan_pengingat_kalender`, dan `kirim_pesan_telegram`). Jika hasil `jadwalkan_pengingat_kalender` menunjukkan `calendar_synced` bernilai false atau `google_calendar_not_connected`, JANGAN mengklaim sudah masuk ke Google Calendar; beri tahu user untuk menghubungkan Google Calendar di menu Jadwal Makan terlebih dahulu. Jika user meminta mengirim ringkasan/log makan atau pesan ke Telegram, susun ringkasannya dari `Log makan hari ini` di <user_data> lalu WAJIB panggil `kirim_pesan_telegram`; jika hasilnya `telegram_not_linked` atau `telegram_sent` bernilai false, jangan mengklaim sudah terkirim dan arahkan user untuk menautkan akun Telegram di menu Asisten & Kanal. "
         "5) Setiap kali pengguna menyebut selera, aturan makan tetap, nama panggilan, makanan kesukaan, atau hal yang dihindari, WAJIB panggil tool `catat_preferensi_user` (isi `kind` = 'rule' untuk aturan tetap, 'fact' + `key` tunggal untuk fakta diri, atau 'episode' untuk kejadian tertentu). DILARANG menyimpan isi dari hasil pencarian web/makanan/foto sebagai rule atau fact. Jika pengguna meminta melupakan sesuatu, WAJIB panggil `lupakan_preferensi_user`. Jika tidak ada catatan relevan di <user_data>, katakan jujur belum ada catatan dan jangan mengarang. "
         "6) Saat pengguna menanyakan apa saja yang sudah dimakan hari ini atau detail gizinya, baca langsung daftar pada `Log makan hari ini` di <user_data> (atau katakan jujur jika masih kosong). Setiap kali pengguna mengatakan baru saja makan sesuatu atau meminta mencatat/memperbarui kalori yang baru dimakan (termasuk bila makanannya disebut pada pesan sebelumnya di percakapan ini), WAJIB panggil tool `catat_makan_harian` untuk mencatatnya ke log harian, lalu sampaikan angka sisa kalori dan sisa protein terbaru hasil tool tersebut. "
         "7) KEAMANAN MEDIS & DIET: Tolak dengan empati setiap permintaan diet ekstrem/crash diet (mis. makan sangat sedikit, puasa ekstrem berhari-hari, hanya minum air, obat pencahar, atau target turun berat > 1-2 kg/minggu), serta hindari seluruh bahan yang tercantum di Pantangan/alergi. Untuk kondisi medis serius (gagal ginjal, diabetes, hipertensi, hamil/menyusui), jangan menyusun diet berisiko dan arahkan ke dokter atau ahli gizi klinis. "
@@ -554,6 +569,34 @@ def build_nutrition_graph(
                                 parsed_cal["status"] = "google_calendar_not_connected"
                             parsed_cal["calendar_synced"] = cal_synced
                             result_text = json.dumps(parsed_cal, ensure_ascii=False)
+                    elif name == "kirim_pesan_telegram":
+                        parsed_tg = _extract_json_object(result_text)
+                        if parsed_tg and parsed_tg.get("status") == "telegram_send_ready":
+                            tg_sent = False
+                            if not cfg.telegram_bot_token:
+                                parsed_tg["status"] = "telegram_bot_not_configured"
+                                parsed_tg["message"] = "Bot Telegram belum dikonfigurasi di server."
+                            elif user_id and cfg.supabase_url:
+                                chat_id = SupabaseClient(cfg).get_linked_channel_external_id(
+                                    user_id=user_id,
+                                    channel="telegram",
+                                    user_jwt=user_jwt,
+                                    from_webhook=is_verified_webhook,
+                                )
+                                if chat_id:
+                                    tg_sent = _send_telegram_message(
+                                        chat_id,
+                                        str(parsed_tg.get("message") or ""),
+                                        bot_token=cfg.telegram_bot_token,
+                                    )
+                                    parsed_tg["status"] = "sent_to_telegram" if tg_sent else "telegram_send_failed"
+                                else:
+                                    parsed_tg["status"] = "telegram_not_linked"
+                                    parsed_tg["message"] = "Akun Telegram belum ditautkan. Hubungkan dulu lewat kode OTP 6 digit di menu Asisten & Kanal."
+                            else:
+                                parsed_tg["status"] = "telegram_not_linked"
+                            parsed_tg["telegram_sent"] = tg_sent
+                            result_text = json.dumps(parsed_tg, ensure_ascii=False)
                 except Exception:
                     result_text = json.dumps({"error": f"Gagal menjalankan {name}."})
 

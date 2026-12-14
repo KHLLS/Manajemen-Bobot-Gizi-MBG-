@@ -308,6 +308,42 @@ class SupabaseClient:
             pass
         return {"linked": False, "reason": "Gagal menghubungkan akun."}
 
+    def get_linked_channel_external_id(
+        self,
+        *,
+        user_id: str,
+        channel: str = "telegram",
+        user_jwt: str | None = None,
+        from_webhook: bool = False,
+    ) -> str | None:
+        """Return verified external_user_id (e.g. Telegram chat_id) for an authenticated user."""
+        if not self.configured or not user_id:
+            return None
+        headers = self._headers(
+            use_service_role=from_webhook or (not user_jwt and bool(self.settings.supabase_service_role_key)),
+            user_jwt=user_jwt,
+        )
+        try:
+            with httpx.Client(timeout=8.0) as client:
+                resp = client.get(
+                    f"{self.settings.supabase_rest_url}/channel_links",
+                    headers=headers,
+                    params={
+                        "select": "external_user_id",
+                        "user_id": f"eq.{user_id}",
+                        "channel": f"eq.{channel}",
+                        "verified_at": "not.is.null",
+                        "limit": "1",
+                    },
+                )
+            if resp.status_code < 400:
+                rows = resp.json()
+                if isinstance(rows, list) and rows and rows[0].get("external_user_id"):
+                    return str(rows[0]["external_user_id"])
+        except httpx.HTTPError:
+            pass
+        return None
+
     def resolve_channel_user(self, *, channel: str, external_id: str) -> dict[str, Any]:
         """Load linked user profile and today's remaining macros for verified webhook senders."""
         if not self.configured or not external_id or not self.settings.supabase_service_role_key:

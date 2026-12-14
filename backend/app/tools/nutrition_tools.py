@@ -225,6 +225,15 @@ def cari_nutrisi_web(query: str, max_results: int = 3) -> str:
     return json.dumps(res, ensure_ascii=False)
 
 
+@tool
+def kirim_pesan_telegram(message: str) -> str:
+    """Kirim ringkasan log makan hari ini, status gizi, atau pesan pengingat ke Telegram pribadi user (hanya jika akun Telegram sudah ditautkan)."""
+    cleaned = message.strip()[:3500]
+    if not cleaned:
+        return json.dumps({"status": "ignored", "reason": "Isi pesan kosong."}, ensure_ascii=False)
+    return json.dumps({"status": "telegram_send_ready", "message": cleaned}, ensure_ascii=False)
+
+
 ALL_TOOLS = [
     hitung_kebutuhan_gizi,
     cari_nutrisi_pangan,
@@ -234,6 +243,7 @@ ALL_TOOLS = [
     catat_preferensi_user,
     lupakan_preferensi_user,
     catat_makan_harian,
+    kirim_pesan_telegram,
 ]
 
 TOOLS_BY_NAME = {tool_fn.name: tool_fn for tool_fn in ALL_TOOLS}
