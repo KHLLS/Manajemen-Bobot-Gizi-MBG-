@@ -176,13 +176,17 @@ def _format_verified_food(
         k in low_name
         for k in ("saus", "saos", "sambal", "kecap", "mayo", "mayones", "dressing", "bumbu")
     )
+    is_sweet_dessert = any(
+        k in low_name
+        for k in ("kue", "bolu", "donat", "brownies", "martabak", "cake", "biskuit", "wafer", "puding", "es krim", "selai", "meses")
+    )
     if sugar_100 <= 0.0 and carbs_100 > 0.0:
         if any(m in low_name for m in _SWEET_DRINK_MODIFIERS):
             sugar_100 = round(carbs_100 * 0.85, 1)
         elif is_sauce_condiment:
             sugar_100 = round(max(6.0, carbs_100 * 0.7), 1)
-        elif is_sweet_braised:
-            sugar_100 = round(max(4.5, carbs_100 * 0.65), 1)
+        elif is_sweet_braised or is_sweet_dessert:
+            sugar_100 = round(max(4.5, carbs_100 * 0.55), 1)
         elif is_breaded_fried:
             sugar_100 = round(max(0.8, carbs_100 * 0.08), 1)
         elif carbs_100 >= 5.0:
@@ -190,10 +194,12 @@ def _format_verified_food(
     if sodium_100 <= 0.0:
         if is_sauce_condiment:
             sodium_100 = 950.0 if any(k in low_name for k in ("saus", "saos", "kecap", "bumbu")) else 420.0
+        elif any(k in low_name for k in ("keju", "cheese", "sosis", "kornet", "nugget", "abon")):
+            sodium_100 = 720.0
         elif is_breaded_fried:
             sodium_100 = 520.0
-        elif is_sweet_braised:
-            sodium_100 = 320.0
+        elif is_sweet_braised or is_sweet_dessert:
+            sodium_100 = 320.0 if is_sweet_braised else 220.0
         elif any(k in low_name for k in ("nasi putih", "nasi merah", "nasi kukus")):
             sodium_100 = 3.0
         elif pro_100 >= 3.0 or fat_100 >= 2.0:
