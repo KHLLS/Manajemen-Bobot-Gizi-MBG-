@@ -635,8 +635,8 @@ export default function OnboardingPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 pt-4 border-t border-[#E2EAE3] flex flex-wrap items-center justify-between gap-3">
-                  <div>
+                <div className="mt-4 pt-4 border-t border-[#E2EAE3] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
                     <label
                       htmlFor="onboarding-target-weight"
                       className="block text-xs font-semibold text-[#112219]"
@@ -644,10 +644,10 @@ export default function OnboardingPage() {
                       Target Berat Badan (kg)
                     </label>
                     <p className="text-[11px] text-[#5C6B60]">
-                      Dipakai untuk proyeksi pencapaian target di halaman Progres &amp; Bobot.
+                      Dipakai untuk proyeksi pencapaian target di Progres &amp; Bobot.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <input
                       id="onboarding-target-weight"
                       type="text"

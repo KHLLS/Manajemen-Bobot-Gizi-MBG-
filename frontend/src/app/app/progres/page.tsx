@@ -654,8 +654,8 @@ export default function WeightProgressPage() {
               </svg>
             </div>
 
-            <div className="glass-well rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-              <div>
+            <div className="glass-well rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <label
                   htmlFor="target-weight-input"
                   className="block text-xs font-semibold text-[#112219]"
@@ -663,10 +663,10 @@ export default function WeightProgressPage() {
                   Target Berat Badan (kg)
                 </label>
                 <p className="text-[11px] text-[#5C6B60]">
-                  Ketik angka target langsung (mis. 67 atau 67.5) untuk menghitung estimasi waktu tercapai.
+                  Ketik target berat (mis. 67 atau 67.5) untuk proyeksi waktu tercapai.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <input
                   id="target-weight-input"
                   type="text"
