@@ -190,6 +190,89 @@ export async function fetchRemoteNutritionCatalog(limit = 30): Promise<FoodCatal
   }));
 }
 
+export interface DatedMealLogEntry extends MealLogEntry {
+  dateKey: string;
+}
+
+export function toLocalDateKey(dt: Date = new Date()): string {
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, "0");
+  const d = String(dt.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function mapFoodLogRow(row: Record<string, unknown>): DatedMealLogEntry {
+  const dt = new Date(String(row.logged_at));
+  const grams = Math.round(Number(row.portion_gram));
+  return {
+    id: String(row.id),
+    dateKey: toLocalDateKey(dt),
+    period: DB_TO_PERIOD[String(row.meal_type)] ?? "Makan Siang",
+    time: `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`,
+    name: String(row.food_name),
+    portion: `${grams} g`,
+    grams,
+    source: (
+      row.source === "USDA" || row.source === "OFF" || row.source === "MANUAL"
+        ? row.source
+        : "TKPI"
+    ) as FoodSource,
+    kcal: Math.round(Number(row.calories_kcal)),
+    proteinG: Math.round(Number(row.protein_g)),
+    carbsG: Math.round(Number(row.carbs_g)),
+    fatG: Math.round(Number(row.fat_g)),
+    sugarG: row.sugar_g !== undefined && row.sugar_g !== null ? Number(Number(row.sugar_g).toFixed(1)) : undefined,
+    sodiumMg: row.sodium_mg !== undefined && row.sodium_mg !== null ? Math.round(Number(row.sodium_mg)) : undefined,
+    fiberG: row.fiber_g !== undefined && row.fiber_g !== null ? Number(Number(row.fiber_g).toFixed(1)) : undefined,
+  };
+}
+
+export async function fetchRemoteFoodLogsHistory(days = 140): Promise<{
+  userId: string | null;
+  logs: DatedMealLogEntry[] | null;
+}> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return { userId: null, logs: null };
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { userId: null, logs: null };
+
+  const startDate = new Date();
+  startDate.setDate(startDate.getDate() - Math.max(1, days));
+  startDate.setHours(0, 0, 0, 0);
+
+  let { data, error } = await supabase
+    .from("food_logs")
+    .select(
+      "id,meal_type,food_name,source,portion_gram,calories_kcal,protein_g,carbs_g,fat_g,sugar_g,sodium_mg,fiber_g,logged_at"
+    )
+    .eq("user_id", user.id)
+    .gte("logged_at", startDate.toISOString())
+    .order("logged_at", { ascending: false });
+
+  if (error) {
+    const fallback = await supabase
+      .from("food_logs")
+      .select(
+        "id,meal_type,food_name,source,portion_gram,calories_kcal,protein_g,carbs_g,fat_g,logged_at"
+      )
+      .eq("user_id", user.id)
+      .gte("logged_at", startDate.toISOString())
+      .order("logged_at", { ascending: false });
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
+
+  if (error || !data) return { userId: user.id, logs: null };
+
+  return {
+    userId: user.id,
+    logs: data.map((row: Record<string, unknown>) => mapFoodLogRow(row)),
+  };
+}
+
 export async function fetchRemoteTodayFoodLogs(): Promise<{
   userId: string | null;
   logs: MealLogEntry[] | null;
@@ -262,7 +345,8 @@ export async function fetchRemoteTodayFoodLogs(): Promise<{
 export async function insertRemoteFoodLog(
   entry: MealLogEntry,
   portionGrams: number,
-  imagePath?: string | null
+  imagePath?: string | null,
+  loggedAtIso?: string | null
 ): Promise<string | null> {
   const supabase = createSupabaseBrowserClient();
   if (!supabase) return null;
@@ -272,7 +356,7 @@ export async function insertRemoteFoodLog(
   } = await supabase.auth.getUser();
   if (!user) return null;
 
-  const baseRow = {
+  const baseRow: Record<string, unknown> = {
     user_id: user.id,
     meal_type: PERIOD_TO_DB[entry.period] ?? "makan_siang",
     food_name: entry.name,
@@ -285,6 +369,9 @@ export async function insertRemoteFoodLog(
     image_path: imagePath ?? null,
     channel: "web",
   };
+  if (loggedAtIso) {
+    baseRow.logged_at = loggedAtIso;
+  }
 
   let { data, error } = await supabase
     .from("food_logs")

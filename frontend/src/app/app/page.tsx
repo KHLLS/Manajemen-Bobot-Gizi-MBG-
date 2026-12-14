@@ -23,7 +23,7 @@ import { AppShellSidebar } from "@/components/AppShellSidebar";
 import { Seek } from "@/components/bencho/seek/Seek";
 import { Create } from "@/components/bencho/liq-create/Create";
 import { ContextMeter, MeterKind } from "@/components/bencho/context-meter/ContextMeter";
-import { StackedBars } from "@/components/bencho/stacked-bars/StackedBars";
+import { StackedBarPoint, StackedBars } from "@/components/bencho/stacked-bars/StackedBars";
 import { Checklist } from "@/components/bencho/checklist/Checklist";
 import { ToastItem, ToastStack } from "@/components/bencho/toast-stack/ToastStack";
 import {
@@ -39,14 +39,16 @@ import {
   WHO_LIMITS,
 } from "@/lib/nutrition";
 import {
+  DatedMealLogEntry,
   deleteRemoteFoodLog,
+  fetchRemoteFoodLogsHistory,
   fetchRemoteNutritionCatalog,
-  fetchRemoteTodayFoodLogs,
   fetchRemoteUserProfile,
   fetchWeightLogs,
   getSupabaseAccessToken,
   insertRemoteFoodLog,
   insertWeightLog,
+  toLocalDateKey,
   updateRemoteFoodLog,
   updateRemoteFoodLogPeriod,
   uploadFoodPhoto,
@@ -69,16 +71,45 @@ const MEAL_IMAGE_BY_PERIOD: Record<MealPeriod, string> = {
 };
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
+const ID_MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+
+function parseDateKeyLocal(dateKey: string): Date {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  return new Date(y || 2026, (m || 1) - 1, d || 1, 12, 0, 0);
+}
+
+function formatShortIdDate(dt: Date): string {
+  return `${dt.getDate()} ${ID_MONTHS[dt.getMonth()]}`;
+}
+
+function toMacroKcalVals(kcal: number, p: number, c: number, f: number, fiber: number): number[] {
+  if (kcal <= 0) return [0, 0, 0, 0];
+  const raw = [Math.max(0, p * 4), Math.max(0, c * 4), Math.max(0, f * 9), Math.max(0, fiber * 2)];
+  const rawSum = raw.reduce((s, v) => s + v, 0);
+  if (rawSum <= 0) return [Math.round(kcal), 0, 0, 0];
+  const scaled = raw.map((v) => Math.round((v / rawSum) * kcal));
+  const diff = Math.round(kcal) - scaled.reduce((s, v) => s + v, 0);
+  scaled[0] = Math.max(0, scaled[0] + diff);
+  return scaled;
+}
 
 export default function AppDashboardPage() {
   const router = useRouter();
+  const todayKey = useMemo(() => toLocalDateKey(new Date()), []);
+  const [selectedDate, setSelectedDate] = useState<string>(todayKey);
   const [profile, setProfile] = useState<UserNutritionProfile>(DEFAULT_PROFILE);
   const [catalog, setCatalog] = useState<FoodItem[]>(FOOD_CATALOG);
-  const [mealLogs, setMealLogs] = useState<MealLogEntry[]>(INITIAL_MEAL_LOGS);
+  const [allLogs, setAllLogs] = useState<DatedMealLogEntry[]>(() =>
+    INITIAL_MEAL_LOGS.map((m) => ({ ...m, dateKey: toLocalDateKey(new Date()) }))
+  );
+  const mealLogs = useMemo(
+    () => allLogs.filter((m) => m.dateKey === selectedDate),
+    [allLogs, selectedDate]
+  );
   const [activePeriod, setActivePeriod] = useState<"Semua" | MealPeriod>("Semua");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPeriodForAdd, setSelectedPeriodForAdd] = useState<MealPeriod>("Makan Malam");
-  const [waterMl, setWaterMl] = useState(1500);
+  const [waterMl, setWaterMl] = useState(0);
   const [entryMode, setEntryMode] = useState<"text" | "photo">("text");
   const [customFoodName, setCustomFoodName] = useState("");
   const [customWeightG, setCustomWeightG] = useState("");
@@ -121,10 +152,10 @@ export default function AppDashboardPage() {
       })
       .catch(() => {});
 
-    fetchRemoteTodayFoodLogs()
+    fetchRemoteFoodLogsHistory(140)
       .then(({ userId, logs }) => {
         if (active && userId && logs !== null) {
-          setMealLogs(logs);
+          setAllLogs(logs);
         }
       })
       .catch(() => {});
@@ -141,6 +172,99 @@ export default function AppDashboardPage() {
   }, []);
 
   const targets = useMemo(() => calculateNutritionTargets(profile), [profile]);
+
+  useEffect(() => {
+    try {
+      const savedWater = window.localStorage.getItem(`mbg_water_${selectedDate}`);
+      setWaterMl(savedWater ? Math.max(0, Number(savedWater) || 0) : 0);
+    } catch {
+      setWaterMl(0);
+    }
+  }, [selectedDate]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(`mbg_water_${selectedDate}`, String(waterMl));
+    } catch {
+      /* abaikan error storage */
+    }
+  }, [selectedDate, waterMl]);
+
+  const { dayBars, weekBars } = useMemo(() => {
+    const byDate = new Map<
+      string,
+      { kcal: number; proteinG: number; carbsG: number; fatG: number; fiberG: number }
+    >();
+    for (const item of allLogs) {
+      const micro = getEntryMicros(item);
+      const cur = byDate.get(item.dateKey) ?? {
+        kcal: 0,
+        proteinG: 0,
+        carbsG: 0,
+        fatG: 0,
+        fiberG: 0,
+      };
+      cur.kcal += item.kcal;
+      cur.proteinG += item.proteinG;
+      cur.carbsG += item.carbsG;
+      cur.fatG += item.fatG;
+      cur.fiberG += micro.fiberG;
+      byDate.set(item.dateKey, cur);
+    }
+
+    const anchor = parseDateKeyLocal(selectedDate);
+    const days: StackedBarPoint[] = [];
+    for (let i = 19; i >= 0; i--) {
+      const dt = new Date(anchor);
+      dt.setDate(anchor.getDate() - i);
+      const key = toLocalDateKey(dt);
+      const agg = byDate.get(key) ?? { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0, fiberG: 0 };
+      const label = formatShortIdDate(dt);
+      days.push({
+        vals: toMacroKcalVals(agg.kcal, agg.proteinG, agg.carbsG, agg.fatG, agg.fiberG),
+        esc: Math.max(0, Math.round(agg.kcal - targets.targetCalories)),
+        label,
+        short: label,
+      });
+    }
+
+    const weeks: StackedBarPoint[] = [];
+    for (let w = 19; w >= 0; w--) {
+      const endDt = new Date(anchor);
+      endDt.setDate(anchor.getDate() - w * 7);
+      const startDt = new Date(endDt);
+      startDt.setDate(endDt.getDate() - 6);
+      let kcal = 0;
+      let p = 0;
+      let c = 0;
+      let f = 0;
+      let fiber = 0;
+      for (let dOff = 0; dOff < 7; dOff++) {
+        const curDt = new Date(startDt);
+        curDt.setDate(startDt.getDate() + dOff);
+        const agg = byDate.get(toLocalDateKey(curDt));
+        if (agg) {
+          kcal += agg.kcal;
+          p += agg.proteinG;
+          c += agg.carbsG;
+          f += agg.fatG;
+          fiber += agg.fiberG;
+        }
+      }
+      const sameMonth = startDt.getMonth() === endDt.getMonth();
+      const label = sameMonth
+        ? `${startDt.getDate()} - ${endDt.getDate()} ${ID_MONTHS[endDt.getMonth()]}`
+        : `${formatShortIdDate(startDt)} - ${formatShortIdDate(endDt)}`;
+      weeks.push({
+        vals: toMacroKcalVals(kcal, p, c, f, fiber),
+        esc: Math.max(0, Math.round(kcal - targets.targetCalories * 7)),
+        label,
+        short: formatShortIdDate(startDt),
+      });
+    }
+
+    return { dayBars: days, weekBars: weeks };
+  }, [allLogs, selectedDate, targets.targetCalories]);
 
   const consumed = useMemo(() => {
     return mealLogs.reduce(
@@ -276,8 +400,9 @@ export default function AppDashboardPage() {
   const handleAddFood = async (food: FoodItem, period: MealPeriod = selectedPeriodForAdd) => {
     const factor = food.gramsDefault / 100;
     const tempId = `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const newEntry: MealLogEntry = {
+    const newEntry: DatedMealLogEntry = {
       id: tempId,
+      dateKey: selectedDate,
       period,
       time: new Date().toTimeString().slice(0, 5),
       name: food.name,
@@ -289,18 +414,20 @@ export default function AppDashboardPage() {
       carbsG: Math.round(food.carbsPer100g * factor),
       fatG: Math.round(food.fatPer100g * factor),
     };
-    setMealLogs((prev) => [newEntry, ...prev]);
+    setAllLogs((prev) => [newEntry, ...prev]);
 
-    const remoteId = await insertRemoteFoodLog(newEntry, food.gramsDefault).catch(() => null);
+    const loggedAtIso =
+      selectedDate !== todayKey ? parseDateKeyLocal(selectedDate).toISOString() : undefined;
+    const remoteId = await insertRemoteFoodLog(newEntry, food.gramsDefault, null, loggedAtIso).catch(() => null);
     if (remoteId) {
-      setMealLogs((prev) =>
+      setAllLogs((prev) =>
         prev.map((item) => (item.id === tempId ? { ...item, id: remoteId } : item))
       );
     }
   };
 
   const handleRemoveLog = (id: string) => {
-    setMealLogs((prev) => prev.filter((item) => item.id !== id));
+    setAllLogs((prev) => prev.filter((item) => item.id !== id));
     deleteRemoteFoodLog(id).catch(() => false);
   };
 
@@ -351,8 +478,9 @@ export default function AppDashboardPage() {
     const scaleFactor = multiplierOverride ? 1 : qty;
     const tempId = `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const gramsRounded = Math.max(5, Math.round((Number(data.grams) || 100) * scaleFactor));
-    const newEntry: MealLogEntry = {
+    const newEntry: DatedMealLogEntry = {
       id: tempId,
+      dateKey: selectedDate,
       period: customPeriod,
       time: new Date().toTimeString().slice(0, 5),
       name: String(data.food_name),
@@ -367,14 +495,16 @@ export default function AppDashboardPage() {
       sugarG: Number(((Number(data.sugar_g ?? 0)) * scaleFactor).toFixed(1)),
       sodiumMg: Math.round((Number(data.sodium_mg ?? 0)) * scaleFactor),
     };
-    setMealLogs((prev) => [newEntry, ...prev]);
+    setAllLogs((prev) => [newEntry, ...prev]);
     if (itemLabelQty > 1) {
       setEntryServings((prev) => ({ ...prev, [tempId]: itemLabelQty }));
     }
 
-    const remoteId = await insertRemoteFoodLog(newEntry, gramsRounded, imagePath).catch(() => null);
+    const loggedAtIso =
+      selectedDate !== todayKey ? parseDateKeyLocal(selectedDate).toISOString() : undefined;
+    const remoteId = await insertRemoteFoodLog(newEntry, gramsRounded, imagePath, loggedAtIso).catch(() => null);
     if (remoteId) {
-      setMealLogs((prev) =>
+      setAllLogs((prev) =>
         prev.map((item) => (item.id === tempId ? { ...item, id: remoteId } : item))
       );
       if (itemLabelQty > 1) {
@@ -411,7 +541,9 @@ export default function AppDashboardPage() {
       fiberG: Number(((entry.fiberG ?? 0) * ratio).toFixed(1)),
     };
     setEntryServings((prev) => ({ ...prev, [entry.id]: nextQty }));
-    setMealLogs((prev) => prev.map((item) => (item.id === entry.id ? nextEntry : item)));
+    setAllLogs((prev) =>
+      prev.map((item) => (item.id === entry.id ? { ...item, ...nextEntry } : item))
+    );
     void updateRemoteFoodLog(entry.id, {
       portionGram: nextGrams,
       kcal: nextEntry.kcal,
@@ -425,7 +557,7 @@ export default function AppDashboardPage() {
   };
 
   const handleChangePeriod = (entryId: string, newPeriod: MealPeriod) => {
-    setMealLogs((prev) =>
+    setAllLogs((prev) =>
       prev.map((item) => (item.id === entryId ? { ...item, period: newPeriod } : item))
     );
     void updateRemoteFoodLogPeriod(entryId, newPeriod);
@@ -598,7 +730,29 @@ export default function AppDashboardPage() {
             </p>
           </div>
 
-          <div className="app-header-actions flex items-center justify-end gap-2.5 shrink-0 ml-auto flex-nowrap">
+          <div className="app-header-actions flex flex-wrap items-center justify-end gap-2.5 shrink-0 ml-auto">
+            <div className="inline-flex items-center gap-1.5 px-3 min-h-[40px] rounded-full bg-white/90 border border-[#E2EAE3] text-xs text-[#112219]">
+              <CalendarDays size={14} className="text-[#15803D] shrink-0" />
+              <input
+                type="date"
+                aria-label="Filter tanggal log makan"
+                max={todayKey}
+                value={selectedDate}
+                onChange={(e) => {
+                  if (e.target.value) setSelectedDate(e.target.value);
+                }}
+                className="bg-transparent text-xs font-medium text-[#112219] focus:outline-none tabular-nums"
+              />
+              {selectedDate !== todayKey && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(todayKey)}
+                  className="ml-1 px-2 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D] font-semibold hover:bg-[#DCFCE7]"
+                >
+                  Hari Ini
+                </button>
+              )}
+            </div>
             <Seek
               width={230}
               value={searchQuery}
@@ -852,6 +1006,8 @@ export default function AppDashboardPage() {
               dayLabel="Hari"
               weekLabel="Minggu"
               overLabel="Surplus"
+              dayBars={dayBars}
+              weekBars={weekBars}
             />
             <form
               onSubmit={handleSaveWeightLog}
@@ -898,7 +1054,9 @@ export default function AppDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
                   <h2 className="font-editorial text-2xl text-[#112219]">
-                    Log Makan Hari Ini
+                    {selectedDate === todayKey
+                      ? "Log Makan Hari Ini"
+                      : `Log Makan (${formatShortIdDate(parseDateKeyLocal(selectedDate))})`}
                   </h2>
                   <p className="text-xs text-[#5C6B60]">
                     Ketik menu sendiri, unggah foto makanan, atau pilih menu cepat di bawah.
@@ -1170,11 +1328,11 @@ export default function AppDashboardPage() {
                     type="button"
                     onClick={() => {
                       setActivePeriod("Semua");
-                      setMealLogs(INITIAL_MEAL_LOGS);
+                      setSelectedDate(todayKey);
                     }}
                     className="min-h-[40px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold"
                   >
-                    Muat Ulang Contoh Menu
+                    Tampilkan Semua Hari Ini
                   </button>
                 </div>
               ) : (

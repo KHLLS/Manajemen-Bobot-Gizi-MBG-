@@ -35,7 +35,8 @@ const LAST = Date.UTC(2026, 9, 11); // the last day shown, Oct 11
 const DAY_MS = 86400000;
 
 type Mode = "Day" | "Week";
-type Bar = { vals: number[]; esc: number; label: string; short: string };
+export type StackedBarPoint = { vals: number[]; esc: number; label: string; short: string };
+type Bar = StackedBarPoint;
 
 /* a small seeded generator: the same chart on every load */
 function mulberry(seed: number) {
@@ -96,6 +97,8 @@ export function StackedBars({
   dayLabel = "Hari",
   weekLabel = "Minggu",
   overLabel = "Melebihi",
+  dayBars,
+  weekBars,
 }: {
   colour?: "Mono" | "Colour";
   bars?: number;
@@ -106,10 +109,12 @@ export function StackedBars({
   dayLabel?: string;
   weekLabel?: string;
   overLabel?: string;
+  dayBars?: StackedBarPoint[];
+  weekBars?: StackedBarPoint[];
 }) {
-  const n = Math.max(2, Math.round(bars));
-  /* Week first (2026-11-19): the steadier, fuller view to open on */
   const [mode, setMode] = useState<Mode>("Week");
+  const rawCustom = mode === "Day" ? dayBars : weekBars;
+  const n = Math.max(2, rawCustom && rawCustom.length >= 2 ? rawCustom.length : Math.round(bars));
   const [at, setAt] = useState<number | null>(null);
   const [seen, setSeen] = useState(true);
   const root = useRef<HTMLDivElement | null>(null);
@@ -141,7 +146,10 @@ export function StackedBars({
     return () => io.disconnect();
   }, [seen]);
 
-  const data = useMemo(() => makeBars(mode, n), [mode, n]);
+  const data = useMemo(
+    () => (rawCustom && rawCustom.length >= 2 ? rawCustom : makeBars(mode, n)),
+    [rawCustom, mode, n]
+  );
 
   /* geometry: the gap gives way before a bar gets thinner than 3px,
      so 30 bars at the widest gap still draw */
@@ -149,18 +157,22 @@ export function StackedBars({
   const bw = (plotWidth - g * (n - 1)) / n;
   const r = Math.min(2.5, bw / 2);
   const totals = data.map((b) => sum(b.vals));
-  const maxT = Math.max(...totals);
-  const maxE = Math.max(...data.map((b) => b.esc));
+  const maxT = Math.max(1, ...totals);
+  const maxE = Math.max(1, ...data.map((b) => b.esc));
   const scale = (CH - LIFT - 2 - SEG_GAP * (categories.length - 1)) / maxT;
   const layout = data.map((b) => {
     let y = 0;
     const segs = b.vals.map((v) => {
-      const h = Math.max(2, v * scale);
+      const h = v > 0 ? Math.max(2, v * scale) : 0;
       const s = { bottom: y, h };
-      y += h + SEG_GAP;
+      if (h > 0) y += h + SEG_GAP;
       return s;
     });
-    return { segs, top: y - SEG_GAP, esc: Math.max(3, (b.esc / maxE) * (BH - LIFT - 2)) };
+    return {
+      segs,
+      top: Math.max(0, y - SEG_GAP),
+      esc: b.esc > 0 ? Math.max(3, (b.esc / maxE) * (BH - LIFT - 2)) : 0,
+    };
   });
 
   /* the headline pops in on a change, Price flow's way: every
