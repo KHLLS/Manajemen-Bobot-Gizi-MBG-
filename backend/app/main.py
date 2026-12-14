@@ -195,6 +195,21 @@ def _resolve_ask_context(payload: AskRequest, user: AuthenticatedUser) -> dict[s
     ctx["_existing_memories"] = db_memories or []
     ctx["episodes"] = episodes or []
     if sb.configured:
+        remote_prof = sb.get_user_profile(user_id=user.user_id, user_jwt=user.jwt)
+        for pk in (
+            "name",
+            "gender",
+            "age",
+            "weight_kg",
+            "height_cm",
+            "activity_factor",
+            "goal",
+            "target_kcal",
+            "preferred_meal_time",
+            "allergies",
+        ):
+            if (pk not in ctx or ctx.get(pk) in (None, "", [])) and remote_prof.get(pk) not in (None, "", []):
+                ctx[pk] = remote_prof[pk]
         ctx["today_foods"] = sb.list_today_food_logs(
             user_id=user.user_id,
             user_jwt=user.jwt,

@@ -344,6 +344,44 @@ class SupabaseClient:
             pass
         return None
 
+    def get_user_profile(self, *, user_id: str, user_jwt: str | None = None) -> dict[str, Any]:
+        """Fetch user profile row from public.user_profiles for ask context enrichment."""
+        if not self.configured or not user_id:
+            return {}
+        headers = self._headers(use_service_role=not bool(user_jwt), user_jwt=user_jwt)
+        try:
+            with httpx.Client(timeout=6.0) as client:
+                resp = client.get(
+                    f"{self.settings.supabase_rest_url}/user_profiles",
+                    headers=headers,
+                    params={
+                        "select": "nickname,gender,age_years,weight_kg,height_cm,activity_level,goal,target_kcal,target_protein_g,allergies,dinner_reminder_time",
+                        "id": f"eq.{user_id}",
+                        "limit": "1",
+                    },
+                )
+            if resp.status_code >= 400:
+                return {}
+            rows = resp.json()
+            if not isinstance(rows, list) or not rows:
+                return {}
+            p = rows[0]
+            return {
+                "name": p.get("nickname") or "Anda",
+                "gender": p.get("gender"),
+                "age": p.get("age_years"),
+                "weight_kg": p.get("weight_kg"),
+                "height_cm": p.get("height_cm"),
+                "activity_factor": p.get("activity_level"),
+                "goal": p.get("goal"),
+                "target_kcal": p.get("target_kcal"),
+                "target_protein_g": p.get("target_protein_g"),
+                "allergies": p.get("allergies") if isinstance(p.get("allergies"), list) else [],
+                "preferred_meal_time": p.get("dinner_reminder_time") or "19:00",
+            }
+        except (httpx.HTTPError, ValueError):
+            return {}
+
     def resolve_channel_user(self, *, channel: str, external_id: str) -> dict[str, Any]:
         """Load linked user profile and today's remaining macros for verified webhook senders."""
         if not self.configured or not external_id or not self.settings.supabase_service_role_key:
