@@ -18,28 +18,6 @@ ALLOWED_MIME_TYPES = frozenset({"image/png", "image/jpeg", "image/webp"})
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_BASE64_CHARS = 7_000_000
 
-_NON_FOOD_FALLBACK_KEYWORDS = (
-    "sepatu",
-    "sandal",
-    "kursi",
-    "meja",
-    "laptop",
-    "hp",
-    "handphone",
-    "telepon",
-    "baju",
-    "celana",
-    "batu",
-    "kayu",
-    "plastik",
-    "kunci",
-    "dompet",
-    "mobil",
-    "motor",
-    "kertas",
-    "sabun",
-)
-
 
 class ImageValidationError(ValueError):
     """Raised when uploaded image size, base64 encoding, or magic bytes are invalid."""
@@ -441,14 +419,6 @@ def analyze_food_text(
                 )
         except LLMGatewayError:
             pass
-
-    lower = cleaned.lower()
-    if any(k in lower for k in _NON_FOOD_FALLBACK_KEYWORDS):
-        return {
-            "is_food": False,
-            "reason": f"'{cleaned}' bukan merupakan makanan atau minuman yang bisa dicatat ke asupan gizi.",
-            "items": [],
-        }
 
     parts = [p.strip() for p in re.split(r"\s*(?:,|\+| sama | dan | plus | dengan )\s*", cleaned, flags=re.IGNORECASE) if p.strip()]
     if not parts:
