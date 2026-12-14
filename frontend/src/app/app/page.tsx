@@ -739,7 +739,21 @@ export default function AppDashboardPage() {
       }
 
       const imagePath = photoFile ? await uploadFoodPhoto(photoFile).catch(() => null) : null;
-      await appendAnalyzedFood(data, imagePath);
+      if (Array.isArray(data.items) && data.items.length > 1) {
+        const loggedItems: MealLogEntry[] = [];
+        for (const item of data.items) {
+          const entry = await appendAnalyzedFood(item, imagePath, Number(item.quantity ?? 1));
+          loggedItems.push(entry);
+        }
+        const totalKcal = loggedItems.reduce((sum, item) => sum + item.kcal, 0);
+        setFoodFeedback({
+          kind: "ok",
+          text: `${loggedItems.length} item dari foto dicatat (${loggedItems.map((i) => i.name).join(", ")}): Total ${totalKcal} kkal.`,
+        });
+      } else {
+        const single = Array.isArray(data.items) && data.items.length === 1 ? data.items[0] : data;
+        await appendAnalyzedFood(single, imagePath);
+      }
       setPhotoPreviewUrl(null);
       setPhotoBase64(null);
       setPhotoFile(null);

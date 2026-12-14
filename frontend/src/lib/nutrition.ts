@@ -73,7 +73,8 @@ export function getEntryMicros(entry: MealLogEntry): { sugarG: number; sodiumMg:
 
   const isBreadedFried = /(tepung|crispy|krispi|kfc|mcd|geprek|fried chicken|nugget|karaage)/i.test(low);
   const isSweetBraised = /(kalasan|bacem|semur|teriyaki|kecap|asam manis|bbq|gudeg|orek)/i.test(low);
-  const isSauceCondiment = /(saus|saos|sambal|kecap|mayo|mayones|dressing|bumbu)/i.test(low);
+  const isMainDish = /(nasi|ayam|daging|ikan|telur|mie|rendang|soto|bakso|gado|pecel)/i.test(low);
+  const isSauceCondiment = !isMainDish && /(saus|saos|sambal|kecap|mayo|mayones|dressing|bumbu)/i.test(low);
   const isSweetDessert = /(kue|bolu|donat|brownies|martabak|cake|biskuit|wafer|puding|es krim|selai|meses)/i.test(low);
 
   let sugarG = entry.sugarG;
