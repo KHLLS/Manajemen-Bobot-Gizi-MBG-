@@ -14,7 +14,7 @@ from langgraph.graph import END, START, StateGraph
 
 from ..calendar_oauth import create_google_calendar_event, refresh_calendar_access_token
 from ..config import Settings, get_settings
-from ..llm import LLMGatewayError, TransportFn, chat_completion
+from ..llm import LLMGatewayError, TransportFn, chat_completion, has_llm_provider
 from ..supabase_client import SupabaseClient
 from ..tools import ALL_TOOLS, TOOLS_BY_NAME, cari_nutrisi_pangan
 
@@ -298,7 +298,7 @@ def build_nutrition_graph(
                 else "Maaf, permintaan tidak dapat diproses karena berada di luar kebijakan asisten gizi MBG.",
             }
 
-        if cfg.opencode_api_key:
+        if has_llm_provider(cfg):
             try:
                 msg = chat_completion(
                     [

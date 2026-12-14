@@ -38,6 +38,22 @@ def _default_post_json(
     return data
 
 
+def has_llm_provider(settings: Settings | None = None) -> bool:
+    """Return True when either primary OpenCode Go or fallback Kenari chat is configured."""
+    cfg = settings or get_settings()
+    return bool(cfg.opencode_api_key or (cfg.kenari_api_key and cfg.kenari_chat_url))
+
+
+def _extract_choice_message(data: dict[str, Any]) -> dict[str, Any]:
+    try:
+        message = data["choices"][0]["message"]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise LLMGatewayError("Format choices[0].message tidak valid dari gateway.") from exc
+    if not isinstance(message, dict):
+        raise LLMGatewayError("Respons message bukan dictionary.")
+    return message
+
+
 def chat_completion(
     messages: list[dict[str, Any]],
     *,
@@ -48,38 +64,65 @@ def chat_completion(
     settings: Settings | None = None,
     transport: TransportFn | None = None,
 ) -> dict[str, Any]:
-    """Send chat messages to OpenCode Go and return raw `choices[0]['message']`."""
+    """Send chat messages to OpenCode Go (primary) with automatic fallback to Kenari."""
     cfg = settings or get_settings()
-    if not cfg.opencode_api_key:
-        raise LLMGatewayError("OPENCODE_API_KEY belum tersedia di .env atau environment.")
+    has_kenari = bool(cfg.kenari_api_key and cfg.kenari_chat_url)
+    if not cfg.opencode_api_key and not has_kenari:
+        raise LLMGatewayError("OPENCODE_API_KEY maupun KENARI_API_KEY belum tersedia di .env atau environment.")
 
-    payload: dict[str, Any] = {
-        "model": model or cfg.opencode_model,
-        "messages": messages,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "reasoning_effort": "none",
-    }
-    if tools:
-        payload["tools"] = tools
-
-    headers = {
-        "Authorization": f"Bearer {cfg.opencode_api_key}",
-        "Content-Type": "application/json",
-        "User-Agent": USER_AGENT,
-        SESSION_HEADER: cfg.opencode_session,
-    }
     post = transport or _default_post_json
-    data = post(cfg.opencode_chat_url, payload, headers, CHAT_TIMEOUT_SECONDS)
+    target_model = model or cfg.opencode_model
+    primary_error: LLMGatewayError | None = None
 
-    try:
-        message = data["choices"][0]["message"]
-    except (KeyError, IndexError, TypeError) as exc:
-        raise LLMGatewayError("Format choices[0].message tidak valid dari gateway.") from exc
+    if cfg.opencode_api_key:
+        payload: dict[str, Any] = {
+            "model": target_model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "reasoning_effort": "none",
+        }
+        if tools:
+            payload["tools"] = tools
 
-    if not isinstance(message, dict):
-        raise LLMGatewayError("Respons message bukan dictionary.")
-    return message
+        headers = {
+            "Authorization": f"Bearer {cfg.opencode_api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": USER_AGENT,
+            SESSION_HEADER: cfg.opencode_session,
+        }
+        try:
+            data = post(cfg.opencode_chat_url, payload, headers, CHAT_TIMEOUT_SECONDS)
+            return _extract_choice_message(data)
+        except LLMGatewayError as exc:
+            primary_error = exc
+            if not has_kenari:
+                raise
+
+    if has_kenari:
+        fallback_model = (
+            cfg.kenari_guardrail_model
+            if target_model == cfg.guardrail_model
+            else cfg.kenari_fallback_model
+        )
+        fb_payload: dict[str, Any] = {
+            "model": fallback_model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+        if tools:
+            fb_payload["tools"] = tools
+
+        fb_headers = {
+            "Authorization": f"Bearer {cfg.kenari_api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": USER_AGENT,
+        }
+        data = post(cfg.kenari_chat_url, fb_payload, fb_headers, CHAT_TIMEOUT_SECONDS)
+        return _extract_choice_message(data)
+
+    raise primary_error or LLMGatewayError("Tidak ada penyedia LLM yang tersedia.")
 
 
 def embed_text(text: str, *, settings: Settings | None = None) -> list[float] | None:

@@ -13,6 +13,8 @@ DEFAULT_OPENCODE_MODEL = "deepseek-v4.1-flash"
 DEFAULT_GUARDRAIL_MODEL = "jev-1.14"
 DEFAULT_OPENCODE_SESSION = "mbg-nutrition-session"
 DEFAULT_EMBEDDING_MODEL = "qwen3-embedding-0.6b"
+DEFAULT_KENARI_FALLBACK_MODEL = "muse-ember-1-0"
+DEFAULT_KENARI_GUARDRAIL_MODEL = "jev-1-14"
 
 _INLINE_COMMENT = re.compile(r"\s+#")
 
@@ -57,6 +59,8 @@ class Settings:
     kenari_api_key: str = field(default="", repr=False)
     kenari_base_url: str = ""
     embedding_model: str = DEFAULT_EMBEDDING_MODEL
+    kenari_fallback_model: str = DEFAULT_KENARI_FALLBACK_MODEL
+    kenari_guardrail_model: str = DEFAULT_KENARI_GUARDRAIL_MODEL
     supabase_url: str = ""
     supabase_anon_key: str = field(default="", repr=False)
     supabase_service_role_key: str = field(default="", repr=False)
@@ -77,6 +81,15 @@ class Settings:
     def opencode_chat_url(self) -> str:
         return f"{self.opencode_base_url.rstrip('/')}/chat/completions"
 
+    @property
+    def kenari_chat_url(self) -> str:
+        base = self.kenari_base_url.rstrip("/")
+        if not base:
+            return ""
+        if base.endswith("/chat/completions"):
+            return base
+        return f"{base}/chat/completions" if base.endswith("/v1") else f"{base}/v1/chat/completions"
+
 
 def get_settings(env_file: Path = ROOT_ENV_FILE) -> Settings:
     """Load current Settings snapshot from disk and process environment."""
@@ -90,6 +103,12 @@ def get_settings(env_file: Path = ROOT_ENV_FILE) -> Settings:
         kenari_api_key=vals.get("KENARI_API_KEY", "").strip(),
         kenari_base_url=vals.get("KENARI_BASE_URL", "").strip().rstrip("/"),
         embedding_model=vals.get("KENARI_EMBEDDING_MODEL", "").strip() or DEFAULT_EMBEDDING_MODEL,
+        kenari_fallback_model=(
+            vals.get("KENARI_FALLBACK_MODEL", "").strip() or DEFAULT_KENARI_FALLBACK_MODEL
+        ),
+        kenari_guardrail_model=(
+            vals.get("KENARI_GUARDRAIL_MODEL", "").strip() or DEFAULT_KENARI_GUARDRAIL_MODEL
+        ),
         supabase_url=vals.get("SUPABASE_URL", "").strip().rstrip("/"),
         supabase_anon_key=vals.get("SUPABASE_ANON_KEY", "").strip(),
         supabase_service_role_key=vals.get("SUPABASE_SERVICE_ROLE_KEY", "").strip(),

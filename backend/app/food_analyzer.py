@@ -9,7 +9,7 @@ import re
 from typing import Any
 
 from .config import Settings, get_settings
-from .llm import LLMGatewayError, TransportFn, chat_completion
+from .llm import LLMGatewayError, TransportFn, chat_completion, has_llm_provider
 from .nutrition import scale_food_portion
 from .supabase_client import SupabaseClient
 from .web_search import format_web_nutrition_snippet, search_nutrition_web
@@ -381,7 +381,7 @@ def analyze_food_text(
         return {"is_food": False, "reason": "Masukkan nama makanan atau minuman terlebih dahulu.", "items": []}
 
     cfg = settings or get_settings()
-    if cfg.opencode_api_key:
+    if has_llm_provider(cfg):
         prompt = (
             "Tugasmu: (1) periksa apakah input user berisi makanan/minuman yang dapat dikonsumsi manusia; "
             "(2) jika YA, pecah menjadi daftar item terpisah bila user menyebut beberapa makanan/minuman sekaligus "
@@ -456,7 +456,7 @@ def analyze_food_photo(
     data_url = f"data:{safe_mime};base64,{b64_clean}"
 
     cfg = settings or get_settings()
-    if not cfg.opencode_api_key:
+    if not has_llm_provider(cfg):
         raise LLMGatewayError("Layanan analisis foto membutuhkan kunci model AI di server.")
 
     vision_prompt = (
