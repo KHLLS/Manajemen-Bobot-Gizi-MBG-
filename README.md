@@ -82,3 +82,14 @@ Jalankan berkas di `backend/sql/` secara berurutan pada Supabase SQL Editor bila
    ```
 
 6. Buka `http://localhost:3000` di browser Anda.
+
+## Sumber Dataset & Referensi
+
+- **Dataset TKPI Indonesia (1.146 item pangan):** [intanypurbasari/food-nutrition](https://github.com/intanypurbasari/food-nutrition)
+- **Referensi Nutrisi Tambahan & Pangan Kemasan:** [USDA FoodData Central](https://fdc.nal.usda.gov/) & [Open Food Facts](https://world.openfoodfacts.org/)
+- **Standar Kebutuhan & Batas Gizi Harian:** [WHO Guideline: Sugars intake](https://www.who.int/publications/i/item/9789241549028), [WHO Sodium intake](https://www.who.int/news-room/fact-sheets/detail/salt-reduction), & Mifflin-St Jeor / IMT WHO Asia-Pasifik
+- **Bridge WhatsApp (OpenWA):** [@open-wa/wa-automate](https://github.com/open-wa/wa-automate-nodejs) (`@open-wa/wa-automate` di [npm](https://www.npmjs.com/package/@open-wa/wa-automate))
+- **Bot Telegram:** [Telegram Bot API](https://core.telegram.org/bots/api)
+- **Sinkronisasi Jadwal:** [Google Calendar API v3](https://developers.google.com/calendar/api/v3/reference)
+- **Orkestrasi Agent & Pencarian Web:** [LangGraph](https://github.com/langchain-ai/langgraph), [LangChain](https://github.com/langchain-ai/langchain), & [Tavily Search API](https://tavily.com/)
+- **Database, Auth, & Vector Search:** [Supabase](https://supabase.com/) (`pgvector` + RLS)
