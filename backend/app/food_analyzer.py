@@ -142,6 +142,47 @@ def _build_reference_context(food_name: str, *, settings: Settings) -> str:
     return ""
 
 
+_UNIT_GRAM_BOUNDS: tuple[tuple[re.Pattern[str], float, float], ...] = (
+    (re.compile(r"\b(\d{1,2})\s*(?:sdt|sendok\s*teh)\b", re.IGNORECASE), 5.0, 10.0),
+    (re.compile(r"\b(\d{1,2})\s*(?:sdm|sendok\s*makan)\b", re.IGNORECASE), 15.0, 25.0),
+    (re.compile(r"\b(\d{1,2})\s*(?:tusuk)\b", re.IGNORECASE), 20.0, 35.0),
+    (re.compile(r"\b(\d{1,2})\s*(?:sendok\s*nasi|centong)\b", re.IGNORECASE), 50.0, 75.0),
+    (re.compile(r"\b(\d{1,2})\s*(?:lembar|helai)\b", re.IGNORECASE), 30.0, 50.0),
+    (re.compile(r"\b(\d{1,2})\s*(?:butir|biji|buah|potong|ekor)\b", re.IGNORECASE), 65.0, 95.0),
+    (re.compile(r"\b(\d{1,2})\s*(?:gelas|cup|cangkir|botol)\b", re.IGNORECASE), 220.0, 350.0),
+)
+
+
+def _clamp_estimated_grams_by_unit(
+    estimated: float,
+    *,
+    raw_input: str,
+    normalized_name: str,
+    quantity: float,
+) -> float:
+    """Keep LLM portion weight realistic when user gave an explicit household unit or piece count."""
+    low_in = raw_input.lower()
+    if re.search(r"\b\d+(?:[.,]\d+)?\s*(?:g|gr|gram|kg|ml|l|liter)\b", low_in):
+        return estimated
+    for pattern, typical_g, max_per_unit_g in _UNIT_GRAM_BOUNDS:
+        m = pattern.search(low_in)
+        if m:
+            cnt = max(1, min(20, int(m.group(1))))
+            if estimated > cnt * max_per_unit_g or (cnt == 1 and estimated in (120.0, 150.0) and typical_g < 100.0):
+                return cnt * typical_g
+            return estimated
+    m_tail = re.search(r"\b(\d{1,2})\s*$", low_in.strip())
+    if m_tail:
+        cnt = max(1, min(20, int(m_tail.group(1))))
+        if estimated > cnt * 95.0 or (cnt == 1 and estimated in (120.0, 150.0)):
+            is_sauced = any(k in normalized_name.lower() for k in ("balado", "semur", "kecap", "rendang", "kari"))
+            return cnt * (75.0 if is_sauced else 65.0)
+        return estimated
+    if quantity == 1 and estimated in (120.0, 150.0) and any(k in normalized_name.lower() for k in ("telur", "telor")):
+        return 75.0 if "balado" in normalized_name.lower() else 60.0
+    return estimated
+
+
 def _format_verified_food(
     *,
     parsed: dict[str, Any],
@@ -154,24 +195,17 @@ def _format_verified_food(
 
     name = str(parsed.get("normalized_name") or fallback_name).replace("\u2014", "-").strip()[:120]
     estimated = _safe_float(parsed.get("estimated_grams"), 150.0, min_val=5.0, max_val=2000.0)
-    low_fb = fallback_name.lower()
-    low_nm = name.lower()
-    is_plain_egg_dish = (
-        ("telur" in low_nm or "telor" in low_nm)
-        and not any(x in low_nm for x in ("martabak", "mie", "kerupuk", "nasi goreng", "salad"))
-    )
-    if weight_grams is None and is_plain_egg_dish:
-        m_cnt = re.search(r"\b(\d{1,2})\s*(?:butir|biji|buah)?\b", low_fb)
-        egg_cnt = max(1, min(10, int(m_cnt.group(1)))) if m_cnt else max(1, int(_safe_float(parsed.get("quantity"), 1.0, min_val=1.0, max_val=10.0)))
-        per_egg = 75.0 if any(k in low_nm for k in ("balado", "semur", "kecap", "rendang", "kari")) else 60.0
-        if estimated > egg_cnt * 80.0 or (egg_cnt == 1 and estimated in (120.0, 150.0)):
-            estimated = egg_cnt * per_egg
+    if weight_grams is None:
+        estimated = _clamp_estimated_grams_by_unit(
+            estimated,
+            raw_input=fallback_name,
+            normalized_name=name,
+            quantity=_safe_float(parsed.get("quantity"), 1.0, min_val=1.0, max_val=20.0),
+        )
     grams = _safe_float(weight_grams, estimated, min_val=5.0, max_val=2000.0) if weight_grams else estimated
 
     kcal_100 = _safe_float(parsed.get("kcal_per_100g"), 120.0, min_val=0.0, max_val=950.0)
     pro_100 = _safe_float(parsed.get("protein_per_100g"), 4.0, min_val=0.0, max_val=100.0)
-    if is_plain_egg_dish and pro_100 > 13.0:
-        pro_100 = 11.5 if any(k in low_nm for k in ("balado", "semur", "kecap")) else 12.0
     carbs_100 = _safe_float(parsed.get("carbs_per_100g"), 15.0, min_val=0.0, max_val=100.0)
     fat_100 = _safe_float(parsed.get("fat_per_100g"), 3.0, min_val=0.0, max_val=100.0)
     fiber_100 = _safe_float(parsed.get("fiber_per_100g"), 1.0, min_val=0.0, max_val=100.0)
@@ -422,7 +456,10 @@ def analyze_food_text(
             "Tugasmu: (1) periksa apakah input user berisi makanan/minuman yang dapat dikonsumsi manusia; "
             "(2) jika YA, pecah menjadi daftar item terpisah bila user menyebut beberapa makanan/minuman sekaligus "
             "(mis. 'telur balado 2 sama nasi uduk 2 sendok nasi dan sambal goreng' -> 3 item terpisah). "
-            "Konversikan takaran rumah tangga Indonesia ke gram secara akurat: 1 butir telur (rebus/ceplok/dadar/balado, termasuk jika user menulis angka '1' seperti 'telur balado 1') = ~60g (atau ~75g total dengan bumbu balado) dengan protein ~6-7g per butir (~9-11g protein/100g, jangan gunakan 150g untuk 1 butir telur), 1 sendok nasi/centong = ~50g, "
+            "Konversikan takaran rumah tangga Indonesia ke gram secara akurat sesuai satuan apa pun yang disebut user: "
+            "1 butir telur = ~60g (~75g dengan bumbu balado, protein ~6-7g per butir), 1 sendok nasi/centong = ~50g, "
+            "1 sdm = ~15g, 1 sdt = ~5g, 1 tusuk sate = ~20g, 1 potong tempe/tahu/lauk = ~50-80g, 1 lembar roti = ~30g, 1 gelas minuman = ~220g. "
+            "JANGAN menyalin angka contoh sebagai default; hitung `estimated_grams` sesuai total porsi aktual yang disebut user. "
             "1 sdm = ~15g, 1 gelas minuman = ~220g. Untuk minuman manis/berperisa (seperti kopi hitam manis, kopi dengan gula, es teh manis, kopi susu), "
             "WAJIB hitung kalori gula/susu di dalamnya DAN isi `sugar_per_100g` (mis. kopi dengan gula 200g: `sugar_per_100g` ~6-8g, jangan 0) serta `sodium_mg_per_100g` secara realistis untuk masakan berbumbu/goreng (mis. 200-450 mg). "
             "Untuk makanan berkarbohidrat seperti nasi/roti/mie, isi `sugar_per_100g` secara realistis (termasuk gula alami/glukosa ~0.2-1.5g/100g, jangan biarkan 0 jika mengandung karbohidrat). "
