@@ -186,9 +186,12 @@ def catat_makan_harian(
     protein_g: float,
     carbs_g: float = 0.0,
     fat_g: float = 0.0,
+    sugar_g: float = 0.0,
+    sodium_mg: float = 0.0,
+    fiber_g: float = 0.0,
     meal_type: str = "makan_malam",
 ) -> str:
-    """Catat makanan yang sudah dimakan user ke log harian dan perbarui sisa kalori serta protein. meal_type wajib salah satu dari: sarapan, makan_siang, camilan, makan_malam."""
+    """Catat makanan yang sudah dimakan user ke log harian dan perbarui sisa kalori, protein, serta batas WHO (gula/natrium/serat). meal_type wajib salah satu dari: sarapan, makan_siang, camilan, makan_malam."""
     cleaned_name = food_name.strip()[:160]
     if not cleaned_name:
         return json.dumps({"status": "ignored", "reason": "Nama makanan kosong."}, ensure_ascii=False)
@@ -206,6 +209,9 @@ def catat_makan_harian(
             "protein_g": round(max(0.0, float(protein_g)), 1),
             "carbs_g": round(max(0.0, float(carbs_g)), 1),
             "fat_g": round(max(0.0, float(fat_g)), 1),
+            "sugar_g": round(max(0.0, float(sugar_g)), 1),
+            "sodium_mg": round(max(0.0, float(sodium_mg))),
+            "fiber_g": round(max(0.0, float(fiber_g)), 1),
             "meal_type": mt,
         },
         ensure_ascii=False,

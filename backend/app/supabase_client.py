@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
+import hashlib
+import hmac
 import re
 import secrets
 from typing import Any
@@ -50,8 +53,46 @@ def contains_sensitive_memory(text: str) -> bool:
     return any(pat.search(cleaned) for pat in _SENSITIVE_MEMORY_PATTERNS)
 
 
-def _normalize_memory_text(text: str) -> str:
-    return re.sub(r"[^a-z0-9\s]", " ", str(text or "").lower()).split().__str__()
+def _encrypt_token(raw: str, secret_key: str) -> str:
+    """Encrypt OAuth token with stdlib HMAC-SHA256 stream cipher when key is present."""
+    cleaned = raw.strip()
+    if not cleaned or not secret_key:
+        return cleaned
+    nonce = secrets.token_bytes(16)
+    key_bytes = hashlib.sha256(secret_key.encode("utf-8")).digest()
+    plain = cleaned.encode("utf-8")
+    stream = bytearray()
+    counter = 0
+    while len(stream) < len(plain):
+        stream.extend(hmac.new(key_bytes, nonce + counter.to_bytes(4, "big"), hashlib.sha256).digest())
+        counter += 1
+    cipher = bytes(a ^ b for a, b in zip(plain, stream))
+    mac = hmac.new(key_bytes, b"enc1:" + nonce + cipher, hashlib.sha256).digest()[:16]
+    return "enc1:" + base64.urlsafe_b64encode(nonce + mac + cipher).decode("ascii")
+
+
+def _decrypt_token(stored: str, secret_key: str) -> str:
+    """Decrypt enc1-prefixed OAuth token; passes through legacy plaintext tokens."""
+    cleaned = stored.strip()
+    if not cleaned.startswith("enc1:") or not secret_key:
+        return cleaned
+    try:
+        blob = base64.urlsafe_b64decode(cleaned[5:].encode("ascii"))
+        if len(blob) < 33:
+            return ""
+        nonce, mac, cipher = blob[:16], blob[16:32], blob[32:]
+        key_bytes = hashlib.sha256(secret_key.encode("utf-8")).digest()
+        expected = hmac.new(key_bytes, b"enc1:" + nonce + cipher, hashlib.sha256).digest()[:16]
+        if not hmac.compare_digest(mac, expected):
+            return ""
+        stream = bytearray()
+        counter = 0
+        while len(stream) < len(cipher):
+            stream.extend(hmac.new(key_bytes, nonce + counter.to_bytes(4, "big"), hashlib.sha256).digest())
+            counter += 1
+        return bytes(a ^ b for a, b in zip(cipher, stream)).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return ""
 
 
 def _memory_tokens(text: str) -> set[str]:
@@ -313,24 +354,43 @@ class SupabaseClient:
                         f"{self.settings.supabase_rest_url}/food_logs",
                         headers=headers,
                         params={
-                            "select": "calories_kcal,protein_g",
+                            "select": "calories_kcal,protein_g,sugar_g,sodium_mg,fiber_g",
                             "user_id": f"eq.{user_id}",
                             "logged_at": f"gte.{start_wib.astimezone(dt.timezone.utc).isoformat()}",
                         },
                     )
+                    if logs_resp.status_code == 400:
+                        logs_resp = client.get(
+                            f"{self.settings.supabase_rest_url}/food_logs",
+                            headers=headers,
+                            params={
+                                "select": "calories_kcal,protein_g",
+                                "user_id": f"eq.{user_id}",
+                                "logged_at": f"gte.{start_wib.astimezone(dt.timezone.utc).isoformat()}",
+                            },
+                        )
                     consumed_kcal = 0.0
                     consumed_pro = 0.0
+                    consumed_sugar = 0.0
+                    consumed_sodium = 0.0
+                    consumed_fiber = 0.0
                     if logs_resp.status_code < 400:
                         log_rows = logs_resp.json()
                         if isinstance(log_rows, list):
                             consumed_kcal = sum(float(r.get("calories_kcal") or 0) for r in log_rows)
                             consumed_pro = sum(float(r.get("protein_g") or 0) for r in log_rows)
+                            consumed_sugar = sum(float(r.get("sugar_g") or 0) for r in log_rows)
+                            consumed_sodium = sum(float(r.get("sodium_mg") or 0) for r in log_rows)
+                            consumed_fiber = sum(float(r.get("fiber_g") or 0) for r in log_rows)
                     return {
                         "user_id": user_id,
                         "name": p.get("nickname") or "Anda",
                         "target_kcal": target_kcal,
                         "remaining_kcal": max(0, round(target_kcal - consumed_kcal)),
                         "remaining_protein_g": max(0, round(target_pro - consumed_pro)),
+                        "consumed_sugar_g": round(consumed_sugar, 1),
+                        "consumed_sodium_mg": round(consumed_sodium),
+                        "consumed_fiber_g": round(consumed_fiber, 1),
                         "allergies": p.get("allergies") or [],
                         "preferred_meal_time": p.get("dinner_reminder_time") or "19:00",
                     }
@@ -439,7 +499,13 @@ class SupabaseClient:
                 )
             if resp.status_code < 400:
                 rows = resp.json()
-                return rows[0] if isinstance(rows, list) and rows else None
+                if isinstance(rows, list) and rows:
+                    row = dict(rows[0])
+                    enc_key = self.settings.calendar_token_encryption_key or self.settings.supabase_service_role_key
+                    raw_tok = str(row.get("encrypted_refresh_token") or "")
+                    if raw_tok:
+                        row["encrypted_refresh_token"] = _decrypt_token(raw_tok, enc_key)
+                    return row
         except httpx.HTTPError:
             pass
         return None
@@ -454,14 +520,15 @@ class SupabaseClient:
     ) -> bool:
         if not self.configured or not user_id or not self.settings.supabase_service_role_key:
             return False
-        # shortcut: requires SUPABASE_SERVICE_ROLE_KEY due to RLS; stores token in encrypted_refresh_token until KMS added
         headers = self._headers(use_service_role=True)
         headers["Prefer"] = "resolution=merge-duplicates"
+        enc_key = self.settings.calendar_token_encryption_key or self.settings.supabase_service_role_key
+        protected_tok = _encrypt_token(refresh_token or access_token, enc_key)
         payload = {
             "user_id": user_id,
             "provider": "google_calendar",
             "scopes": ["https://www.googleapis.com/auth/calendar.events"],
-            "encrypted_refresh_token": refresh_token or access_token,
+            "encrypted_refresh_token": protected_tok,
             "token_expires_at": expires_at,
         }
         try:
@@ -547,6 +614,7 @@ class SupabaseClient:
         user_jwt: str | None = None,
         limit: int = 4,
         from_webhook: bool = False,
+        existing_memories: list[dict[str, Any]] | None = None,
     ) -> list[dict[str, Any]]:
         """Retrieve top-k relevant active episode memories via pgvector RPC with text fallback."""
         if not self.configured or not user_id or not query.strip():
@@ -575,16 +643,17 @@ class SupabaseClient:
 
         # Text overlap fallback over active episodes
         q_tokens = _memory_tokens(query)
-        episodes = [
-            m
-            for m in self.list_user_memories(
+        source_mems = (
+            existing_memories
+            if existing_memories is not None
+            else self.list_user_memories(
                 user_id=user_id,
                 user_jwt=user_jwt,
                 limit=30,
                 from_webhook=from_webhook,
             )
-            if m.get("kind") == "episode"
-        ]
+        )
+        episodes = [m for m in source_mems if m.get("kind") == "episode"]
         scored: list[tuple[int, dict[str, Any]]] = []
         for ep in episodes:
             overlap = len(q_tokens & _memory_tokens(str(ep.get("content", ""))))
@@ -606,6 +675,7 @@ class SupabaseClient:
         source_type: str = "user_message",
         user_jwt: str | None = None,
         from_webhook: bool = False,
+        existing_memories: list[dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """Persist rule/fact/episode memory with dedup, single-key supersede, and poisoning guards."""
         if source_type != "user_message":
@@ -623,33 +693,39 @@ class SupabaseClient:
         safe_type = memory_type if memory_type in {"preference", "habit", "dislike"} else "preference"
         headers = self._headers(use_service_role=from_webhook and not user_jwt, user_jwt=user_jwt)
 
-        existing = self.list_user_memories(
-            user_id=user_id,
-            user_jwt=user_jwt,
-            limit=40,
-            from_webhook=from_webhook,
+        existing = (
+            existing_memories
+            if existing_memories is not None
+            else self.list_user_memories(
+                user_id=user_id,
+                user_jwt=user_jwt,
+                limit=40,
+                from_webhook=from_webhook,
+            )
         )
         for row in existing:
             if is_duplicate_memory(str(row.get("content", "")), cleaned):
                 return {"action": "ignored", "reason": "duplicate", "id": row.get("id")}
 
-        # Supersede active fact (or same-key rule) when value changes
+        # Bulk-supersede active fact/rule with same (user_id, key) in one PATCH
         superseded_ids: list[str] = []
         if safe_key and safe_kind in {"fact", "rule"}:
+            superseded_ids = [str(row["id"]) for row in existing if row.get("key") == safe_key and row.get("id")]
             now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
-            for row in existing:
-                if row.get("key") == safe_key and row.get("id"):
-                    superseded_ids.append(str(row["id"]))
-                    try:
-                        with httpx.Client(timeout=8.0) as client:
-                            client.patch(
-                                f"{self.settings.supabase_rest_url}/user_semantic_memories",
-                                headers=headers,
-                                params={"id": f"eq.{row['id']}", "user_id": f"eq.{user_id}"},
-                                json={"superseded_at": now_iso},
-                            )
-                    except httpx.HTTPError:
-                        pass
+            try:
+                with httpx.Client(timeout=8.0) as client:
+                    client.patch(
+                        f"{self.settings.supabase_rest_url}/user_semantic_memories",
+                        headers=headers,
+                        params={
+                            "user_id": f"eq.{user_id}",
+                            "key": f"eq.{safe_key}",
+                            "superseded_at": "is.null",
+                        },
+                        json={"superseded_at": now_iso},
+                    )
+            except httpx.HTTPError:
+                pass
 
         payload: dict[str, Any] = {
             "user_id": user_id,
@@ -675,8 +751,25 @@ class SupabaseClient:
                     headers=headers,
                     json=payload,
                 )
+                if resp.status_code == 409 and safe_key:
+                    # Concurrent supersede race: force supersede active key then retry once
+                    now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
+                    client.patch(
+                        f"{self.settings.supabase_rest_url}/user_semantic_memories",
+                        headers=headers,
+                        params={
+                            "user_id": f"eq.{user_id}",
+                            "key": f"eq.{safe_key}",
+                            "superseded_at": "is.null",
+                        },
+                        json={"superseded_at": now_iso},
+                    )
+                    resp = client.post(
+                        f"{self.settings.supabase_rest_url}/user_semantic_memories",
+                        headers=headers,
+                        json=payload,
+                    )
                 if resp.status_code == 400:
-                    # Fallback for v1 schema before migration 005
                     resp = client.post(
                         f"{self.settings.supabase_rest_url}/user_semantic_memories",
                         headers=headers,
@@ -722,24 +815,26 @@ class SupabaseClient:
         for row in all_rows:
             row_key = str(row.get("key") or "").lower()
             row_tokens = _memory_tokens(str(row.get("content", "")))
+            # Match by exact key or whole-word token subset (never raw substring, so 'ikan' won't match 'berikan')
             if (safe_key and row_key == safe_key) or (q_tokens and q_tokens <= row_tokens):
-                if row.get("id"):
-                    target_ids.append(str(row["id"]))
-            elif query and query.strip().lower() in str(row.get("content", "")).lower():
                 if row.get("id"):
                     target_ids.append(str(row["id"]))
 
         deleted_memories = 0
-        for mid in target_ids:
+        if target_ids:
             try:
                 with httpx.Client(timeout=8.0) as client:
                     resp = client.delete(
                         f"{self.settings.supabase_rest_url}/user_semantic_memories",
-                        headers=headers,
-                        params={"id": f"eq.{mid}", "user_id": f"eq.{user_id}"},
+                        headers={**headers, "Prefer": "return=representation"},
+                        params={
+                            "id": f"in.({','.join(target_ids)})",
+                            "user_id": f"eq.{user_id}",
+                        },
                     )
                 if resp.status_code < 400:
-                    deleted_memories += 1
+                    data = resp.json()
+                    deleted_memories = len(data) if isinstance(data, list) else len(target_ids)
             except httpx.HTTPError:
                 pass
 
@@ -847,6 +942,9 @@ class SupabaseClient:
         protein_g: float,
         carbs_g: float,
         fat_g: float,
+        sugar_g: float = 0.0,
+        sodium_mg: float = 0.0,
+        fiber_g: float = 0.0,
         meal_type: str = "makan_malam",
         channel: str = "web",
         user_jwt: str | None = None,
@@ -861,7 +959,7 @@ class SupabaseClient:
         mt = meal_type if meal_type in {"sarapan", "makan_siang", "camilan", "makan_malam"} else "makan_malam"
         ch = channel if channel in {"web", "openwa", "telegram", "mcp"} else "web"
         headers = self._headers(use_service_role=from_webhook and not user_jwt, user_jwt=user_jwt)
-        payload = {
+        base_payload = {
             "user_id": user_id,
             "meal_type": mt,
             "food_name": food_name.strip()[:160],
@@ -873,13 +971,25 @@ class SupabaseClient:
             "fat_g": round(max(0.0, float(fat_g)), 2),
             "channel": ch,
         }
+        v2_payload = {
+            **base_payload,
+            "sugar_g": round(max(0.0, float(sugar_g)), 2),
+            "sodium_mg": round(max(0.0, float(sodium_mg))),
+            "fiber_g": round(max(0.0, float(fiber_g)), 2),
+        }
         try:
             with httpx.Client(timeout=8.0) as client:
                 resp = client.post(
                     f"{self.settings.supabase_rest_url}/food_logs",
                     headers=headers,
-                    json=payload,
+                    json=v2_payload,
                 )
+                if resp.status_code == 400:
+                    resp = client.post(
+                        f"{self.settings.supabase_rest_url}/food_logs",
+                        headers=headers,
+                        json=base_payload,
+                    )
             return resp.status_code < 400
         except httpx.HTTPError:
             return False

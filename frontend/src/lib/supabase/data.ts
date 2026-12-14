@@ -234,12 +234,14 @@ export async function fetchRemoteTodayFoodLogs(): Promise<{
     userId: user.id,
     logs: data.map((row: Record<string, unknown>) => {
       const dt = new Date(String(row.logged_at));
+      const grams = Math.round(Number(row.portion_gram));
       return {
         id: String(row.id),
         period: DB_TO_PERIOD[String(row.meal_type)] ?? "Makan Siang",
         time: `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`,
         name: String(row.food_name),
-        portion: `${Math.round(Number(row.portion_gram))} g`,
+        portion: `${grams} g`,
+        grams,
         source: (
           row.source === "USDA" || row.source === "OFF" || row.source === "MANUAL"
             ? row.source
@@ -249,9 +251,9 @@ export async function fetchRemoteTodayFoodLogs(): Promise<{
         proteinG: Math.round(Number(row.protein_g)),
         carbsG: Math.round(Number(row.carbs_g)),
         fatG: Math.round(Number(row.fat_g)),
-        sugarG: Number((Number(row.sugar_g ?? 0)).toFixed(1)),
-        sodiumMg: Math.round(Number(row.sodium_mg ?? 0)),
-        fiberG: Number((Number(row.fiber_g ?? 0)).toFixed(1)),
+        sugarG: row.sugar_g !== undefined && row.sugar_g !== null ? Number(Number(row.sugar_g).toFixed(1)) : undefined,
+        sodiumMg: row.sodium_mg !== undefined && row.sodium_mg !== null ? Math.round(Number(row.sodium_mg)) : undefined,
+        fiberG: row.fiber_g !== undefined && row.fiber_g !== null ? Number(Number(row.fiber_g).toFixed(1)) : undefined,
       };
     }),
   };
@@ -518,25 +520,44 @@ export async function fetchRemoteUserMemories(limit = 12): Promise<UserMemoryIte
   } = await supabase.auth.getUser();
   if (!user) return [];
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("user_semantic_memories")
-    .select("id,memory_type,content,created_at")
+    .select("id,memory_type,content,created_at,expires_at")
     .eq("user_id", user.id)
+    .is("superseded_at", null)
     .order("created_at", { ascending: false })
     .limit(limit);
 
+  if (error) {
+    const fallback = await supabase
+      .from("user_semantic_memories")
+      .select("id,memory_type,content,created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+    data = fallback.data as typeof data;
+    error = fallback.error;
+  }
+
   if (error || !data) return [];
 
-  return data.map((row) => ({
-    id: String(row.id),
-    memoryType: (
-      row.memory_type === "habit" || row.memory_type === "dislike"
-        ? row.memory_type
-        : "preference"
-    ) as UserMemoryType,
-    content: String(row.content),
-    createdAt: String(row.created_at),
-  }));
+  const nowMs = Date.now();
+  return data
+    .filter((row: Record<string, unknown>) => {
+      if (!row.expires_at) return true;
+      const expMs = Date.parse(String(row.expires_at));
+      return Number.isNaN(expMs) || expMs > nowMs;
+    })
+    .map((row: Record<string, unknown>) => ({
+      id: String(row.id),
+      memoryType: (
+        row.memory_type === "habit" || row.memory_type === "dislike"
+          ? row.memory_type
+          : "preference"
+      ) as UserMemoryType,
+      content: String(row.content),
+      createdAt: String(row.created_at),
+    }));
 }
 
 export async function deleteRemoteUserMemory(id: string): Promise<boolean> {

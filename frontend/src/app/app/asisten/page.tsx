@@ -509,11 +509,15 @@ export default function AppAsistenPage() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (typeof navigator !== "undefined" && navigator.clipboard) {
-                            void navigator.clipboard.writeText(otpInfo.code);
-                            setCopiedOtp(true);
-                            setTimeout(() => setCopiedOtp(false), 2000);
+                        onClick={async () => {
+                          try {
+                            if (typeof navigator !== "undefined" && navigator.clipboard) {
+                              await navigator.clipboard.writeText(otpInfo.code);
+                              setCopiedOtp(true);
+                              setTimeout(() => setCopiedOtp(false), 2000);
+                            }
+                          } catch {
+                            /* abaikan bila browser memblokir clipboard */
                           }
                         }}
                         className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-[#D4E2D7] bg-white text-[11px] font-semibold text-[#112219] hover:border-[#15803D] transition-colors shrink-0"

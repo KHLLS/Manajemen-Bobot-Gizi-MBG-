@@ -282,6 +282,7 @@ export default function AppDashboardPage() {
       time: new Date().toTimeString().slice(0, 5),
       name: food.name,
       portion: food.portionLabel,
+      grams: food.gramsDefault,
       source: food.source,
       kcal: Math.round(food.kcalPer100g * factor),
       proteinG: Math.round(food.proteinPer100g * factor),
@@ -356,6 +357,7 @@ export default function AppDashboardPage() {
       time: new Date().toTimeString().slice(0, 5),
       name: String(data.food_name),
       portion: itemLabelQty > 1 ? `${gramsRounded} g (${itemLabelQty}x)` : `${gramsRounded} g`,
+      grams: gramsRounded,
       source: "MANUAL",
       kcal: Math.round(Number(data.calories_kcal) * scaleFactor),
       proteinG: Math.round(Number(data.protein_g) * scaleFactor),
@@ -394,11 +396,12 @@ export default function AppDashboardPage() {
     if (nextQty === curQty) return;
     const ratio = nextQty / curQty;
     const gramMatch = entry.portion.match(/(\d+(?:\.\d+)?)\s*g/i);
-    const curGrams = gramMatch ? Number(gramMatch[1]) : 100 * curQty;
+    const curGrams = entry.grams ?? (gramMatch ? Number(gramMatch[1]) : 100 * curQty);
     const nextGrams = Math.max(1, Math.round(curGrams * ratio));
     const nextEntry: MealLogEntry = {
       ...entry,
       portion: nextQty > 1 ? `${nextGrams} g (${nextQty}x)` : `${nextGrams} g`,
+      grams: nextGrams,
       kcal: Math.round(entry.kcal * ratio),
       proteinG: Math.round(entry.proteinG * ratio),
       carbsG: Math.round(entry.carbsG * ratio),

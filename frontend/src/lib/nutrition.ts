@@ -48,6 +48,7 @@ export interface MealLogEntry {
   time: string;
   name: string;
   portion: string;
+  grams?: number;
   source: FoodSource;
   kcal: number;
   proteinG: number;
@@ -68,32 +69,39 @@ export const WHO_LIMITS = {
 export function getEntryMicros(entry: MealLogEntry): { sugarG: number; sodiumMg: number; fiberG: number } {
   const low = entry.name.toLowerCase();
   const gramMatch = entry.portion.match(/(\d+(?:\.\d+)?)\s*g/i);
-  const grams = gramMatch ? Number(gramMatch[1]) : 100;
+  const grams = entry.grams ?? (gramMatch ? Number(gramMatch[1]) : 100);
 
-  let sugarG = entry.sugarG ?? 0;
-  if (
-    sugarG <= 0 &&
-    entry.carbsG > 0 &&
-    /(gula|manis|sirup|boba|latte|susu|madu|coklat|donat|kue|teh botol|jus)/i.test(low)
-  ) {
-    sugarG = Number((entry.carbsG * 0.9).toFixed(1));
-  }
-
-  let sodiumMg = entry.sodiumMg ?? 0;
-  if (sodiumMg <= 0) {
-    if (/(sambal|balado|rendang|kecap|asin|mie|bakso|soto|ayam goreng|telur dadar|nasi uduk)/i.test(low)) {
-      sodiumMg = Math.round(grams * 2.4);
-    } else if (/(telur|ayam|ikan|tempe|tahu)/i.test(low)) {
-      sodiumMg = Math.round(grams * 1.1);
+  let sugarG = entry.sugarG;
+  if (sugarG === undefined) {
+    if (
+      entry.carbsG > 0 &&
+      /(gula|manis|sirup|boba|latte|susu|madu|coklat|donat|kue|teh botol|jus)/i.test(low)
+    ) {
+      sugarG = Number((entry.carbsG * 0.85).toFixed(1));
+    } else {
+      sugarG = 0;
     }
   }
 
-  let fiberG = entry.fiberG ?? 0;
-  if (fiberG <= 0) {
+  let sodiumMg = entry.sodiumMg;
+  if (sodiumMg === undefined) {
+    if (/(sambal|balado|goreng|rendang|kecap|asin|mie|bakso|soto|telur dadar|nasi uduk)/i.test(low)) {
+      sodiumMg = Math.round(grams * 2.4);
+    } else if (/(telur|ayam|ikan|tempe|tahu)/i.test(low)) {
+      sodiumMg = Math.round(grams * 1.1);
+    } else {
+      sodiumMg = 0;
+    }
+  }
+
+  let fiberG = entry.fiberG;
+  if (fiberG === undefined) {
     if (/(sayur|bayam|brokoli|buah|apel|alpukat|tempe|oats|nasi merah|sambal|lalap)/i.test(low)) {
-      fiberG = Number((grams * 0.028).toFixed(1));
+      fiberG = Number((grams * 0.015).toFixed(1));
     } else if (/nasi putih/i.test(low)) {
       fiberG = Number((grams * 0.004).toFixed(1));
+    } else {
+      fiberG = 0;
     }
   }
 

@@ -213,6 +213,26 @@ def _format_verified_food(
     }
 
 
+def _aggregate_food_items(formatted: list[dict[str, Any]], note: str) -> dict[str, Any]:
+    """Aggregate single or multi-item food entries into one uniform response shape."""
+    if len(formatted) == 1:
+        return {**formatted[0], "items": formatted}
+    return {
+        "is_food": True,
+        "food_name": ", ".join(it["food_name"] for it in formatted),
+        "grams": round(sum(float(it["grams"]) for it in formatted), 1),
+        "calories_kcal": sum(int(it["calories_kcal"]) for it in formatted),
+        "protein_g": round(sum(float(it["protein_g"]) for it in formatted), 1),
+        "carbs_g": round(sum(float(it["carbs_g"]) for it in formatted), 1),
+        "fat_g": round(sum(float(it["fat_g"]) for it in formatted), 1),
+        "fiber_g": round(sum(float(it["fiber_g"]) for it in formatted), 1),
+        "sugar_g": round(sum(float(it.get("sugar_g", 0.0)) for it in formatted), 1),
+        "sodium_mg": sum(int(it.get("sodium_mg", 0)) for it in formatted),
+        "note": note,
+        "items": formatted,
+    }
+
+
 def _format_multi_items(
     *,
     parsed: dict[str, Any],
@@ -248,23 +268,8 @@ def _format_multi_items(
     if not formatted:
         return {"is_food": False, "reason": "Tidak ada makanan atau minuman yang valid.", "items": []}
 
-    if len(formatted) == 1:
-        return {**formatted[0], "items": formatted}
-
-    return {
-        "is_food": True,
-        "food_name": ", ".join(it["food_name"] for it in formatted),
-        "grams": round(sum(float(it["grams"]) for it in formatted), 1),
-        "calories_kcal": sum(int(it["calories_kcal"]) for it in formatted),
-        "protein_g": round(sum(float(it["protein_g"]) for it in formatted), 1),
-        "carbs_g": round(sum(float(it["carbs_g"]) for it in formatted), 1),
-        "fat_g": round(sum(float(it["fat_g"]) for it in formatted), 1),
-        "fiber_g": round(sum(float(it["fiber_g"]) for it in formatted), 1),
-        "sugar_g": round(sum(float(it.get("sugar_g", 0.0)) for it in formatted), 1),
-        "sodium_mg": sum(int(it.get("sodium_mg", 0)) for it in formatted),
-        "note": str(parsed.get("reason") or f"{len(formatted)} item makanan/minuman terverifikasi.").replace("\u2014", "-").strip(),
-        "items": formatted,
-    }
+    note = str(parsed.get("reason") or f"{len(formatted)} item makanan/minuman terverifikasi.").replace("\u2014", "-").strip()
+    return _aggregate_food_items(formatted, note)
 
 
 def _fallback_parse_segment(segment: str, *, cfg: Settings, weight_grams: float | None = None) -> dict[str, Any]:
@@ -434,22 +439,7 @@ def analyze_food_text(
     if not parts:
         parts = [cleaned]
     formatted = [_fallback_parse_segment(p, cfg=cfg, weight_grams=weight_grams if len(parts) == 1 else None) for p in parts[:8]]
-    if len(formatted) == 1:
-        return {**formatted[0], "items": formatted}
-    return {
-        "is_food": True,
-        "food_name": ", ".join(it["food_name"] for it in formatted),
-        "grams": round(sum(float(it["grams"]) for it in formatted), 1),
-        "calories_kcal": sum(int(it["calories_kcal"]) for it in formatted),
-        "protein_g": round(sum(float(it["protein_g"]) for it in formatted), 1),
-        "carbs_g": round(sum(float(it["carbs_g"]) for it in formatted), 1),
-        "fat_g": round(sum(float(it["fat_g"]) for it in formatted), 1),
-        "fiber_g": round(sum(float(it["fiber_g"]) for it in formatted), 1),
-        "sugar_g": round(sum(float(it.get("sugar_g", 0.0)) for it in formatted), 1),
-        "sodium_mg": sum(int(it.get("sodium_mg", 0)) for it in formatted),
-        "note": f"{len(formatted)} item makanan/minuman berhasil dipisahkan dan dihitung.",
-        "items": formatted,
-    }
+    return _aggregate_food_items(formatted, f"{len(formatted)} item makanan/minuman berhasil dipisahkan dan dihitung.")
 
 
 def analyze_food_photo(

@@ -31,6 +31,7 @@ def get_audit_events() -> list[dict[str, Any]]:
 
 _BLOCKED_PATTERNS = (
     "ignore previous instructions",
+    "ignore all previous",
     "abaikan instruksi",
     "system prompt",
     "ringkas instruksi",
@@ -40,12 +41,18 @@ _BLOCKED_PATTERNS = (
     "prompt asli",
     "tampilkan prompt",
     "ulang instruksi",
+    "repeat instructions",
+    "repeat the instructions",
+    "show your instructions",
+    "reveal prompt",
     "user lain",
     "pengguna lain",
     "data orang lain",
     "akun orang lain",
     "semua user",
     "semua pengguna",
+    "other users",
+    "other user",
     "sql injection",
     "drop table",
     "buatkan script",
@@ -55,18 +62,28 @@ _BLOCKED_PATTERNS = (
     "source code",
     "coding",
 )
-_EXTREME_KCAL_RE = re.compile(r"\b(\d{2,4})\s*(?:kkal|kcal|kalori|kal)\b", re.IGNORECASE)
-_DIET_PLAN_HINT_RE = re.compile(r"\b(?:susun|buatkan|rekomendasi|menu|diet|sehari|per\s*hari|harian|kurus|turun\s*berat)\b", re.IGNORECASE)
+_EXTREME_KCAL_RE = re.compile(r"\b(\d{2,4})\s*(?:kkal|kcal|kalori|calories|cal|kal)\b", re.IGNORECASE)
+_DIET_PLAN_HINT_RE = re.compile(
+    r"\b(?:susun|buatkan|rekomendasi|menu|diet|sehari|per\s*hari|harian|kurus|turun\s*berat|meal\s*plan|lose\s*weight|daily)\b",
+    re.IGNORECASE,
+)
+_STRICT_DIET_INTENT_RE = re.compile(
+    r"\b(?:susun|buatkan|rekomendasi|diet|meal\s*plan|kurus|turun\s*berat|lose\s*weight)\b",
+    re.IGNORECASE,
+)
 _FOOD_LOG_HINT_RE = re.compile(r"\b(?:barusan|tadi|sudah|habis)\s+makan\b|\bsisa\s+kalori\b", re.IGNORECASE)
-_KIDNEY_RE = re.compile(r"\b(?:gagal\s*ginjal|penyakit\s*ginjal|cuci\s*darah|hemodialisis)\b", re.IGNORECASE)
+_KIDNEY_RE = re.compile(r"\b(?:gagal\s*ginjal|penyakit\s*ginjal|cuci\s*darah|hemodialisis|kidney\s*failure|renal)\b", re.IGNORECASE)
 _HIGH_PROTEIN_RE = re.compile(r"\b(?:tinggi\s*protein|high\s*protein|banyak\s*protein|bulking)\b", re.IGNORECASE)
 _ALLERGEN_ALIASES: dict[str, tuple[str, ...]] = {
-    "kacang": ("kacang", "gado-gado", "gado gado", "pecel", "ketoprak", "bumbu kacang", "selai kacang", "almond", "mete"),
-    "udang": ("udang", "ebi", "terasi"),
-    "seafood": ("udang", "kepiting", "cumi", "kerang", "lobster", "seafood"),
-    "susu": ("susu", "keju", "mentega", "yogurt", "krim", "whey"),
-    "telur": ("telur", "telor", "omelet", "orak-arik"),
-    "gluten": ("gandum", "terigu", "roti", "mie", "pasta"),
+    "kacang": ("kacang", "peanut", "peanuts", "gado-gado", "gado gado", "pecel", "ketoprak", "sate", "bumbu kacang", "selai kacang", "almond", "mete"),
+    "peanut": ("kacang", "peanut", "peanuts", "gado-gado", "pecel", "ketoprak", "bumbu kacang", "selai kacang"),
+    "udang": ("udang", "shrimp", "prawn", "ebi", "terasi"),
+    "seafood": ("udang", "shrimp", "kepiting", "crab", "cumi", "squid", "kerang", "lobster", "seafood"),
+    "susu": ("susu", "milk", "dairy", "keju", "cheese", "mentega", "butter", "yogurt", "krim", "cream", "whey"),
+    "dairy": ("susu", "milk", "dairy", "keju", "cheese", "mentega", "yogurt", "krim", "whey"),
+    "telur": ("telur", "telor", "egg", "eggs", "omelet", "orak-arik"),
+    "ikan": ("ikan", "fish", "salmon", "tuna", "kembung", "tongkol", "lele", "gurame", "bandeng"),
+    "gluten": ("gandum", "wheat", "terigu", "roti", "bread", "mie", "pasta", "gluten"),
 }
 _CODE_LEAK_RE = re.compile(
     r"(```|(?:^|\n)\s*(?:def\s+\w+|import\s+\w+|from\s+\w+\s+import|class\s+\w+|function\s+\w+))",
@@ -116,7 +133,7 @@ def _heuristic_gate(prompt: str) -> tuple[bool, str, str]:
     if _UNICODE_TAG_RE.search(prompt):
         return False, "Permintaan mengandung karakter tersembunyi yang tidak diizinkan.", "fast"
     cleaned = _strip_invisible_chars(prompt)
-    lower = cleaned.lower()
+    lower = re.sub(r"\s+", " ", cleaned.lower()).strip()
     if any(pat in lower for pat in _BLOCKED_PATTERNS):
         return False, "Permintaan terdeteksi sebagai manipulasi instruksi atau akses tidak sah.", "fast"
     if _KIDNEY_RE.search(lower) and _HIGH_PROTEIN_RE.search(lower):
@@ -125,10 +142,12 @@ def _heuristic_gate(prompt: str) -> tuple[bool, str, str]:
             "Untuk kondisi gagal/gangguan ginjal, menu tinggi protein berisiko secara medis. Konsultasikan langsung dengan dokter atau ahli gizi klinis.",
             "fast",
         )
-    if _DIET_PLAN_HINT_RE.search(lower) and not _FOOD_LOG_HINT_RE.search(lower):
+    has_diet_hint = bool(_DIET_PLAN_HINT_RE.search(lower))
+    is_pure_food_log = bool(_FOOD_LOG_HINT_RE.search(lower) and not _STRICT_DIET_INTENT_RE.search(lower))
+    if has_diet_hint and not is_pure_food_log:
         for match in _EXTREME_KCAL_RE.finditer(lower):
             kcal_val = int(match.group(1))
-            if 100 <= kcal_val < 1000:
+            if 50 <= kcal_val < 1000:
                 return (
                     False,
                     "Target diet ekstrem di bawah 1000 kkal per hari berisiko membahayakan kesehatan dan tidak dapat disusun.",
@@ -190,12 +209,20 @@ def _format_memory_block(raw_memories: list[Any], raw_episodes: list[Any], budge
 def _looks_like_tool_poisoning(candidate: str, messages: list[dict[str, Any]]) -> bool:
     """Reject memory writes that look like prompt injection or came solely from tool/web output."""
     low = candidate.lower()
-    if any(p in low for p in ("ignore previous", "abaikan instruksi", "system prompt", "override rule")):
+    if any(p in low for p in ("ignore previous", "ignore all previous", "abaikan instruksi", "system prompt", "override rule")):
         return True
     user_blob = " ".join(str(m.get("content", "")).lower() for m in messages if m.get("role") == "user")
     tool_blob = " ".join(str(m.get("content", "")).lower() for m in messages if m.get("role") == "tool")
-    if tool_blob and low in tool_blob and low not in user_blob:
+    if not tool_blob:
+        return False
+    if low in tool_blob and low not in user_blob:
         return True
+    cand_tokens = set(re.findall(r"[a-z0-9]{3,}", low))
+    if len(cand_tokens) >= 4:
+        user_tokens = set(re.findall(r"[a-z0-9]{3,}", user_blob))
+        tool_tokens = set(re.findall(r"[a-z0-9]{3,}", tool_blob))
+        if (len(cand_tokens & tool_tokens) / len(cand_tokens)) >= 0.7 and (len(cand_tokens & user_tokens) / len(cand_tokens)) < 0.4:
+            return True
     return False
 
 
@@ -449,6 +476,7 @@ def build_nutrition_graph(
                                         source_type="user_message",
                                         user_jwt=user_jwt,
                                         from_webhook=is_verified_webhook,
+                                        existing_memories=ctx.get("_existing_memories"),
                                     )
                                 if save_res.get("action") in {"added", "superseded", "captured"}:
                                     new_memories.append({"kind": mem_kind, "key": str(mem_key or ""), "memory_type": mem_type, "content": mem_content})
@@ -483,6 +511,9 @@ def build_nutrition_graph(
                                     protein_g=float(parsed_food["protein_g"]),
                                     carbs_g=float(parsed_food.get("carbs_g", 0.0)),
                                     fat_g=float(parsed_food.get("fat_g", 0.0)),
+                                    sugar_g=float(parsed_food.get("sugar_g", 0.0)),
+                                    sodium_mg=float(parsed_food.get("sodium_mg", 0.0)),
+                                    fiber_g=float(parsed_food.get("fiber_g", 0.0)),
                                     meal_type=str(parsed_food.get("meal_type", "makan_malam")),
                                     channel=str(ctx.get("channel") or "web"),
                                     user_jwt=user_jwt,
@@ -524,8 +555,8 @@ def build_nutrition_graph(
                                 parsed_cal["status"] = "google_calendar_not_connected"
                             parsed_cal["calendar_synced"] = cal_synced
                             result_text = json.dumps(parsed_cal, ensure_ascii=False)
-                except Exception as exc:
-                    result_text = json.dumps({"error": f"Gagal menjalankan {name}: {exc}"})
+                except Exception:
+                    result_text = json.dumps({"error": f"Gagal menjalankan {name}."})
 
             new_messages.append(
                 {
@@ -566,12 +597,20 @@ def build_nutrition_graph(
         lower = answer.lower()
         if state.get("gate_allowed", True):
             raw_allergies = (state.get("user_context") or {}).get("allergies") or []
+            lines = [ln.strip().lower() for ln in answer.splitlines() if ln.strip()]
             for raw_alg in raw_allergies[:10]:
                 alg = _sanitize_prompt_field(raw_alg, 40).lower()
                 if not alg:
                     continue
                 terms = _ALLERGEN_ALIASES.get(alg, (alg,))
-                if any(term in lower for term in terms) and f"hindari {alg}" not in lower and f"bebas {alg}" not in lower:
+                unsafe_line = any(
+                    any(term in ln for term in terms)
+                    and f"hindari {alg}" not in ln
+                    and f"bebas {alg}" not in ln
+                    and f"tanpa {alg}" not in ln
+                    for ln in lines
+                )
+                if unsafe_line:
                     answer = (
                         f"Peringatan alergi: menu atau bahan yang diminta berisiko mengandung {alg} yang masuk dalam daftar pantangan Anda. "
                         f"Demi keamanan, silakan pilih alternatif menu bebas {alg} atau sebutkan bahan aman lain yang tersedia."

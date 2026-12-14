@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import re
+import time
 from typing import Any
 from uuid import UUID
 
@@ -149,17 +150,25 @@ def _resolve_ask_context(payload: AskRequest, user: AuthenticatedUser) -> dict[s
         query=payload.question,
         user_jwt=user.jwt,
         limit=4,
+        existing_memories=db_memories,
     )
     ctx["memories"] = db_memories or []
+    ctx["_existing_memories"] = db_memories or []
     ctx["episodes"] = episodes or []
-    history = list(payload.history or [])
-    if not history:
+    if sb.configured:
+        # Never trust client-supplied assistant turns when server-side chat_messages is active
         history = sb.list_chat_messages(
             user_id=user.user_id,
             channel="web",
             limit=12,
             user_jwt=user.jwt,
         )
+    else:
+        history = [
+            m
+            for m in (payload.history or [])
+            if isinstance(m, dict) and m.get("role") == "user"
+        ]
     ctx["_resolved_history"] = history
     return ctx
 
@@ -218,6 +227,7 @@ def search_nutrition(
     q: str = Query(default="", max_length=120),
     limit: int = Query(default=8, ge=1, le=25),
 ) -> dict[str, Any]:
+    check_rate_limit("public:nutrition_search", max_requests=60, window_s=60)
     items = SupabaseClient().search_nutrition_hybrid(q, limit=limit)
     return {"query": q, "count": len(items), "items": items}
 
@@ -367,8 +377,26 @@ def _handle_channel_webhook(adapter: Any, payload: dict[str, Any]) -> dict[str, 
         return {"ignored": True, "reason": "empty_or_non_text_message"}
 
     sb = SupabaseClient()
+    try:
+        check_rate_limit(f"webhook_msg:{inbound.channel}:{inbound.sender_id}", max_requests=30, window_s=60)
+    except HTTPException:
+        return {
+            **adapter.format_reply(inbound.sender_id, "Terlalu banyak pesan dalam waktu singkat. Coba lagi sebentar."),
+            "meta": {"type": "rate_limited"},
+        }
+
     otp_match = _OTP_RE.match(inbound.text.strip())
     if otp_match:
+        try:
+            check_rate_limit(f"webhook_otp:{inbound.channel}:{inbound.sender_id}", max_requests=5, window_s=300)
+        except HTTPException:
+            return {
+                **adapter.format_reply(
+                    inbound.sender_id,
+                    "Terlalu banyak percobaan kode OTP. Silakan tunggu 5 menit lalu coba lagi.",
+                ),
+                "meta": {"type": "otp_rate_limited", "linked": False},
+            }
         linked = sb.verify_channel_link_code(
             channel=inbound.channel,
             external_id=inbound.sender_id,
@@ -393,8 +421,10 @@ def _handle_channel_webhook(adapter: Any, payload: dict[str, Any]) -> dict[str, 
             else:
                 reply = str(analyzed.get("reason") or "Foto tidak terdeteksi berisi makanan.")
             return {**adapter.format_reply(inbound.sender_id, reply), "meta": {"type": "photo_analysis", **analyzed}}
-        except (ImageValidationError, LLMGatewayError) as exc:
+        except ImageValidationError as exc:
             return {**adapter.format_reply(inbound.sender_id, f"Foto belum bisa diproses: {exc}"), "meta": {"type": "photo_error"}}
+        except LLMGatewayError:
+            return {**adapter.format_reply(inbound.sender_id, "Layanan analisis foto sedang sibuk. Coba lagi sebentar."), "meta": {"type": "photo_error"}}
 
     linked_ctx = sb.resolve_channel_user(channel=inbound.channel, external_id=inbound.sender_id)
     ctx = {**linked_ctx, "channel": inbound.channel, "sender_id": inbound.sender_id}
@@ -402,10 +432,11 @@ def _handle_channel_webhook(adapter: Any, payload: dict[str, Any]) -> dict[str, 
     if linked_ctx.get("user_id"):
         uid = str(linked_ctx["user_id"])
         mems = sb.list_user_memories(user_id=uid, limit=25, from_webhook=True)
-        eps = sb.search_user_episodes(user_id=uid, query=inbound.text, limit=4, from_webhook=True)
+        eps = sb.search_user_episodes(user_id=uid, query=inbound.text, limit=4, from_webhook=True, existing_memories=mems)
         channel_history = sb.list_chat_messages(user_id=uid, channel=inbound.channel, limit=12, from_webhook=True)
         if mems:
             ctx["memories"] = mems
+            ctx["_existing_memories"] = mems
         if eps:
             ctx["episodes"] = eps
         src_id = sb.save_chat_message(
@@ -457,6 +488,7 @@ def telegram_webhook(
 
 @app.get("/api/calendar/auth-url")
 def calendar_auth_url(user: AuthenticatedUser = Depends(require_user)) -> dict[str, Any]:
+    check_rate_limit(f"cal_auth:{user.user_id}", max_requests=20, window_s=60)
     state = issue_calendar_state(user.user_id)
     return {**build_calendar_auth_url(state=state), "state": state}
 
@@ -466,13 +498,17 @@ def calendar_exchange(
     payload: CalendarExchangeRequest,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
+    check_rate_limit(f"cal_exchange:{user.user_id}", max_requests=10, window_s=60)
     if not verify_and_consume_calendar_state(payload.state, user.user_id):
         raise HTTPException(status_code=400, detail="State OAuth tidak valid atau kedaluwarsa.")
     exchanged = exchange_calendar_code(payload.code)
     if not exchanged.get("ok"):
         return exchanged
 
-    _CALENDAR_TOKENS[user.user_id] = exchanged
+    _CALENDAR_TOKENS[user.user_id] = {
+        **exchanged,
+        "expires_at_ts": time.time() + float(exchanged.get("expires_in") or 3600),
+    }
     persisted = SupabaseClient().save_calendar_integration(
         user_id=user.user_id,
         access_token=str(exchanged.get("access_token") or ""),
@@ -487,13 +523,29 @@ def calendar_create_event(
     payload: CalendarEventRequest,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
+    check_rate_limit(f"cal_events:{user.user_id}", max_requests=20, window_s=60)
     token_entry = _CALENDAR_TOKENS.get(user.user_id)
-    access_token = (payload.provider_token or "").strip() or str((token_entry or {}).get("access_token") or "")
+    is_cached_fresh = bool(
+        token_entry and time.time() < float(token_entry.get("expires_at_ts") or 0) - 60
+    )
+    access_token = (
+        (payload.provider_token or "").strip()
+        or (str(token_entry.get("access_token") or "") if is_cached_fresh and token_entry else "")
+    )
     if not access_token:
         db_row = SupabaseClient().get_calendar_integration(user_id=user.user_id)
         refresh_tok = str((db_row or {}).get("encrypted_refresh_token") or "").strip()
+        if not refresh_tok and token_entry:
+            refresh_tok = str(token_entry.get("refresh_token") or "").strip()
         if refresh_tok:
             access_token = refresh_calendar_access_token(refresh_tok)
+            if access_token:
+                _CALENDAR_TOKENS[user.user_id] = {
+                    **(token_entry or {}),
+                    "access_token": access_token,
+                    "refresh_token": refresh_tok,
+                    "expires_at_ts": time.time() + 3500,
+                }
     if not access_token:
         return {
             "created": False,

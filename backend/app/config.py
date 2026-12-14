@@ -67,6 +67,7 @@ class Settings:
     google_calendar_client_id: str = ""
     google_calendar_client_secret: str = field(default="", repr=False)
     google_calendar_redirect_uri: str = "http://localhost:3000/app/jadwal"
+    calendar_token_encryption_key: str = field(default="", repr=False)
 
     @property
     def supabase_rest_url(self) -> str:
@@ -102,4 +103,5 @@ def get_settings(env_file: Path = ROOT_ENV_FILE) -> Settings:
             vals.get("GOOGLE_CALENDAR_REDIRECT_URI", "").strip()
             or "http://localhost:3000/app/jadwal"
         ),
+        calendar_token_encryption_key=vals.get("CALENDAR_TOKEN_ENCRYPTION_KEY", "").strip(),
     )
