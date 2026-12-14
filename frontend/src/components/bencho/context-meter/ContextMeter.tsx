@@ -102,6 +102,7 @@ export function ContextMeter({
   unit = "K",
   actionLabel = "Ringkas",
   undoLabel = "Pulihkan",
+  hideAction = false,
 }: {
   style?: MeterStyle;
   colour?: "Colour" | "Mono";
@@ -111,6 +112,7 @@ export function ContextMeter({
   unit?: string;
   actionLabel?: string;
   undoLabel?: string;
+  hideAction?: boolean;
 } = {}) {
   const [compact, setCompact] = useState(false);
   const [hot, setHot] = useState<string | null>(null);
@@ -174,19 +176,21 @@ export function ContextMeter({
       {/* only what reads at a glance: the name, and the one action */}
       <div className="ctx-head">
         <span className="ctx-title">{title}</span>
-        <button
-          type="button"
-          className="ctx-act"
-          data-quiet={compact || undefined}
-          title={
-            compact
-              ? "Mode Simulasi Hemat aktif (estimasi jika porsi dikurangi). Klik untuk kembali ke data normal."
-              : "Klik untuk simulasi penghematan porsi kalori harian."
-          }
-          onClick={() => { setMoved(true); setCompact((v) => !v); }}
-        >
-          {compact ? undoLabel : actionLabel}
-        </button>
+        {!hideAction && (
+          <button
+            type="button"
+            className="ctx-act"
+            data-quiet={compact || undefined}
+            title={
+              compact
+                ? "Mode simulasi aktif. Klik untuk kembali ke data normal."
+                : "Klik untuk simulasi penghematan porsi kalori harian."
+            }
+            onClick={() => { setMoved(true); setCompact((v) => !v); }}
+          >
+            {compact ? undoLabel : actionLabel}
+          </button>
+        )}
       </div>
       <div className="ctx-figure" aria-live="polite">
         <span className="ctx-num">

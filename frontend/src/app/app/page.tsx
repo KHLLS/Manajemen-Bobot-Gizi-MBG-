@@ -896,8 +896,7 @@ export default function AppDashboardPage() {
                 title="Porsi Waktu Makan"
                 total={targets.targetCalories}
                 unit="kkal"
-                actionLabel="Simulasi Hemat"
-                undoLabel="Normal"
+                hideAction
                 kinds={meterKinds}
               />
             </div>
