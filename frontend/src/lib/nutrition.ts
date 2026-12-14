@@ -72,6 +72,7 @@ export function getEntryMicros(entry: MealLogEntry): { sugarG: number; sodiumMg:
   const grams = entry.grams ?? (gramMatch ? Number(gramMatch[1]) : 100);
 
   const isBreadedFried = /(tepung|crispy|krispi|kfc|mcd|geprek|fried chicken|nugget|karaage)/i.test(low);
+  const isSweetBraised = /(kalasan|bacem|semur|teriyaki|kecap|asam manis|bbq|gudeg|orek)/i.test(low);
 
   let sugarG = entry.sugarG;
   if (sugarG === undefined || sugarG <= 0) {
@@ -80,6 +81,8 @@ export function getEntryMicros(entry: MealLogEntry): { sugarG: number; sodiumMg:
       /(gula|manis|sirup|boba|latte|susu|madu|coklat|donat|kue|teh botol|jus)/i.test(low)
     ) {
       sugarG = Number((entry.carbsG * 0.85).toFixed(1));
+    } else if (isSweetBraised) {
+      sugarG = Number(Math.max(grams * 0.045, entry.carbsG * 0.65).toFixed(1));
     } else if (entry.carbsG > 0 && isBreadedFried) {
       sugarG = Number(Math.max(grams * 0.008, entry.carbsG * 0.08).toFixed(1));
     } else if (entry.carbsG > 0 && /(nasi|roti|mie|kentang|pasta|oat|bubur|singkong|ubi)/i.test(low)) {
@@ -93,8 +96,8 @@ export function getEntryMicros(entry: MealLogEntry): { sugarG: number; sodiumMg:
   if (sodiumMg === undefined || sodiumMg <= 0) {
     if (isBreadedFried) {
       sodiumMg = Math.round(grams * 5.2);
-    } else if (/(sambal|balado|goreng|rendang|kecap|asin|mie|bakso|soto|telur dadar|nasi uduk|tumis|bakar|panggang)/i.test(low)) {
-      sodiumMg = Math.round(grams * 2.8);
+    } else if (isSweetBraised || /(sambal|balado|goreng|rendang|kecap|asin|mie|bakso|soto|telur dadar|nasi uduk|tumis|bakar|panggang)/i.test(low)) {
+      sodiumMg = Math.round(grams * (isSweetBraised ? 3.2 : 2.8));
     } else if (/(telur|ayam|ikan|tempe|tahu)/i.test(low)) {
       sodiumMg = Math.round(grams * 1.1);
     } else if (/(nasi putih|nasi merah|nasi kukus)/i.test(low)) {
