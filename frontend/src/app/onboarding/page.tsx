@@ -55,6 +55,9 @@ export default function OnboardingPage() {
   const [ageText, setAgeText] = useState(String(DEFAULT_PROFILE.age));
   const [weightText, setWeightText] = useState(String(DEFAULT_PROFILE.weightKg));
   const [heightText, setHeightText] = useState(String(DEFAULT_PROFILE.heightCm));
+  const [targetWeightText, setTargetWeightText] = useState(
+    String(Math.max(45, Math.round(DEFAULT_PROFILE.weightKg - 4)))
+  );
   const [savedNotice, setSavedNotice] = useState(false);
   const [recommendation, setRecommendation] = useState<DietRecommendation | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -78,6 +81,20 @@ export default function OnboardingPage() {
         const merged = { ...DEFAULT_PROFILE, ...JSON.parse(saved) };
         setProfile(merged);
         syncDrafts(merged);
+        const savedTarget = window.localStorage.getItem("mbg_target_weight_kg");
+        if (savedTarget && Number(savedTarget) >= 35) {
+          setTargetWeightText(savedTarget);
+        } else {
+          setTargetWeightText(
+            String(
+              merged.goal === "deficit"
+                ? Math.max(45, Math.round(merged.weightKg - 4))
+                : merged.goal === "surplus"
+                  ? Math.min(120, Math.round(merged.weightKg + 4))
+                  : Math.round(merged.weightKg)
+            )
+          );
+        }
       }
     } catch {
       /* abaikan bila storage dibatasi */
@@ -209,6 +226,10 @@ export default function OnboardingPage() {
   const handleSaveProfile = async () => {
     try {
       window.localStorage.setItem("mbg_profile", JSON.stringify(profile));
+      const parsedTarget = Number(targetWeightText.replace(",", "."));
+      if (Number.isFinite(parsedTarget) && parsedTarget >= 35 && parsedTarget <= 250) {
+        window.localStorage.setItem("mbg_target_weight_kg", String(parsedTarget));
+      }
     } catch {
       /* abaikan bila storage dibatasi */
     }
@@ -611,6 +632,42 @@ export default function OnboardingPage() {
                         </button>
                       );
                     })}
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-4 border-t border-[#E2EAE3] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <label
+                      htmlFor="onboarding-target-weight"
+                      className="block text-xs font-semibold text-[#112219]"
+                    >
+                      Target Berat Badan (kg)
+                    </label>
+                    <p className="text-[11px] text-[#5C6B60]">
+                      Dipakai untuk proyeksi pencapaian target di halaman Progres &amp; Bobot.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="onboarding-target-weight"
+                      type="text"
+                      inputMode="decimal"
+                      value={targetWeightText}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (!/^\d*(?:[.,]\d{0,1})?$/.test(raw)) return;
+                        setTargetWeightText(raw);
+                      }}
+                      onBlur={() => {
+                        const num = Number(targetWeightText.replace(",", "."));
+                        if (!Number.isFinite(num) || num < 35 || num > 250) {
+                          setTargetWeightText(String(profile.weightKg));
+                        }
+                      }}
+                      placeholder="67"
+                      className="w-24 min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold text-[#112219] tabular-nums text-right focus:outline-none focus:border-[#15803D]"
+                    />
+                    <span className="text-xs font-semibold text-[#47554B]">kg</span>
                   </div>
                 </div>
               </div>
