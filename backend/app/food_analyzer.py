@@ -164,12 +164,14 @@ def _format_verified_food(
         m_cnt = re.search(r"\b(\d{1,2})\s*(?:butir|biji|buah)?\b", low_fb)
         egg_cnt = max(1, min(10, int(m_cnt.group(1)))) if m_cnt else max(1, int(_safe_float(parsed.get("quantity"), 1.0, min_val=1.0, max_val=10.0)))
         per_egg = 75.0 if any(k in low_nm for k in ("balado", "semur", "kecap", "rendang", "kari")) else 60.0
-        if estimated > egg_cnt * 85.0 or estimated == 150.0:
+        if estimated > egg_cnt * 80.0 or (egg_cnt == 1 and estimated in (120.0, 150.0)):
             estimated = egg_cnt * per_egg
     grams = _safe_float(weight_grams, estimated, min_val=5.0, max_val=2000.0) if weight_grams else estimated
 
     kcal_100 = _safe_float(parsed.get("kcal_per_100g"), 120.0, min_val=0.0, max_val=950.0)
     pro_100 = _safe_float(parsed.get("protein_per_100g"), 4.0, min_val=0.0, max_val=100.0)
+    if is_plain_egg_dish and pro_100 > 13.0:
+        pro_100 = 11.5 if any(k in low_nm for k in ("balado", "semur", "kecap")) else 12.0
     carbs_100 = _safe_float(parsed.get("carbs_per_100g"), 15.0, min_val=0.0, max_val=100.0)
     fat_100 = _safe_float(parsed.get("fat_per_100g"), 3.0, min_val=0.0, max_val=100.0)
     fiber_100 = _safe_float(parsed.get("fiber_per_100g"), 1.0, min_val=0.0, max_val=100.0)

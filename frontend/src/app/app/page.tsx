@@ -691,7 +691,8 @@ export default function AppDashboardPage() {
         });
       } else {
         const single = Array.isArray(data.items) && data.items.length === 1 ? data.items[0] : data;
-        await appendAnalyzedFood(single);
+        const parsedQty = Number(single.quantity ?? 1);
+        await appendAnalyzedFood(single, null, parsedQty > 1 ? parsedQty : undefined);
       }
       setCustomFoodName("");
       setCustomWeightG("");
