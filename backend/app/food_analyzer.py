@@ -154,6 +154,18 @@ def _format_verified_food(
 
     name = str(parsed.get("normalized_name") or fallback_name).replace("\u2014", "-").strip()[:120]
     estimated = _safe_float(parsed.get("estimated_grams"), 150.0, min_val=5.0, max_val=2000.0)
+    low_fb = fallback_name.lower()
+    low_nm = name.lower()
+    is_plain_egg_dish = (
+        ("telur" in low_nm or "telor" in low_nm)
+        and not any(x in low_nm for x in ("martabak", "mie", "kerupuk", "nasi goreng", "salad"))
+    )
+    if weight_grams is None and is_plain_egg_dish:
+        m_cnt = re.search(r"\b(\d{1,2})\s*(?:butir|biji|buah)?\b", low_fb)
+        egg_cnt = max(1, min(10, int(m_cnt.group(1)))) if m_cnt else max(1, int(_safe_float(parsed.get("quantity"), 1.0, min_val=1.0, max_val=10.0)))
+        per_egg = 75.0 if any(k in low_nm for k in ("balado", "semur", "kecap", "rendang", "kari")) else 60.0
+        if estimated > egg_cnt * 85.0 or estimated == 150.0:
+            estimated = egg_cnt * per_egg
     grams = _safe_float(weight_grams, estimated, min_val=5.0, max_val=2000.0) if weight_grams else estimated
 
     kcal_100 = _safe_float(parsed.get("kcal_per_100g"), 120.0, min_val=0.0, max_val=950.0)
