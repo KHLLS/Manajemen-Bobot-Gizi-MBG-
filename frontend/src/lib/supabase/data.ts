@@ -492,6 +492,23 @@ export async function insertWeightLog(
   };
 }
 
+export async function deleteWeightLog(id: string): Promise<boolean> {
+  const supabase = createSupabaseBrowserClient();
+  if (!supabase) return false;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+
+  const { error } = await supabase
+    .from("weight_logs")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  return !error;
+}
+
 export async function updateRemoteFoodLog(
   id: string,
   patch: {
