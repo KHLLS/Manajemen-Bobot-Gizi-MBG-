@@ -36,6 +36,37 @@ function formatShortDate(iso: string): string {
   return `${dt.getDate()} ${ID_MONTHS[dt.getMonth()]}`;
 }
 
+function InfoBadge({ label, text }: { label: string; text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      className="relative inline-flex"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        aria-label={`Penjelasan ${label}`}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        onBlur={() => setOpen(false)}
+        className="w-5 h-5 rounded-full border border-[#CDE3D1] bg-[#F3F7F4] text-[#15803D] hover:bg-[#15803D] hover:text-white text-[11px] font-bold leading-none flex items-center justify-center transition-colors"
+      >
+        !
+      </button>
+      {open && (
+        <div
+          role="tooltip"
+          className="absolute right-0 top-7 z-30 w-60 p-3 rounded-2xl bg-white/95 backdrop-blur-md border border-[#DCE8DF] shadow-lg text-[11px] leading-relaxed text-[#112219] text-left"
+        >
+          <p className="font-semibold text-[#15803D] mb-0.5">{label}</p>
+          <p className="text-[#47554B]">{text}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function WeightProgressPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<UserNutritionProfile>(DEFAULT_PROFILE);
@@ -334,10 +365,16 @@ export default function WeightProgressPage() {
 
         {/* KPI Cards */}
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="glass-card glass-hover rounded-[24px] p-5 space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
-              Berat Terkini
-            </span>
+          <div className="glass-card glass-hover rounded-[24px] p-5 space-y-1 relative">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
+                Berat Terkini
+              </span>
+              <InfoBadge
+                label="Berat Terkini"
+                text="Diambil dari catatan timbangan terbaru di riwayat (atau berat profil awal jika belum ada catatan). Selisih menunjukkan perubahan sejak catatan awal di rentang hari aktif."
+              />
+            </div>
             <p className="font-editorial text-3xl text-[#112219] tabular-nums">
               {forecast.currentWeightKg.toFixed(1)} kg
             </p>
@@ -350,18 +387,30 @@ export default function WeightProgressPage() {
             </p>
           </div>
 
-          <div className="glass-card glass-hover rounded-[24px] p-5 space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
-              IMT Asia-Pasifik
-            </span>
+          <div className="glass-card glass-hover rounded-[24px] p-5 space-y-1 relative">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
+                IMT Asia-Pasifik
+              </span>
+              <InfoBadge
+                label="IMT Asia-Pasifik"
+                text="Dihitung dari Berat (kg) / Tinggi (m)^2. Standar WHO Asia-Pasifik menetapkan rentang normal ideal di 18.5 sampai 22.9."
+              />
+            </div>
             <p className="font-editorial text-3xl text-[#112219] tabular-nums">{bmiInfo.bmi}</p>
             <p className="text-xs text-[#47554B]">{bmiInfo.category} (Ideal 18.5-22.9)</p>
           </div>
 
-          <div className="glass-card glass-hover rounded-[24px] p-5 space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
-              Laju Forecast
-            </span>
+          <div className="glass-card glass-hover rounded-[24px] p-5 space-y-1 relative">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
+                Laju Forecast
+              </span>
+              <InfoBadge
+                label="Laju Forecast"
+                text="Dihitung dari neraca kalori harian ((kalori - TDEE) x 7 / 7.700 kkal per kg). Jika sudah ada minimal 3 catatan timbangan dalam 5+ hari, digabung 40% tren nyata + 60% neraca kalori."
+              />
+            </div>
             <p className="font-editorial text-3xl text-[#112219] tabular-nums">
               {forecast.weeklyRateKg > 0 ? "+" : ""}
               {forecast.weeklyRateKg.toFixed(2)} kg/mg
@@ -373,10 +422,16 @@ export default function WeightProgressPage() {
             </p>
           </div>
 
-          <div className="glass-card glass-hover rounded-[24px] p-5 space-y-1">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
-              Estimasi Target
-            </span>
+          <div className="glass-card glass-hover rounded-[24px] p-5 space-y-1 relative">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
+                Estimasi Target
+              </span>
+              <InfoBadge
+                label="Estimasi Target"
+                text="Perkiraan minggu dan tanggal untuk mencapai Target Berat Badan yang dipilih pada slider, dengan asumsi laju perubahan saat ini konsisten."
+              />
+            </div>
             <p className="font-editorial text-3xl text-[#15803D] tabular-nums">
               {forecast.weeksToTarget === null
                 ? "-"
@@ -398,13 +453,19 @@ export default function WeightProgressPage() {
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-8 glass-card rounded-[24px] p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-editorial text-2xl text-[#112219]">
-                  Kurva Bobot &amp; Forecast 12 Minggu
-                </h2>
-                <p className="text-xs text-[#5C6B60]">
-                  Titik timbangan aktual, rata-rata 7 hari, dan proyeksi hingga 12 minggu ke depan.
-                </p>
+              <div className="flex items-start justify-between gap-2 w-full">
+                <div>
+                  <h2 className="font-editorial text-2xl text-[#112219]">
+                    Kurva Bobot &amp; Forecast 12 Minggu
+                  </h2>
+                  <p className="text-xs text-[#5C6B60]">
+                    Titik timbangan aktual, rata-rata 7 hari, dan proyeksi hingga 12 minggu ke depan.
+                  </p>
+                </div>
+                <InfoBadge
+                  label="Cara Baca Grafik Forecast"
+                  text="Titik hijau = berat aktual, garis zaitun = rata-rata 7 hari agar fluktuasi air harian tidak bias, garis oranye putus-putus = proyeksi +4/+8/+12 minggu dari laju forecast."
+                />
               </div>
               <div className="flex flex-wrap items-center gap-3 text-xs text-[#47554B]">
                 <span className="inline-flex items-center gap-1.5">
