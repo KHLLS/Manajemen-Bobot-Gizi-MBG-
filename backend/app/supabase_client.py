@@ -373,7 +373,7 @@ class SupabaseClient:
                     f"{self.settings.supabase_rest_url}/user_profiles",
                     headers=headers,
                     params={
-                        "select": "nickname,target_kcal,target_protein_g,allergies,dinner_reminder_time",
+                        "select": "nickname,gender,age,weight_kg,height_cm,activity_factor,goal,target_kcal,target_protein_g,allergies,dinner_reminder_time",
                         "id": f"eq.{user_id}",
                         "limit": "1",
                     },
@@ -427,6 +427,12 @@ class SupabaseClient:
                     return {
                         "user_id": user_id,
                         "name": p.get("nickname") or "Anda",
+                        "gender": p.get("gender"),
+                        "age": p.get("age"),
+                        "weight_kg": p.get("weight_kg"),
+                        "height_cm": p.get("height_cm"),
+                        "activity_factor": p.get("activity_factor"),
+                        "goal": p.get("goal"),
                         "target_kcal": target_kcal,
                         "remaining_kcal": max(0, round(target_kcal - consumed_kcal)),
                         "remaining_protein_g": max(0, round(target_pro - consumed_pro)),

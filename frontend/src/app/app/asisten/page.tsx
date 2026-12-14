@@ -223,6 +223,12 @@ export default function AppAsistenPage() {
           }),
           allergies: profile.allergies,
           preferred_meal_time: profile.preferredMealTime || "19:00",
+          gender: profile.gender,
+          age: profile.age,
+          weight_kg: profile.weightKg,
+          height_cm: profile.heightCm,
+          activity_factor: profile.activityFactor,
+          goal: profile.goal,
           memories: memories.map((m) => ({
             memory_type: m.memoryType,
             content: m.content,

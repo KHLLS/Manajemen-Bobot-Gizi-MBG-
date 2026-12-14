@@ -122,6 +122,12 @@ class AdminNutritionItemPayload(BaseModel):
 _SAFE_ASK_CONTEXT_KEYS = frozenset(
     {
         "name",
+        "gender",
+        "age",
+        "weight_kg",
+        "height_cm",
+        "activity_factor",
+        "goal",
         "target_kcal",
         "remaining_kcal",
         "remaining_protein_g",
