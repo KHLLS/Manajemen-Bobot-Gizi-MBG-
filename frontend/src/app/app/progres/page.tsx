@@ -5,7 +5,6 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Scale, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
-import { WakeSlider } from "@/components/bencho/wake-slider/WakeSlider";
 import { BenchoRadioGroup, RadioOption } from "@/components/bencho/radio-group/BenchoRadioGroup";
 import { LabelInput } from "@/components/bencho/label-input/LabelInput";
 import { Checklist } from "@/components/bencho/checklist/Checklist";
@@ -101,6 +100,7 @@ export default function WeightProgressPage() {
   const [weightLogs, setWeightLogs] = useState<WeightLogEntry[]>([]);
   const [rangeDays, setRangeDays] = useState<RangeDays>(30);
   const [targetWeightKg, setTargetWeightKg] = useState<number>(67);
+  const [targetWeightInput, setTargetWeightInput] = useState<string>("67");
   const [calorieMode, setCalorieMode] = useState<CalorieMode>("actual");
   const [actualKcalDelta, setActualKcalDelta] = useState<number | null>(null);
   const [newWeightText, setNewWeightText] = useState("");
@@ -117,17 +117,19 @@ export default function WeightProgressPage() {
       if (savedProfile) {
         const parsed = { ...DEFAULT_PROFILE, ...JSON.parse(savedProfile) };
         setProfile(parsed);
-        setTargetWeightKg(
+        const initialTarget =
           parsed.goal === "deficit"
             ? Math.max(45, Math.round(parsed.weightKg - 4))
             : parsed.goal === "surplus"
               ? Math.min(120, Math.round(parsed.weightKg + 4))
-              : Math.round(parsed.weightKg)
-        );
+              : Math.round(parsed.weightKg);
+        setTargetWeightKg(initialTarget);
+        setTargetWeightInput(String(initialTarget));
       }
       const savedTarget = window.localStorage.getItem("mbg_target_weight_kg");
       if (savedTarget && Number(savedTarget) >= 40) {
         setTargetWeightKg(Number(savedTarget));
+        setTargetWeightInput(String(Number(savedTarget)));
       }
     } catch {
       /* abaikan error storage */
@@ -652,16 +654,44 @@ export default function WeightProgressPage() {
               </svg>
             </div>
 
-            <div className="glass-well rounded-2xl p-4 space-y-2">
-              <WakeSlider
-                label="Target Berat Badan"
-                min={45}
-                max={120}
-                unit=" kg"
-                bars={32}
-                value={Math.round(targetWeightKg)}
-                onValueChange={(v) => setTargetWeightKg(v)}
-              />
+            <div className="glass-well rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <label
+                  htmlFor="target-weight-input"
+                  className="block text-xs font-semibold text-[#112219]"
+                >
+                  Target Berat Badan (kg)
+                </label>
+                <p className="text-[11px] text-[#5C6B60]">
+                  Ketik angka target langsung (mis. 67 atau 67.5) untuk menghitung estimasi waktu tercapai.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  id="target-weight-input"
+                  type="text"
+                  inputMode="decimal"
+                  value={targetWeightInput}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    if (!/^\d*(?:[.,]\d{0,1})?$/.test(raw)) return;
+                    setTargetWeightInput(raw);
+                    const num = Number(raw.replace(",", "."));
+                    if (Number.isFinite(num) && num >= 35 && num <= 250) {
+                      setTargetWeightKg(num);
+                    }
+                  }}
+                  onBlur={() => {
+                    const num = Number(targetWeightInput.replace(",", "."));
+                    if (!Number.isFinite(num) || num < 35 || num > 250) {
+                      setTargetWeightInput(String(targetWeightKg));
+                    }
+                  }}
+                  placeholder="67"
+                  className="w-24 min-h-[40px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold text-[#112219] tabular-nums text-right focus:outline-none focus:border-[#15803D]"
+                />
+                <span className="text-xs font-semibold text-[#47554B]">kg</span>
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3 text-xs">
