@@ -174,7 +174,11 @@ def _format_verified_food(
     )
     is_main_dish = any(
         k in low_name
-        for k in ("nasi", "ayam", "daging", "ikan", "telur", "mie", "rendang", "soto", "bakso", "gado", "pecel")
+        for k in (
+            "nasi", "ayam", "daging", "ikan", "telur", "mie", "rendang", "soto", "bakso",
+            "gado", "pecel", "udang", "cumi", "seafood", "tahu", "tempe", "sayur",
+            "tumis", "capcay", "sop", "rawon", "gulai", "gule",
+        )
     )
     is_sauce_condiment = (not is_main_dish) and any(
         k in low_name
@@ -367,8 +371,6 @@ def _fallback_parse_segment(segment: str, *, cfg: Settings, weight_grams: float 
         one["quantity"] = qty
         return one
 
-    salty_hint = any(k in low for k in ("sambal", "balado", "goreng", "rendang", "kecap", "asin", "mie", "bakso", "soto"))
-    sweet_hint = any(k in low for k in _SWEET_DRINK_MODIFIERS) or any(k in low for k in ("kue", "bolu", "donat", "coklat"))
     one = _format_verified_food(
         parsed={
             "is_food": True,
@@ -379,8 +381,8 @@ def _fallback_parse_segment(segment: str, *, cfg: Settings, weight_grams: float 
             "carbs_per_100g": 16.0,
             "fat_per_100g": 5.5,
             "fiber_per_100g": 1.2,
-            "sugar_per_100g": 8.0 if sweet_hint else 1.5,
-            "sodium_mg_per_100g": 380.0 if salty_hint else 120.0,
+            "sugar_per_100g": 0.0,
+            "sodium_mg_per_100g": 0.0,
             "reason": "Estimasi porsi makanan Indonesia.",
         },
         weight_grams=weight_grams,

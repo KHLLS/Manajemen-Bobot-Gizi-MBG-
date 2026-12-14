@@ -141,9 +141,41 @@ _SAFE_ASK_CONTEXT_KEYS = frozenset(
 )
 
 
+_NUMERIC_CONTEXT_KEYS = frozenset(
+    {
+        "age",
+        "weight_kg",
+        "height_cm",
+        "activity_factor",
+        "target_kcal",
+        "remaining_kcal",
+        "remaining_protein_g",
+        "consumed_sugar_g",
+        "consumed_sodium_mg",
+        "consumed_fiber_g",
+    }
+)
+
+
 def _resolve_ask_context(payload: AskRequest, user: AuthenticatedUser) -> dict[str, Any]:
     raw_ctx = payload.user_context if isinstance(payload.user_context, dict) else {}
-    ctx: dict[str, Any] = {k: raw_ctx[k] for k in _SAFE_ASK_CONTEXT_KEYS if k in raw_ctx}
+    ctx: dict[str, Any] = {}
+    for k in _SAFE_ASK_CONTEXT_KEYS:
+        if k not in raw_ctx:
+            continue
+        val = raw_ctx[k]
+        if k in _NUMERIC_CONTEXT_KEYS:
+            try:
+                num = float(val)
+            except (TypeError, ValueError):
+                continue
+            if num == num:  # reject NaN
+                ctx[k] = num
+        elif k in {"allergies", "today_foods"}:
+            if isinstance(val, list):
+                ctx[k] = val
+        else:
+            ctx[k] = val
     ctx["user_id"] = user.user_id
     ctx["user_jwt"] = user.jwt
     sb = SupabaseClient()

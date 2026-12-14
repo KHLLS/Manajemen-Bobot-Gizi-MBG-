@@ -59,6 +59,13 @@ export interface MealLogEntry {
   fiberG?: number;
 }
 
+export const ID_MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"] as const;
+
+export function formatShortIdDate(dt: Date): string {
+  if (Number.isNaN(dt.getTime())) return "-";
+  return `${dt.getDate()} ${ID_MONTHS[dt.getMonth()]}`;
+}
+
 export const WHO_LIMITS = {
   sugarIdealG: 25,
   sugarMaxG: 50,
@@ -80,7 +87,7 @@ export function getEntryMicros(entry: MealLogEntry): { sugarG: number; sodiumMg:
 
   const isBreadedFried = /(tepung|crispy|krispi|kfc|mcd|geprek|fried chicken|nugget|karaage)/i.test(low);
   const isSweetBraised = /(kalasan|bacem|semur|teriyaki|kecap|asam manis|bbq|gudeg|orek)/i.test(low);
-  const isMainDish = /(nasi|ayam|daging|ikan|telur|mie|rendang|soto|bakso|gado|pecel)/i.test(low);
+  const isMainDish = /(nasi|ayam|daging|ikan|telur|mie|rendang|soto|bakso|gado|pecel|udang|cumi|seafood|tahu|tempe|sayur|tumis|capcay|sop|rawon|gul[ae]i)/i.test(low);
   const isSauceCondiment = !isMainDish && /(saus|saos|sambal|kecap|mayo|mayones|dressing|bumbu)/i.test(low);
   const isSweetDessert = /(kue|bolu|donat|brownies|martabak|cake|biskuit|wafer|puding|es krim|selai|meses)/i.test(low);
 

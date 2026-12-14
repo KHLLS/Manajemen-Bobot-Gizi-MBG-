@@ -31,7 +31,9 @@ import {
   DEFAULT_PROFILE,
   FOOD_CATALOG,
   FoodItem,
+  formatShortIdDate,
   getEntryMicros,
+  ID_MONTHS,
   INITIAL_MEAL_LOGS,
   MealLogEntry,
   MealPeriod,
@@ -71,15 +73,10 @@ const MEAL_IMAGE_BY_PERIOD: Record<MealPeriod, string> = {
 };
 
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
-const ID_MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 
 function parseDateKeyLocal(dateKey: string): Date {
   const [y, m, d] = dateKey.split("-").map(Number);
   return new Date(y || 2026, (m || 1) - 1, d || 1, 12, 0, 0);
-}
-
-function formatShortIdDate(dt: Date): string {
-  return `${dt.getDate()} ${ID_MONTHS[dt.getMonth()]}`;
 }
 
 function toMacroKcalVals(kcal: number, p: number, c: number, f: number, fiber: number): number[] {
@@ -95,8 +92,26 @@ function toMacroKcalVals(kcal: number, p: number, c: number, f: number, fiber: n
 
 export default function AppDashboardPage() {
   const router = useRouter();
-  const todayKey = useMemo(() => toLocalDateKey(new Date()), []);
+  const [todayKey, setTodayKey] = useState<string>(() => toLocalDateKey(new Date()));
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
+
+  useEffect(() => {
+    const syncToday = () => {
+      const next = toLocalDateKey(new Date());
+      setTodayKey((prev) => {
+        if (prev !== next) {
+          setSelectedDate((sel) => (sel === prev ? next : sel));
+        }
+        return next;
+      });
+    };
+    window.addEventListener("focus", syncToday);
+    document.addEventListener("visibilitychange", syncToday);
+    return () => {
+      window.removeEventListener("focus", syncToday);
+      document.removeEventListener("visibilitychange", syncToday);
+    };
+  }, []);
   const [profile, setProfile] = useState<UserNutritionProfile>(DEFAULT_PROFILE);
   const [catalog, setCatalog] = useState<FoodItem[]>(FOOD_CATALOG);
   const [allLogs, setAllLogs] = useState<DatedMealLogEntry[]>(() =>
@@ -593,9 +608,13 @@ export default function AppDashboardPage() {
       setAllLogs((prev) =>
         prev.map((item) => (item.id === tempId ? { ...item, id: remoteId } : item))
       );
-      if (itemLabelQty > 1) {
-        setEntryServings((prev) => ({ ...prev, [remoteId]: itemLabelQty }));
-      }
+      setEntryServings((prev) => {
+        const currentQty = prev[tempId] ?? itemLabelQty;
+        if (currentQty <= 1 && !(tempId in prev)) return prev;
+        const next = { ...prev, [remoteId]: currentQty };
+        delete next[tempId];
+        return next;
+      });
     }
 
     setCustomServings(1);

@@ -14,6 +14,7 @@ import {
   calculateWeightTrendAndForecast,
   classifyBmiAsiaPacific,
   DEFAULT_PROFILE,
+  formatShortIdDate,
   UserNutritionProfile,
 } from "@/lib/nutrition";
 import {
@@ -22,18 +23,15 @@ import {
   fetchRemoteUserProfile,
   fetchWeightLogs,
   insertWeightLog,
+  toLocalDateKey,
   WeightLogEntry,
 } from "@/lib/supabase/data";
 
 type RangeDays = 7 | 30 | 90;
 type CalorieMode = "actual" | "-500" | "-300" | "0" | "300";
 
-const ID_MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-
 function formatShortDate(iso: string): string {
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return "-";
-  return `${dt.getDate()} ${ID_MONTHS[dt.getMonth()]}`;
+  return formatShortIdDate(new Date(iso));
 }
 
 function InfoBadge({ label, text }: { label: string; text: string }) {
@@ -169,11 +167,15 @@ export default function WeightProgressPage() {
     fetchRemoteFoodLogsHistory(14)
       .then(({ logs }) => {
         if (!active || !logs || logs.length === 0) return;
+        const todayStr = toLocalDateKey(new Date());
         const byDay = new Map<string, number>();
         for (const item of logs) {
           byDay.set(item.dateKey, (byDay.get(item.dateKey) ?? 0) + item.kcal);
         }
-        const dayVals = Array.from(byDay.values());
+        const completedDays = Array.from(byDay.entries())
+          .filter(([dk]) => dk !== todayStr)
+          .map(([, v]) => v);
+        const dayVals = completedDays.length > 0 ? completedDays : Array.from(byDay.values());
         if (dayVals.length > 0) {
           const avgKcal = dayVals.reduce((s, v) => s + v, 0) / dayVals.length;
           setAvgDailyKcal(Math.round(avgKcal));
