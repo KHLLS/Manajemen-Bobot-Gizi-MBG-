@@ -1107,9 +1107,18 @@ export default function AppDashboardPage() {
               className="w-full pt-3 border-t border-[#E2EAE3] flex items-center justify-between gap-2"
             >
               <div className="min-w-0">
-                <label htmlFor="quick-weight-log" className="block text-[11px] font-semibold text-[#5C6B60]">
-                  Timbangan Terbaru
-                </label>
+                <div className="flex items-center gap-2">
+                  <label htmlFor="quick-weight-log" className="block text-[11px] font-semibold text-[#5C6B60]">
+                    Timbangan Terbaru
+                  </label>
+                  <Link
+                    href="/app/progres"
+                    title="Buka halaman Monitoring Bobot & Forecast Berat Badan"
+                    className="text-[11px] font-semibold text-[#15803D] hover:underline"
+                  >
+                    Grafik &amp; Forecast
+                  </Link>
+                </div>
                 <p className="text-xs font-semibold text-[#112219] tabular-nums">
                   {(weightLogs[0]?.weightKg ?? profile.weightKg).toFixed(1)} kg
                   {weightLogs.length > 0 ? ` (${weightLogs.length} catatan)` : ""}

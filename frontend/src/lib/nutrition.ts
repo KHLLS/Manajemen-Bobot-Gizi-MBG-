@@ -430,3 +430,139 @@ export const INITIAL_MEAL_LOGS: MealLogEntry[] = [
     fatG: 0,
   },
 ];
+
+export interface WeightSample {
+  weightKg: number;
+  recordedAt: string;
+}
+
+export function classifyBmiAsiaPacific(
+  weightKg: number,
+  heightCm: number
+): { bmi: number; category: string } {
+  const hM = Math.max(0.5, heightCm / 100);
+  const bmi = Number((weightKg / (hM * hM)).toFixed(1));
+  if (bmi < 18.5) return { bmi, category: "Berat Kurang" };
+  if (bmi < 23.0) return { bmi, category: "Normal" };
+  if (bmi < 25.0) return { bmi, category: "Berisiko (Overweight)" };
+  if (bmi < 30.0) return { bmi, category: "Obesitas I" };
+  return { bmi, category: "Obesitas II" };
+}
+
+export interface WeightForecastResult {
+  currentWeightKg: number;
+  deltaKg: number;
+  observedWeeklyRateKg: number | null;
+  weeklyRateKg: number;
+  projected4wKg: number;
+  projected8wKg: number;
+  projected12wKg: number;
+  weeksToTarget: number | null;
+  estimatedTargetDateIso: string | null;
+  movingAveragesKg: number[];
+  safetyWarning: string | null;
+}
+
+export function calculateWeightTrendAndForecast({
+  samplesDesc,
+  fallbackWeightKg,
+  targetWeightKg,
+  kcalDeltaPerDay,
+}: {
+  samplesDesc: WeightSample[];
+  fallbackWeightKg: number;
+  targetWeightKg: number;
+  kcalDeltaPerDay: number;
+}): WeightForecastResult {
+  const currentWeightKg = Number(
+    (samplesDesc[0]?.weightKg ?? fallbackWeightKg).toFixed(1)
+  );
+  const asc = [...samplesDesc].reverse();
+  const deltaKg =
+    asc.length >= 2
+      ? Number((currentWeightKg - asc[0].weightKg).toFixed(1))
+      : 0;
+
+  const movingAveragesKg = asc.map((_, idx) => {
+    const start = Math.max(0, idx - 6);
+    const slice = asc.slice(start, idx + 1);
+    const avg = slice.reduce((s, item) => s + item.weightKg, 0) / slice.length;
+    return Number(avg.toFixed(1));
+  });
+
+  let observedWeeklyRateKg: number | null = null;
+  if (asc.length >= 3) {
+    const t0 = new Date(asc[0].recordedAt).getTime();
+    const tLast = new Date(asc[asc.length - 1].recordedAt).getTime();
+    const spanDays = (tLast - t0) / 86400000;
+    if (Number.isFinite(spanDays) && spanDays >= 5) {
+      let sumX = 0;
+      let sumY = 0;
+      let sumXX = 0;
+      let sumXY = 0;
+      for (const pt of asc) {
+        const x = (new Date(pt.recordedAt).getTime() - t0) / 86400000;
+        const y = pt.weightKg;
+        sumX += x;
+        sumY += y;
+        sumXX += x * x;
+        sumXY += x * y;
+      }
+      const denom = asc.length * sumXX - sumX * sumX;
+      if (denom > 0) {
+        const slopePerDay = (asc.length * sumXY - sumX * sumY) / denom;
+        observedWeeklyRateKg = Number((slopePerDay * 7).toFixed(2));
+      }
+    }
+  }
+
+  const calorieWeeklyRate = (kcalDeltaPerDay * 7) / 7700;
+  const weeklyRateKg = Number(
+    (
+      observedWeeklyRateKg !== null
+        ? observedWeeklyRateKg * 0.4 + calorieWeeklyRate * 0.6
+        : calorieWeeklyRate
+    ).toFixed(2)
+  );
+
+  const projected4wKg = Number((currentWeightKg + weeklyRateKg * 4).toFixed(1));
+  const projected8wKg = Number((currentWeightKg + weeklyRateKg * 8).toFixed(1));
+  const projected12wKg = Number((currentWeightKg + weeklyRateKg * 12).toFixed(1));
+
+  const diffToTarget = targetWeightKg - currentWeightKg;
+  let weeksToTarget: number | null = null;
+  let estimatedTargetDateIso: string | null = null;
+
+  if (Math.abs(diffToTarget) < 0.1) {
+    weeksToTarget = 0;
+    estimatedTargetDateIso = new Date().toISOString();
+  } else if (Math.abs(weeklyRateKg) >= 0.05 && diffToTarget * weeklyRateKg > 0) {
+    weeksToTarget = Math.ceil(Math.abs(diffToTarget / weeklyRateKg));
+    const eta = new Date();
+    eta.setDate(eta.getDate() + weeksToTarget * 7);
+    estimatedTargetDateIso = eta.toISOString();
+  }
+
+  let safetyWarning: string | null = null;
+  if (Math.abs(weeklyRateKg) > 1.0) {
+    safetyWarning =
+      "Laju perubahan berat > 1.0 kg/minggu berisiko bagi massa otot dan metabolisme. Pertimbangkan defisit/surplus bertahap.";
+  } else if (Math.abs(weeklyRateKg) >= 0.05 && diffToTarget * weeklyRateKg < 0) {
+    safetyWarning =
+      "Arah pola kalori saat ini berlawanan dengan target berat badan yang dipilih.";
+  }
+
+  return {
+    currentWeightKg,
+    deltaKg,
+    observedWeeklyRateKg,
+    weeklyRateKg,
+    projected4wKg,
+    projected8wKg,
+    projected12wKg,
+    weeksToTarget,
+    estimatedTargetDateIso,
+    movingAveragesKg,
+    safetyWarning,
+  };
+}

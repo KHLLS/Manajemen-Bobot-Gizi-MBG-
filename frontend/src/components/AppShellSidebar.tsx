@@ -29,6 +29,7 @@ type ShellNavItem = {
 
 const APP_ITEMS: ShellNavItem[] = [
   { id: "dashboard", label: "Dashboard Harian", href: "/app", icon: "dashboard" },
+  { id: "progres", label: "Progres & Bobot", href: "/app/progres", icon: "audit" },
   { id: "calc", label: "Ubah Profil & Target", href: "/onboarding", icon: "calc" },
   { id: "calendar", label: "Jadwal Makan", href: "/app/jadwal", icon: "calendar" },
   { id: "wa", label: "Asisten MBG", href: "/app/asisten", icon: "wa", badge: "WA/TG" },
