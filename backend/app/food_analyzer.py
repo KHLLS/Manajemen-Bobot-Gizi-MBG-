@@ -142,47 +142,6 @@ def _build_reference_context(food_name: str, *, settings: Settings) -> str:
     return ""
 
 
-_UNIT_GRAM_BOUNDS: tuple[tuple[re.Pattern[str], float, float], ...] = (
-    (re.compile(r"\b(\d{1,2})\s*(?:sdt|sendok\s*teh)\b", re.IGNORECASE), 5.0, 10.0),
-    (re.compile(r"\b(\d{1,2})\s*(?:sdm|sendok\s*makan)\b", re.IGNORECASE), 15.0, 25.0),
-    (re.compile(r"\b(\d{1,2})\s*(?:tusuk)\b", re.IGNORECASE), 20.0, 35.0),
-    (re.compile(r"\b(\d{1,2})\s*(?:sendok\s*nasi|centong)\b", re.IGNORECASE), 50.0, 75.0),
-    (re.compile(r"\b(\d{1,2})\s*(?:lembar|helai)\b", re.IGNORECASE), 30.0, 50.0),
-    (re.compile(r"\b(\d{1,2})\s*(?:butir|biji|buah|potong|ekor)\b", re.IGNORECASE), 65.0, 95.0),
-    (re.compile(r"\b(\d{1,2})\s*(?:gelas|cup|cangkir|botol)\b", re.IGNORECASE), 220.0, 350.0),
-)
-
-
-def _clamp_estimated_grams_by_unit(
-    estimated: float,
-    *,
-    raw_input: str,
-    normalized_name: str,
-    quantity: float,
-) -> float:
-    """Keep LLM portion weight realistic when user gave an explicit household unit or piece count."""
-    low_in = raw_input.lower()
-    if re.search(r"\b\d+(?:[.,]\d+)?\s*(?:g|gr|gram|kg|ml|l|liter)\b", low_in):
-        return estimated
-    for pattern, typical_g, max_per_unit_g in _UNIT_GRAM_BOUNDS:
-        m = pattern.search(low_in)
-        if m:
-            cnt = max(1, min(20, int(m.group(1))))
-            if estimated > cnt * max_per_unit_g or (cnt == 1 and estimated in (120.0, 150.0) and typical_g < 100.0):
-                return cnt * typical_g
-            return estimated
-    m_tail = re.search(r"\b(\d{1,2})\s*$", low_in.strip())
-    if m_tail:
-        cnt = max(1, min(20, int(m_tail.group(1))))
-        if estimated > cnt * 95.0 or (cnt == 1 and estimated in (120.0, 150.0)):
-            is_sauced = any(k in normalized_name.lower() for k in ("balado", "semur", "kecap", "rendang", "kari"))
-            return cnt * (75.0 if is_sauced else 65.0)
-        return estimated
-    if quantity == 1 and estimated in (120.0, 150.0) and any(k in normalized_name.lower() for k in ("telur", "telor")):
-        return 75.0 if "balado" in normalized_name.lower() else 60.0
-    return estimated
-
-
 def _format_verified_food(
     *,
     parsed: dict[str, Any],
@@ -194,14 +153,7 @@ def _format_verified_food(
         return {"is_food": False, "reason": reason}
 
     name = str(parsed.get("normalized_name") or fallback_name).replace("\u2014", "-").strip()[:120]
-    estimated = _safe_float(parsed.get("estimated_grams"), 150.0, min_val=5.0, max_val=2000.0)
-    if weight_grams is None:
-        estimated = _clamp_estimated_grams_by_unit(
-            estimated,
-            raw_input=fallback_name,
-            normalized_name=name,
-            quantity=_safe_float(parsed.get("quantity"), 1.0, min_val=1.0, max_val=20.0),
-        )
+    estimated = _safe_float(parsed.get("estimated_grams"), 100.0, min_val=5.0, max_val=2000.0)
     grams = _safe_float(weight_grams, estimated, min_val=5.0, max_val=2000.0) if weight_grams else estimated
 
     kcal_100 = _safe_float(parsed.get("kcal_per_100g"), 120.0, min_val=0.0, max_val=950.0)
