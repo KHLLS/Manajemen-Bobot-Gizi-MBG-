@@ -234,7 +234,14 @@ def kirim_pesan_telegram(message: str) -> str:
     return json.dumps({"status": "telegram_send_ready", "message": cleaned}, ensure_ascii=False)
 
 
+@tool
+def lihat_profil_user() -> str:
+    """Ambil data profil tubuh lengkap pengguna (jenis kelamin, usia, berat, tinggi, aktivitas, tujuan, target kalori/protein, pantangan, jam makan) dari database."""
+    return json.dumps({"status": "profile_lookup_ready"}, ensure_ascii=False)
+
+
 ALL_TOOLS = [
+    lihat_profil_user,
     hitung_kebutuhan_gizi,
     cari_nutrisi_pangan,
     cari_nutrisi_web,

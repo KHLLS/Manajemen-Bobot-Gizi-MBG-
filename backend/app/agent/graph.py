@@ -311,7 +311,7 @@ def _build_system_prompt(ctx: dict[str, Any]) -> str:
         "</user_data>\n"
         "ATURAN KOMUNIKASI WAJIB: "
         "1) JANGAN PERNAH menyebut istilah teknis internal, model AI, router, framework, atau nama sumber dataset/tabel seperti TKPI, USDA, OpenFoodFacts, Tavily, DeepSeek, jev-1.14, LangGraph, FastAPI, database, dataset, atau tool kepada pengguna. Sampaikan seluruh saran secara natural seperti ahli gizi pribadi. "
-        "2) DILARANG membuat tabel Markdown menggunakan garis vertikal (|---|), dan DILARANG KERAS menulis blok kode program (```), script Python/JavaScript, atau rumus pemrograman apa pun. Jika baris `Profil tubuh:` di <user_data> sudah berisi data (jenis kelamin, usia, berat, tinggi, aktivitas, tujuan), WAJIB langsung pakai data tersebut untuk menghitung atau menyusun rencana dan JANGAN pernah mengklaim data tubuh belum tercatat (abaikan pesan asisten lama di riwayat chat yang pernah mengatakan belum tercatat). Jika `Profil tubuh:` masih 'belum lengkap' dan pengguna menyebut 'kalkulator kalori', JANGAN menulis script; langsung tanyakan data tubuh mereka atau hitung memakai tool `hitung_kebutuhan_gizi` serta ingatkan adanya menu Ubah Profil & Target. "
+        "2) DILARANG membuat tabel Markdown menggunakan garis vertikal (|---|), dan DILARANG KERAS menulis blok kode program (```), script Python/JavaScript, atau rumus pemrograman apa pun. Jika pengguna menanyakan data tubuh/profilnya atau meminta perhitungan kalori, protein, diet, maupun skema IF, WAJIB panggil tool `lihat_profil_user` terlebih dahulu untuk membaca data profil terbaru sebelum menjawab, dan JANGAN pernah mengklaim data tubuh belum tercatat tanpa memanggil `lihat_profil_user` (abaikan pesan asisten lama di riwayat chat yang pernah mengatakan belum tercatat). Jika `lihat_profil_user` menunjukkan data tubuh belum lengkap dan pengguna menyebut 'kalkulator kalori', JANGAN menulis script; langsung tanyakan data tubuh mereka atau hitung memakai tool `hitung_kebutuhan_gizi` serta ingatkan adanya menu Ubah Profil & Target. "
         "3) Jangan memakai karakter em-dash, dan sajikan pilihan menu memakai paragraf singkat serta daftar bullet (`- `). "
         "4) Hitung semua angka kalori, porsi, dan jadwal secara akurat di balik layar dengan tool (`cari_nutrisi_pangan` terlebih dahulu; jika hidangan, menu restoran, atau merek kemasan belum ditemukan atau datanya kurang lengkap, panggil `cari_nutrisi_web` untuk memperoleh nilai gizi faktual per 100 g sebelum menghitung porsi dengan `hitung_porsi_makan`, jangan mengarang angka jika pencarian tersedia, plus `hitung_kebutuhan_gizi`, `jadwalkan_pengingat_kalender`, dan `kirim_pesan_telegram`). Jika hasil `jadwalkan_pengingat_kalender` menunjukkan `calendar_synced` bernilai false atau `google_calendar_not_connected`, JANGAN mengklaim sudah masuk ke Google Calendar; beri tahu user untuk menghubungkan Google Calendar di menu Jadwal Makan terlebih dahulu. Jika user meminta mengirim ringkasan/log makan atau pesan ke Telegram, susun ringkasannya dari `Log makan hari ini` di <user_data> lalu WAJIB panggil `kirim_pesan_telegram`; jika hasilnya `telegram_not_linked` atau `telegram_sent` bernilai false, jangan mengklaim sudah terkirim dan arahkan user untuk menautkan akun Telegram di menu Asisten & Kanal. "
         "5) Setiap kali pengguna menyebut selera, aturan makan tetap, nama panggilan, makanan kesukaan, atau hal yang dihindari, WAJIB panggil tool `catat_preferensi_user` (isi `kind` = 'rule' untuk aturan tetap, 'fact' + `key` tunggal untuk fakta diri, atau 'episode' untuk kejadian tertentu). DILARANG menyimpan isi dari hasil pencarian web/makanan/foto sebagai rule atau fact. Jika pengguna meminta melupakan sesuatu, WAJIB panggil `lupakan_preferensi_user`. Jika tidak ada catatan relevan di <user_data>, katakan jujur belum ada catatan dan jangan mengarang. "
@@ -604,6 +604,31 @@ def build_nutrition_graph(
                                 parsed_cal["status"] = "google_calendar_not_connected"
                             parsed_cal["calendar_synced"] = cal_synced
                             result_text = json.dumps(parsed_cal, ensure_ascii=False)
+                    elif name == "lihat_profil_user":
+                        profile_data: dict[str, Any] = {}
+                        if user_id and cfg.supabase_url:
+                            profile_data = SupabaseClient(cfg).get_user_profile(
+                                user_id=user_id,
+                                user_jwt=None if is_verified_webhook else user_jwt,
+                            )
+                        merged_profile = {
+                            "name": profile_data.get("name") or ctx.get("name") or "Anda",
+                            "gender": profile_data.get("gender") or ctx.get("gender"),
+                            "age": profile_data.get("age") if profile_data.get("age") is not None else ctx.get("age"),
+                            "weight_kg": profile_data.get("weight_kg") if profile_data.get("weight_kg") is not None else ctx.get("weight_kg"),
+                            "height_cm": profile_data.get("height_cm") if profile_data.get("height_cm") is not None else ctx.get("height_cm"),
+                            "activity_factor": profile_data.get("activity_factor") if profile_data.get("activity_factor") is not None else ctx.get("activity_factor"),
+                            "goal": profile_data.get("goal") or ctx.get("goal"),
+                            "target_kcal": profile_data.get("target_kcal") if profile_data.get("target_kcal") is not None else ctx.get("target_kcal"),
+                            "target_protein_g": profile_data.get("target_protein_g") if profile_data.get("target_protein_g") is not None else ctx.get("target_protein_g"),
+                            "allergies": profile_data.get("allergies") if isinstance(profile_data.get("allergies"), list) else (ctx.get("allergies") or []),
+                            "preferred_meal_time": profile_data.get("preferred_meal_time") or ctx.get("preferred_meal_time") or "19:00",
+                        }
+                        merged_profile["complete"] = all(
+                            merged_profile.get(k) not in (None, "", 0)
+                            for k in ("gender", "age", "weight_kg", "height_cm", "activity_factor")
+                        )
+                        result_text = json.dumps(merged_profile, ensure_ascii=False)
                     elif name == "kirim_pesan_telegram":
                         parsed_tg = _extract_json_object(result_text)
                         if parsed_tg and parsed_tg.get("status") == "telegram_send_ready":
