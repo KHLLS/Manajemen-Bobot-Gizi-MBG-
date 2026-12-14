@@ -76,6 +76,11 @@ class AskRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000)
     history: list[dict[str, Any]] = Field(default_factory=list)
     user_context: dict[str, Any] = Field(default_factory=dict)
+    session_start_iso: str | None = Field(default=None, max_length=40)
+
+
+class ChatTitleRequest(BaseModel):
+    message: str = Field(..., min_length=1, max_length=500)
 
 
 class LinkCodeRequest(BaseModel):
@@ -222,6 +227,7 @@ def _resolve_ask_context(payload: AskRequest, user: AuthenticatedUser) -> dict[s
             channel="web",
             limit=12,
             user_jwt=user.jwt,
+            since_iso=payload.session_start_iso,
         )
     else:
         history = [
@@ -349,6 +355,46 @@ def get_chat_history(
         user_jwt=user.jwt,
     )
     return {"messages": messages}
+
+
+@app.post("/api/chat/title")
+def generate_chat_title(
+    payload: ChatTitleRequest,
+    user: AuthenticatedUser = Depends(require_user),
+) -> dict[str, str]:
+    check_rate_limit(f"chat_title:{user.user_id}", max_requests=30)
+    raw_msg = " ".join(payload.message.strip().split())
+    fallback = (raw_msg[:42].rstrip() + "...") if len(raw_msg) > 42 else raw_msg
+    fallback = fallback[:1].upper() + fallback[1:] if fallback else "Sesi Chat MBG"
+    cfg = get_settings()
+    try:
+        from app.llm import chat_completion, has_llm_provider
+
+        if has_llm_provider(cfg):
+            res = chat_completion(
+                [
+                    {
+                        "role": "system",
+                        "content": (
+                            "Buat judul sangat singkat (3 sampai 5 kata) dalam bahasa Indonesia "
+                            "yang merangkum topik pesan user untuk daftar riwayat chat gizi. "
+                            "Jawab HANYA teks judulnya tanpa tanda kutip, tanpa titik, dan tanpa karakter em-dash."
+                        ),
+                    },
+                    {"role": "user", "content": raw_msg[:300]},
+                ],
+                model=cfg.fast_model,
+                temperature=0.2,
+                max_tokens=24,
+                settings=cfg,
+            )
+            title = str(res.get("content") or "").strip().strip('"\'.,:;!?')
+            title = " ".join(title.replace("\u2014", "-").split())[:52].strip()
+            if len(title) >= 3:
+                return {"title": title}
+    except Exception:
+        pass
+    return {"title": fallback}
 
 
 @app.post("/ask")

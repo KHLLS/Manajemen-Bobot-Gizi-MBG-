@@ -948,6 +948,7 @@ class SupabaseClient:
         limit: int = 12,
         user_jwt: str | None = None,
         from_webhook: bool = False,
+        since_iso: str | None = None,
     ) -> list[dict[str, str]]:
         """Load recent session messages for (user_id, channel) in chronological order."""
         if not self.configured or not user_id:
@@ -956,18 +957,23 @@ class SupabaseClient:
             return []
         ch = channel if channel in {"web", "openwa", "telegram"} else "web"
         headers = self._headers(use_service_role=from_webhook and not user_jwt, user_jwt=user_jwt)
+        params: dict[str, str] = {
+            "select": "role,content,created_at",
+            "user_id": f"eq.{user_id}",
+            "channel": f"eq.{ch}",
+            "order": "created_at.desc",
+            "limit": str(max(1, min(30, limit))),
+        }
+        if since_iso and isinstance(since_iso, str) and len(since_iso) <= 40:
+            cleaned_since = since_iso.strip()
+            if re.match(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", cleaned_since):
+                params["created_at"] = f"gte.{cleaned_since}"
         try:
             with httpx.Client(timeout=8.0) as client:
                 resp = client.get(
                     f"{self.settings.supabase_rest_url}/chat_messages",
                     headers=headers,
-                    params={
-                        "select": "role,content,created_at",
-                        "user_id": f"eq.{user_id}",
-                        "channel": f"eq.{ch}",
-                        "order": "created_at.desc",
-                        "limit": str(max(1, min(30, limit))),
-                    },
+                    params=params,
                 )
             if resp.status_code < 400 and isinstance(resp.json(), list):
                 rows = list(reversed(resp.json()))
