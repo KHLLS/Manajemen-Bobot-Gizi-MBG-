@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, Calculator, CalendarCheck, Database, MessageCircle, MessageSquareText, Pause, Play, ShieldCheck } from "lucide-react";
+import { ArrowRight, Calculator, CalendarCheck, Database, MessageCircle, MessageSquareText, Pause, Play } from "lucide-react";
 import { PrismNav } from "@/components/PrismNav";
 import { HeroAmbientCanvas } from "@/components/HeroAmbientCanvas";
 import { HeroMobileScene } from "@/components/HeroMobileScene";
@@ -368,10 +368,6 @@ export default function LandingPage() {
       <section className="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto">
         <div className="rounded-[28px] glass-dark glass-hover text-white p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#86EFAC] text-xs font-medium mb-4">
-              <ShieldCheck size={14} />
-              <span>Berbasis Formula Mifflin-St Jeor & TKPI Kemenkes</span>
-            </div>
             <h2 className="font-editorial text-3xl sm:text-4xl font-normal tracking-[-0.02em] leading-tight">
               Mulai hitung target kalori dan protein ideal Anda hari ini
             </h2>
