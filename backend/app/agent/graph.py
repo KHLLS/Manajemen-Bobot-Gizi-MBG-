@@ -325,11 +325,20 @@ def build_nutrition_graph(
     *,
     settings: Settings | None = None,
     transport: TransportFn | None = None,
+    on_progress: Callable[[str, str | None], None] | None = None,
 ):
     """Compile LangGraph StateGraph for MBG nutrition orchestration."""
     cfg = settings or get_settings()
 
+    def _emit(stage: str, tool: str | None = None) -> None:
+        if on_progress is not None:
+            try:
+                on_progress(stage, tool)
+            except Exception:
+                pass
+
     def input_gate(state: AgentState) -> dict[str, Any]:
+        _emit("processing", None)
         last_user = ""
         for msg in reversed(state["messages"]):
             if msg.get("role") == "user":
@@ -405,6 +414,7 @@ def build_nutrition_graph(
         return "agent" if state.get("gate_allowed", True) else "output_gate"
 
     def agent_node(state: AgentState) -> dict[str, Any]:
+        _emit("composing", None)
         sys_msg = {"role": "system", "content": _build_system_prompt(state.get("user_context", {}))}
         allow_tools = state.get("iterations", 0) < MAX_TOOL_ITERATIONS
         conversation = [sys_msg, *state["messages"]]
@@ -494,6 +504,7 @@ def build_nutrition_graph(
             if not tool_fn:
                 result_text = json.dumps({"error": f"Tool {name} tidak dikenal."})
             else:
+                _emit("tool", name)
                 try:
                     result_text = str(tool_fn.invoke(args))
                     if name not in tools_used:
@@ -752,10 +763,11 @@ def run_nutrition_agent(
     user_context: dict[str, Any] | None = None,
     settings: Settings | None = None,
     transport: TransportFn | None = None,
+    on_progress: Callable[[str, str | None], None] | None = None,
 ) -> dict[str, Any]:
     """Run one turn of the compiled MBG LangGraph workflow and return answer plus trace metadata."""
     started = time.perf_counter()
-    app = build_nutrition_graph(settings=settings, transport=transport)
+    app = build_nutrition_graph(settings=settings, transport=transport, on_progress=on_progress)
     prior_messages = [
         {"role": str(m["role"]), "content": _strip_invisible_chars(str(m["content"])).strip()[:1500]}
         for m in (history or [])[-10:]

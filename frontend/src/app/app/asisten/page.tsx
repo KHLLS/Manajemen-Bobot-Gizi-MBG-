@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BookmarkCheck,
+  Check,
   ChevronDown,
   History,
   Leaf,
@@ -30,12 +31,94 @@ import {
 const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000").replace(/\/$/, "");
 const MAX_SAVED_SESSIONS = 30;
 const DEFAULT_SESSION_TITLE = "Chat Baru";
+const MAX_TRACE_ROWS = 3;
+const SKELETON_WIDTHS = ["w-[44%]", "w-[62%]", "w-[76%]"] as const;
+
+const TOOL_PROGRESS_LABELS: Record<string, string> = {
+  lihat_profil_user: "Membaca profil tubuh & target gizi...",
+  hitung_kebutuhan_gizi: "Menghitung kebutuhan kalori & makro...",
+  cari_nutrisi_pangan: "Mencari data gizi bahan pangan...",
+  cari_nutrisi_web: "Mencari referensi gizi tambahan...",
+  hitung_porsi_makan: "Menghitung takaran & porsi makan...",
+  catat_makan_harian: "Mencatat asupan ke log harian...",
+  catat_preferensi_user: "Menyimpan preferensi pribadi...",
+  lupakan_preferensi_user: "Memperbarui catatan preferensi...",
+  jadwalkan_pengingat_kalender: "Menyiapkan pengingat jadwal makan...",
+  kirim_pesan_telegram: "Mengirim ringkasan ke Telegram...",
+};
+
+type ChatProgressState = {
+  label: string;
+  trace: string[];
+};
+
+function getProgressLabel(stage?: string, tool?: string | null): string {
+  if (stage === "tool") {
+    return (tool ? TOOL_PROGRESS_LABELS[tool] : undefined) ?? "Mengambil data gizi...";
+  }
+  if (stage === "composing") return "Menyusun jawaban...";
+  return "Memeriksa pertanyaan...";
+}
+
+function buildProgressTrace(completedSteps: readonly string[]): string[] {
+  const ordered: { text: string; count: number }[] = [];
+  for (const step of completedSteps) {
+    const clean = step.replace(/\.{3}$/, "").trim();
+    if (!clean) continue;
+    const existing = ordered.find((item) => item.text === clean);
+    if (existing) existing.count += 1;
+    else ordered.push({ text: clean, count: 1 });
+  }
+  const overflow = ordered.length > MAX_TRACE_ROWS;
+  const visible = overflow ? ordered.slice(-MAX_TRACE_ROWS) : ordered;
+  return visible.map((item, idx) => {
+    const base = item.count > 1 ? `${item.text} · ${item.count}x` : item.text;
+    return overflow && idx === 0 ? `... ${base}` : base;
+  });
+}
+
+function ChatProgressBlock({ progress }: { progress: ChatProgressState }) {
+  const emptyRows = Math.max(0, MAX_TRACE_ROWS - progress.trace.length);
+  return (
+    <div>
+      <div className="flex min-h-5 items-center gap-2" role="status" aria-live="polite" aria-atomic="true">
+        <span
+          className="size-[7px] shrink-0 animate-pulse rounded-full bg-[#15803D] motion-reduce:animate-none"
+          aria-hidden="true"
+        />
+        <span className="min-w-0 flex-1 truncate text-xs sm:text-sm font-semibold text-[#112219]">
+          {progress.label}
+        </span>
+      </div>
+      <div className="mt-2.5 flex flex-col gap-1 border-t border-[#DCE8DF] pt-2" aria-hidden="true">
+        {progress.trace.length === 0
+          ? SKELETON_WIDTHS.map((w) => (
+              <div key={w} className="flex h-4 items-center">
+                <span className={`h-2 animate-pulse rounded-full bg-[#DCE8DF] motion-reduce:animate-none ${w}`} />
+              </div>
+            ))
+          : progress.trace.map((line) => (
+              <div key={line} className="flex h-4 items-center gap-1.5 text-[11px] leading-4 text-[#5C6B60]">
+                <Check className="size-3 shrink-0 text-[#15803D]" />
+                <span className="min-w-0 flex-1 truncate">{line}</span>
+              </div>
+            ))}
+        {Array.from({ length: emptyRows }, (_, idx) => (
+          <div key={`empty-${idx}`} className="h-4" />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 type AssistantMsg = {
   id: string;
   role: "assistant" | "user";
   text: string;
   memorySavedNote?: string;
+  streaming?: boolean;
+  progress?: ChatProgressState;
+  completedSteps?: string[];
 };
 
 type ChatSession = {
@@ -170,7 +253,11 @@ export default function AppAsistenPage() {
   useEffect(() => {
     if (sessionsLoadedForKey !== storageKey) return;
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(sessions.slice(0, MAX_SAVED_SESSIONS)));
+      const serializable = sessions.slice(0, MAX_SAVED_SESSIONS).map((s) => ({
+        ...s,
+        messages: s.messages.map(({ streaming: _s, progress: _p, ...rest }) => rest),
+      }));
+      window.localStorage.setItem(storageKey, JSON.stringify(serializable));
     } catch {
       /* abaikan error storage */
     }
@@ -291,10 +378,19 @@ export default function AppAsistenPage() {
       .map((m) => ({ role: m.role, content: m.text }));
 
     const streamBotId = `a-${Date.now() + 1}`;
+    const completedStepLabels: string[] = [];
+    let currentStepLabel = getProgressLabel("processing", null);
+
     updateSessionMessages(targetSessionId, (prev) => [
       ...prev,
       userMsg,
-      { id: streamBotId, role: "assistant", text: "" },
+      {
+        id: streamBotId,
+        role: "assistant",
+        text: "",
+        streaming: true,
+        progress: { label: currentStepLabel, trace: [] },
+      },
     ]);
     if (shouldGenerateTitle) {
       updateSessionTitle(targetSessionId, makeFallbackTitle(q));
@@ -454,10 +550,40 @@ export default function AppAsistenPage() {
             } catch {
               continue;
             }
-            if (eventName === "token" && parsed.chunk) {
+            if (eventName === "status") {
+              const nextLabel = getProgressLabel(
+                typeof parsed.stage === "string" ? parsed.stage : undefined,
+                typeof parsed.tool === "string" ? parsed.tool : null
+              );
+              if (nextLabel !== currentStepLabel) {
+                completedStepLabels.push(currentStepLabel);
+                currentStepLabel = nextLabel;
+              }
+              const nextTrace = buildProgressTrace(completedStepLabels);
+              updateSessionMessages(targetSessionId, (prev) =>
+                prev.map((m) =>
+                  m.id === streamBotId
+                    ? {
+                        ...m,
+                        progress: { label: currentStepLabel, trace: nextTrace },
+                      }
+                    : m
+                )
+              );
+            } else if (eventName === "token" && parsed.chunk) {
               streamedText += String(parsed.chunk);
               updateSessionMessages(targetSessionId, (prev) =>
-                prev.map((m) => (m.id === streamBotId ? { ...m, text: streamedText } : m))
+                prev.map((m) =>
+                  m.id === streamBotId
+                    ? {
+                        ...m,
+                        text: streamedText,
+                        streaming: true,
+                        progress: undefined,
+                        completedSteps: buildProgressTrace(completedStepLabels),
+                      }
+                    : m
+                )
               );
             } else if (eventName === "done") {
               streamedText = String(parsed.answer || streamedText || "Permintaan diproses.");
@@ -467,12 +593,16 @@ export default function AppAsistenPage() {
               const notes: string[] = [];
               if (captured.length > 0) notes.push("Tersimpan ke memori personal Anda");
               if (logged.length > 0) notes.push("Tercatat ke Log Makan Hari Ini");
+              const finalTrace = buildProgressTrace(completedStepLabels);
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((m) =>
                   m.id === streamBotId
                     ? {
                         ...m,
                         text: streamedText,
+                        streaming: false,
+                        progress: undefined,
+                        completedSteps: finalTrace.length > 0 ? finalTrace : undefined,
                         memorySavedNote: notes.length > 0 ? notes.join(" | ") : undefined,
                       }
                     : m
@@ -505,6 +635,8 @@ export default function AppAsistenPage() {
             ? {
                 ...m,
                 text: String(data.answer || "Permintaan diproses."),
+                streaming: false,
+                progress: undefined,
                 memorySavedNote: notes.length > 0 ? notes.join(" | ") : undefined,
               }
             : m
@@ -522,7 +654,11 @@ export default function AppAsistenPage() {
       }
 
       updateSessionMessages(targetSessionId, (prev) =>
-        prev.map((m) => (m.id === streamBotId ? { ...m, text: fallbackReply } : m))
+        prev.map((m) =>
+          m.id === streamBotId
+            ? { ...m, text: fallbackReply, streaming: false, progress: undefined }
+            : m
+        )
       );
     } finally {
       setSending(false);
@@ -668,7 +804,31 @@ export default function AppAsistenPage() {
                     : "bg-[#112219] text-white ml-10 sm:ml-20"
                 }`}
               >
-                <p className="whitespace-pre-line">{m.text || (sending ? "..." : "")}</p>
+                {m.role === "assistant" && !m.text && m.progress ? (
+                  <ChatProgressBlock progress={m.progress} />
+                ) : (
+                  <>
+                    {m.role === "assistant" && m.completedSteps && m.completedSteps.length > 0 && (
+                      <div className="mb-2 pb-2 border-b border-[#DCE8DF] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5C6B60]">
+                        {m.completedSteps.map((step) => (
+                          <span key={step} className="inline-flex items-center gap-1">
+                            <Check className="size-3 text-[#15803D] shrink-0" />
+                            <span>{step}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <p className="whitespace-pre-line">
+                      {m.text || (sending ? "..." : "")}
+                      {m.streaming && m.text && (
+                        <span
+                          className="inline-block w-1.5 h-4 align-middle bg-[#15803D] animate-pulse ml-0.5 rounded-[2px] motion-reduce:animate-none"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </p>
+                  </>
+                )}
                 {m.memorySavedNote && (
                   <p className="mt-2 text-[11px] font-medium text-[#15803D] flex items-center gap-1">
                     <BookmarkCheck size={12} aria-hidden="true" />

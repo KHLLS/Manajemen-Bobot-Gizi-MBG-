@@ -434,16 +434,63 @@ def ask_assistant_stream(
     payload: AskRequest,
     user: AuthenticatedUser = Depends(require_user),
 ) -> StreamingResponse:
+    import inspect
+    import queue
+    import threading
+    import time
+
     check_rate_limit(f"ask:{user.user_id}", max_requests=30)
     ctx = _resolve_ask_context(payload, user)
     history = ctx.pop("_resolved_history", payload.history)
 
     def _generate():
-        result = run_nutrition_agent(
-            payload.question,
-            history=history,
-            user_context=ctx,
-        )
+        event_q: queue.Queue[tuple[str, Any]] = queue.Queue()
+        event_q.put(("status", {"stage": "processing", "tool": None}))
+
+        def _worker() -> None:
+            try:
+                kwargs: dict[str, Any] = {
+                    "history": history,
+                    "user_context": ctx,
+                }
+                if "on_progress" in inspect.signature(run_nutrition_agent).parameters:
+                    kwargs["on_progress"] = lambda stage, tool: event_q.put(
+                        ("status", {"stage": stage, "tool": tool})
+                    )
+                res = run_nutrition_agent(payload.question, **kwargs)
+                event_q.put(("result", res))
+            except Exception as exc:
+                event_q.put(("error", exc))
+
+        worker_thread = threading.Thread(target=_worker, daemon=True)
+        worker_thread.start()
+
+        result: dict[str, Any] | None = None
+        while True:
+            try:
+                ev_type, ev_data = event_q.get(timeout=0.5)
+            except queue.Empty:
+                if not worker_thread.is_alive():
+                    break
+                continue
+            if ev_type == "status":
+                yield _sse_event("status", ev_data)
+            elif ev_type == "result":
+                result = ev_data
+                break
+            elif ev_type == "error":
+                raise ev_data
+
+        if result is None:
+            result = {
+                "answer": "Maaf, terjadi gangguan saat memproses permintaan Anda.",
+                "gate_allowed": True,
+                "route_tier": "fast",
+                "tools_used": [],
+                "new_memories": [],
+                "logged_foods": [],
+            }
+
         if result.get("gate_allowed", True) and result.get("answer"):
             sb = SupabaseClient()
             sb.save_chat_message(
@@ -470,11 +517,21 @@ def ask_assistant_stream(
             },
         )
         answer = str(result.get("answer") or "")
-        for i in range(0, len(answer), 28):
-            yield _sse_event("token", {"chunk": answer[i : i + 28]})
+        chunk_size = 16
+        for i in range(0, len(answer), chunk_size):
+            yield _sse_event("token", {"chunk": answer[i : i + chunk_size]})
+            if i + chunk_size < len(answer):
+                time.sleep(0.014)
         yield _sse_event("done", result)
 
-    return StreamingResponse(_generate(), media_type="text/event-stream")
+    return StreamingResponse(
+        _generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 def _handle_channel_webhook(adapter: Any, payload: dict[str, Any]) -> dict[str, Any]:
