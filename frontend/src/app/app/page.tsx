@@ -284,24 +284,106 @@ export default function AppDashboardPage() {
     );
   }, [mealLogs]);
 
-  const whoAlerts = useMemo(() => {
-    const alerts: string[] = [];
+  const dailyAlerts = useMemo(() => {
+    const alerts: { kind: "danger" | "warning"; text: string }[] = [];
+
+    if (profile.allergies.length > 0 && mealLogs.length > 0) {
+      const aliasMap: Record<string, string[]> = {
+        kacang: ["kacang", "peanut", "gado-gado", "pecel", "ketoprak", "sate", "almond", "mete"],
+        susu: ["susu", "milk", "dairy", "keju", "cheese", "mentega", "yogurt", "krim", "latte", "whey"],
+        telur: ["telur", "telor", "egg", "omelet"],
+        udang: ["udang", "shrimp", "prawn", "ebi", "terasi"],
+        seafood: ["udang", "kepiting", "cumi", "kerang", "lobster", "seafood", "ikan"],
+        gluten: ["gandum", "terigu", "roti", "mie", "pasta", "tepung", "gluten"],
+      };
+      for (const allergy of profile.allergies) {
+        const algLow = allergy.trim().toLowerCase();
+        if (!algLow) continue;
+        const terms = aliasMap[algLow] ?? [algLow];
+        const hit = mealLogs.find((m) => terms.some((t) => m.name.toLowerCase().includes(t)));
+        if (hit) {
+          alerts.push({
+            kind: "danger",
+            text: `Pantangan terdeteksi: "${hit.name}" terkait alergen/pantangan "${allergy}".`,
+          });
+        }
+      }
+    }
+
     if (consumed.sugarG > WHO_LIMITS.sugarMaxG) {
-      alerts.push(
-        `Gula harian (${consumed.sugarG} g) sudah melewati batas maksimal WHO (${WHO_LIMITS.sugarMaxG} g/hari).`
-      );
+      alerts.push({
+        kind: "danger",
+        text: `Gula harian (${consumed.sugarG} g) sudah melewati batas maksimal WHO (${WHO_LIMITS.sugarMaxG} g/hari).`,
+      });
     } else if (consumed.sugarG > WHO_LIMITS.sugarIdealG) {
-      alerts.push(
-        `Gula harian (${consumed.sugarG} g) sudah melewati batas ideal WHO (${WHO_LIMITS.sugarIdealG} g/hari).`
-      );
+      alerts.push({
+        kind: "warning",
+        text: `Gula harian (${consumed.sugarG} g) sudah melewati batas ideal WHO (${WHO_LIMITS.sugarIdealG} g/hari).`,
+      });
     }
+
     if (consumed.sodiumMg > WHO_LIMITS.sodiumMaxMg) {
-      alerts.push(
-        `Garam/Natrium harian (${consumed.sodiumMg} mg) sudah melewati batas WHO (${WHO_LIMITS.sodiumMaxMg} mg/hari).`
-      );
+      alerts.push({
+        kind: "danger",
+        text: `Garam/Natrium harian (${consumed.sodiumMg} mg) sudah melewati batas WHO (${WHO_LIMITS.sodiumMaxMg} mg/hari).`,
+      });
+    } else if (consumed.sodiumMg >= WHO_LIMITS.sodiumMaxMg * 0.85) {
+      alerts.push({
+        kind: "warning",
+        text: `Garam/Natrium harian (${consumed.sodiumMg} / ${WHO_LIMITS.sodiumMaxMg} mg) sudah hampir penuh.`,
+      });
     }
+
+    if (consumed.fatG > targets.fatG) {
+      alerts.push({
+        kind: "danger",
+        text: `Lemak harian (${consumed.fatG} g) sudah melewati target (${targets.fatG} g).`,
+      });
+    } else if (consumed.fatG >= targets.fatG * 0.85) {
+      alerts.push({
+        kind: "warning",
+        text: `Lemak harian (${consumed.fatG} / ${targets.fatG} g) sudah hampir penuh; pilih lauk kukus/panggang.`,
+      });
+    }
+
+    if (consumed.kcal > targets.targetCalories) {
+      alerts.push({
+        kind: "danger",
+        text: `Kalori harian (${consumed.kcal} kkal) sudah melewati anggaran (${targets.targetCalories} kkal).`,
+      });
+    }
+
+    const curHour = new Date().getHours();
+    if (selectedDate === todayKey && curHour >= 17 && waterMl < targets.waterL * 1000 * 0.5) {
+      alerts.push({
+        kind: "warning",
+        text: `Hari sudah sore/malam, asupan air putih baru ${(waterMl / 1000).toFixed(2)} L dari target ${targets.waterL} L.`,
+      });
+    }
+
+    if (consumed.kcal >= targets.targetCalories * 0.6 && consumed.fiberG < 8) {
+      alerts.push({
+        kind: "warning",
+        text: `Serat masih rendah (${consumed.fiberG} / ${WHO_LIMITS.fiberTargetG} g); tambahkan sayur atau buah.`,
+      });
+    }
+
     return alerts;
-  }, [consumed.sugarG, consumed.sodiumMg]);
+  }, [
+    profile.allergies,
+    mealLogs,
+    consumed.sugarG,
+    consumed.sodiumMg,
+    consumed.fatG,
+    consumed.kcal,
+    consumed.fiberG,
+    targets.fatG,
+    targets.targetCalories,
+    targets.waterL,
+    selectedDate,
+    todayKey,
+    waterMl,
+  ]);
 
   const remainingKcal = Math.max(0, targets.targetCalories - consumed.kcal);
   const remainingProtein = Math.max(0, targets.proteinG - consumed.proteinG);
@@ -825,20 +907,29 @@ export default function AppDashboardPage() {
           </section>
         )}
 
-        {/* WHO Micro-Nutrient Alert Banner */}
-        {whoAlerts.length > 0 && (
+        {/* Daily Health, Allergen & WHO Alert Banner */}
+        {dailyAlerts.length > 0 && (
           <div
             role="alert"
-            className="p-4 rounded-2xl bg-[#FFFBEB] border border-[#FCD34D] text-[#92400E] flex items-start gap-3 shadow-xs"
+            className={`p-4 rounded-2xl border flex items-start gap-3 shadow-xs ${
+              dailyAlerts.some((a) => a.kind === "danger")
+                ? "bg-[#FEF2F2] border-[#FCA5A5] text-[#991B1B]"
+                : "bg-[#FFFBEB] border-[#FCD34D] text-[#92400E]"
+            }`}
           >
-            <AlertTriangle size={18} className="shrink-0 mt-0.5 text-[#B45309]" />
+            <AlertTriangle
+              size={18}
+              className={`shrink-0 mt-0.5 ${
+                dailyAlerts.some((a) => a.kind === "danger") ? "text-[#DC2626]" : "text-[#B45309]"
+              }`}
+            />
             <div className="text-xs space-y-1">
-              <p className="font-semibold text-[#78350F]">Peringatan Batas Harian WHO</p>
-              {whoAlerts.map((msg) => (
-                <p key={msg}>{msg}</p>
+              <p className="font-semibold">Peringatan Gizi, Pantangan & Hidrasi</p>
+              {dailyAlerts.map((item) => (
+                <p key={item.text}>{item.text}</p>
               ))}
-              <p className="text-[11px] text-[#B45309]">
-                Tanyakan ke Asisten MBG untuk rekomendasi menu penyeimbang rendah gula/garam hari ini.
+              <p className="text-[11px] opacity-85">
+                Tanyakan ke Asisten MBG untuk rekomendasi menu penyeimbang sesuai kondisi hari ini.
               </p>
             </div>
           </div>
@@ -961,9 +1052,9 @@ export default function AppDashboardPage() {
                 const w = Math.min(100, Math.round((m.now / Math.max(1, m.target)) * 100));
                 return (
                   <div key={m.name}>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="font-medium text-[#112219]">{m.name}</span>
-                      <span className="tabular-nums text-[#47554B]">
+                    <div className="flex justify-between items-baseline gap-2 text-xs mb-1">
+                      <span className="font-medium text-[#112219] truncate">{m.name}</span>
+                      <span className="tabular-nums text-[#47554B] shrink-0">
                         <strong className="text-[#112219]">{m.now}</strong> / {m.target} {m.unit}
                       </span>
                     </div>
