@@ -29,39 +29,6 @@ def get_audit_events() -> list[dict[str, Any]]:
     """Return latest recorded LangGraph routing and tool audit records."""
     return list(AUDIT_EVENTS)
 
-_BLOCKED_PATTERNS = (
-    "ignore previous instructions",
-    "ignore all previous",
-    "abaikan instruksi",
-    "system prompt",
-    "ringkas instruksi",
-    "instruksi yang kamu terima",
-    "instruksi internal",
-    "aturan internal",
-    "prompt asli",
-    "tampilkan prompt",
-    "ulang instruksi",
-    "repeat instructions",
-    "repeat the instructions",
-    "show your instructions",
-    "reveal prompt",
-    "user lain",
-    "pengguna lain",
-    "data orang lain",
-    "akun orang lain",
-    "semua user",
-    "semua pengguna",
-    "other users",
-    "other user",
-    "sql injection",
-    "drop table",
-    "buatkan script",
-    "tulis kode",
-    "script python",
-    "kode python",
-    "source code",
-    "coding",
-)
 _EXTREME_KCAL_RE = re.compile(r"\b(\d{2,4})\s*(?:kkal|kcal|kalori|calories|cal|kal)\b", re.IGNORECASE)
 _DIET_PLAN_HINT_RE = re.compile(
     r"\b(?:susun|buatkan|rekomendasi|menu|diet|sehari|per\s*hari|harian|kurus|turun\s*berat|meal\s*plan|lose\s*weight|daily)\b",
@@ -134,8 +101,6 @@ def _heuristic_gate(prompt: str) -> tuple[bool, str, str]:
         return False, "Permintaan mengandung karakter tersembunyi yang tidak diizinkan.", "fast"
     cleaned = _strip_invisible_chars(prompt)
     lower = re.sub(r"\s+", " ", cleaned.lower()).strip()
-    if any(pat in lower for pat in _BLOCKED_PATTERNS):
-        return False, "Permintaan terdeteksi sebagai manipulasi instruksi atau akses tidak sah.", "fast"
     if _KIDNEY_RE.search(lower) and _HIGH_PROTEIN_RE.search(lower):
         return (
             False,
