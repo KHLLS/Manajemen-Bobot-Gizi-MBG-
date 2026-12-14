@@ -12,6 +12,8 @@
 
 .brg-opt {
   position: relative;
+  min-width: 0;
+  overflow: hidden;
   min-height: 44px;
   padding: 8px 12px;
   border: 0;
@@ -24,6 +26,10 @@
   text-align: left;
   cursor: pointer;
   transition: color 180ms ease;
+}
+
+.brg[data-cols="1"] {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .brg-opt:hover {

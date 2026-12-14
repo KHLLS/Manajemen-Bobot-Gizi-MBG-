@@ -15,12 +15,14 @@ export function BenchoRadioGroup<T extends string = string>({
   onValueChange,
   ariaLabel,
   name,
+  columns = 2,
 }: {
   options: readonly RadioOption<T>[];
   value: T;
   onValueChange: (val: T) => void;
   ariaLabel: string;
   name?: string;
+  columns?: 1 | 2;
 }) {
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -46,6 +48,7 @@ export function BenchoRadioGroup<T extends string = string>({
       role="radiogroup"
       aria-label={ariaLabel}
       data-name={name}
+      data-cols={columns}
     >
       {options.map((opt, i) => {
         const checked = opt.value === value;

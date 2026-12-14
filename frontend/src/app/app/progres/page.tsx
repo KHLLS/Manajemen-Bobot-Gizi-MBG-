@@ -606,6 +606,7 @@ export default function WeightProgressPage() {
               <BenchoRadioGroup
                 ariaLabel="Simulasi pola kalori harian"
                 name="calorie-mode"
+                columns={1}
                 options={calorieOptions}
                 value={calorieMode}
                 onValueChange={setCalorieMode}
