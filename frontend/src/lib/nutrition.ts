@@ -69,7 +69,14 @@ export const WHO_LIMITS = {
 export function getEntryMicros(entry: MealLogEntry): { sugarG: number; sodiumMg: number; fiberG: number } {
   const low = entry.name.toLowerCase();
   const gramMatch = entry.portion.match(/(\d+(?:\.\d+)?)\s*g/i);
-  const grams = entry.grams ?? (gramMatch ? Number(gramMatch[1]) : 100);
+  const rawMatchGrams = gramMatch ? Number(gramMatch[1]) : NaN;
+  const rawEntryGrams = entry.grams;
+  const grams =
+    typeof rawEntryGrams === "number" && Number.isFinite(rawEntryGrams) && rawEntryGrams > 0
+      ? rawEntryGrams
+      : Number.isFinite(rawMatchGrams) && rawMatchGrams > 0
+        ? rawMatchGrams
+        : 100;
 
   const isBreadedFried = /(tepung|crispy|krispi|kfc|mcd|geprek|fried chicken|nugget|karaage)/i.test(low);
   const isSweetBraised = /(kalasan|bacem|semur|teriyaki|kecap|asam manis|bbq|gudeg|orek)/i.test(low);

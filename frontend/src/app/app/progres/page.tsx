@@ -102,7 +102,7 @@ export default function WeightProgressPage() {
   const [targetWeightKg, setTargetWeightKg] = useState<number>(67);
   const [targetWeightInput, setTargetWeightInput] = useState<string>("67");
   const [calorieMode, setCalorieMode] = useState<CalorieMode>("actual");
-  const [actualKcalDelta, setActualKcalDelta] = useState<number | null>(null);
+  const [avgDailyKcal, setAvgDailyKcal] = useState<number | null>(null);
   const [newWeightText, setNewWeightText] = useState("");
   const [newNoteText, setNewNoteText] = useState("");
   const [saving, setSaving] = useState(false);
@@ -126,21 +126,39 @@ export default function WeightProgressPage() {
         setTargetWeightKg(initialTarget);
         setTargetWeightInput(String(initialTarget));
       }
+      let hasSavedTarget = false;
       const savedTarget = window.localStorage.getItem("mbg_target_weight_kg");
-      if (savedTarget && Number(savedTarget) >= 40) {
-        setTargetWeightKg(Number(savedTarget));
-        setTargetWeightInput(String(Number(savedTarget)));
+      const savedTargetNum = savedTarget ? Number(savedTarget) : NaN;
+      if (Number.isFinite(savedTargetNum) && savedTargetNum >= 35 && savedTargetNum <= 250) {
+        setTargetWeightKg(savedTargetNum);
+        setTargetWeightInput(String(savedTargetNum));
+        hasSavedTarget = true;
       }
-    } catch {
-      /* abaikan error storage */
-    }
 
-    fetchRemoteUserProfile()
-      .then(({ profile: remote }) => {
-        if (!active || !remote) return;
-        setProfile(remote);
-      })
-      .catch(() => {});
+      fetchRemoteUserProfile()
+        .then(({ profile: remote }) => {
+          if (!active || !remote) return;
+          setProfile(remote);
+          if (!hasSavedTarget) {
+            const remoteTarget =
+              remote.goal === "deficit"
+                ? Math.max(45, Math.round(remote.weightKg - 4))
+                : remote.goal === "surplus"
+                  ? Math.min(120, Math.round(remote.weightKg + 4))
+                  : Math.round(remote.weightKg);
+            setTargetWeightKg(remoteTarget);
+            setTargetWeightInput(String(remoteTarget));
+          }
+        })
+        .catch(() => {});
+    } catch {
+      fetchRemoteUserProfile()
+        .then(({ profile: remote }) => {
+          if (!active || !remote) return;
+          setProfile(remote);
+        })
+        .catch(() => {});
+    }
 
     fetchWeightLogs(90)
       .then((rows) => {
@@ -148,15 +166,6 @@ export default function WeightProgressPage() {
       })
       .catch(() => {});
 
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const targets = useMemo(() => calculateNutritionTargets(profile), [profile]);
-
-  useEffect(() => {
-    let active = true;
     fetchRemoteFoodLogsHistory(14)
       .then(({ logs }) => {
         if (!active || !logs || logs.length === 0) return;
@@ -167,22 +176,21 @@ export default function WeightProgressPage() {
         const dayVals = Array.from(byDay.values());
         if (dayVals.length > 0) {
           const avgKcal = dayVals.reduce((s, v) => s + v, 0) / dayVals.length;
-          setActualKcalDelta(Math.round(avgKcal - targets.tdee));
+          setAvgDailyKcal(Math.round(avgKcal));
         }
       })
       .catch(() => {});
+
     return () => {
       active = false;
     };
-  }, [targets.tdee]);
+  }, []);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem("mbg_target_weight_kg", String(targetWeightKg));
-    } catch {
-      /* abaikan error storage */
-    }
-  }, [targetWeightKg]);
+  const targets = useMemo(() => calculateNutritionTargets(profile), [profile]);
+  const actualKcalDelta = useMemo(
+    () => (avgDailyKcal !== null ? Math.round(avgDailyKcal - targets.tdee) : null),
+    [avgDailyKcal, targets.tdee]
+  );
 
   const filteredLogsDesc = useMemo(() => {
     const cutoff = new Date();
@@ -679,6 +687,11 @@ export default function WeightProgressPage() {
                     const num = Number(raw.replace(",", "."));
                     if (Number.isFinite(num) && num >= 35 && num <= 250) {
                       setTargetWeightKg(num);
+                      try {
+                        window.localStorage.setItem("mbg_target_weight_kg", String(num));
+                      } catch {
+                        /* abaikan error storage */
+                      }
                     }
                   }}
                   onBlur={() => {

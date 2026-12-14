@@ -206,6 +206,16 @@ def _send_telegram_message(chat_id: str, text: str, *, bot_token: str) -> bool:
         return False
 
 
+def _safe_num(val: Any, default: float = 0.0, *, min_val: float = 0.0, max_val: float = 100000.0) -> float:
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return default
+    if num != num:
+        return default
+    return max(min_val, min(max_val, num))
+
+
 def _format_today_foods(raw_foods: Any) -> str:
     if not isinstance(raw_foods, list) or not raw_foods:
         return "belum ada makanan tercatat hari ini"
@@ -218,14 +228,14 @@ def _format_today_foods(raw_foods: Any) -> str:
         if not food_name:
             continue
         meal_type = _sanitize_prompt_field(item.get("meal_type") or "", 20)
-        portion_g = round(float(item.get("portion_gram") or 0))
-        kcal = round(float(item.get("calories_kcal") or 0))
-        protein = round(float(item.get("protein_g") or 0), 1)
-        carbs = round(float(item.get("carbs_g") or 0), 1)
-        fat = round(float(item.get("fat_g") or 0), 1)
-        sugar = round(float(item.get("sugar_g") or 0), 1)
-        sodium = round(float(item.get("sodium_mg") or 0))
-        fiber = round(float(item.get("fiber_g") or 0), 1)
+        portion_g = round(_safe_num(item.get("portion_gram"), 0.0))
+        kcal = round(_safe_num(item.get("calories_kcal"), 0.0))
+        protein = round(_safe_num(item.get("protein_g"), 0.0), 1)
+        carbs = round(_safe_num(item.get("carbs_g"), 0.0), 1)
+        fat = round(_safe_num(item.get("fat_g"), 0.0), 1)
+        sugar = round(_safe_num(item.get("sugar_g"), 0.0), 1)
+        sodium = round(_safe_num(item.get("sodium_mg"), 0.0))
+        fiber = round(_safe_num(item.get("fiber_g"), 0.0), 1)
         prefix = f"[{meal_type}] " if meal_type else ""
         line = (
             f"- {prefix}{food_name} ({portion_g} g): {kcal} kkal, "
@@ -240,13 +250,13 @@ def _format_today_foods(raw_foods: Any) -> str:
 
 def _build_system_prompt(ctx: dict[str, Any]) -> str:
     name = _sanitize_prompt_field(ctx.get("name") or "Anda", 60) or "Anda"
-    target_kcal = ctx.get("target_kcal", 1850)
-    remaining_kcal = ctx.get("remaining_kcal", target_kcal)
-    remaining_protein = ctx.get("remaining_protein_g", 60)
-    consumed_sugar = round(float(ctx.get("consumed_sugar_g") or 0), 1)
-    consumed_sodium = round(float(ctx.get("consumed_sodium_mg") or 0))
-    consumed_fiber = round(float(ctx.get("consumed_fiber_g") or 0), 1)
-    raw_allergies = ctx.get("allergies") or []
+    target_kcal = round(_safe_num(ctx.get("target_kcal"), 1850.0, min_val=800.0, max_val=10000.0))
+    remaining_kcal = round(_safe_num(ctx.get("remaining_kcal"), float(target_kcal), min_val=0.0, max_val=10000.0))
+    remaining_protein = round(_safe_num(ctx.get("remaining_protein_g"), 60.0, min_val=0.0, max_val=1000.0))
+    consumed_sugar = round(_safe_num(ctx.get("consumed_sugar_g"), 0.0), 1)
+    consumed_sodium = round(_safe_num(ctx.get("consumed_sodium_mg"), 0.0))
+    consumed_fiber = round(_safe_num(ctx.get("consumed_fiber_g"), 0.0), 1)
+    raw_allergies = ctx.get("allergies") if isinstance(ctx.get("allergies"), list) else []
     safe_allergies = [
         item for item in (_sanitize_prompt_field(a, 40) for a in raw_allergies[:10]) if item
     ]
@@ -259,16 +269,24 @@ def _build_system_prompt(ctx: dict[str, Any]) -> str:
     today_foods_text = _format_today_foods(ctx.get("today_foods"))
     body_parts: list[str] = []
     if ctx.get("gender"):
-        g_low = str(ctx.get("gender")).lower()
+        g_low = _sanitize_prompt_field(ctx.get("gender"), 16).lower()
         body_parts.append("Laki-laki" if g_low in {"male", "pria", "l"} else "Perempuan")
-    if ctx.get("age"):
-        body_parts.append(f"usia {ctx.get('age')} tahun")
-    if ctx.get("weight_kg"):
-        body_parts.append(f"berat {ctx.get('weight_kg')} kg")
-    if ctx.get("height_cm"):
-        body_parts.append(f"tinggi {ctx.get('height_cm')} cm")
-    if ctx.get("activity_factor"):
-        body_parts.append(f"aktivitas x{ctx.get('activity_factor')}")
+    if ctx.get("age") is not None:
+        age_v = round(_safe_num(ctx.get("age"), 0.0, min_val=10.0, max_val=110.0))
+        if age_v > 0:
+            body_parts.append(f"usia {age_v} tahun")
+    if ctx.get("weight_kg") is not None:
+        w_v = round(_safe_num(ctx.get("weight_kg"), 0.0, min_val=25.0, max_val=300.0), 1)
+        if w_v > 0:
+            body_parts.append(f"berat {w_v} kg")
+    if ctx.get("height_cm") is not None:
+        h_v = round(_safe_num(ctx.get("height_cm"), 0.0, min_val=90.0, max_val=250.0), 1)
+        if h_v > 0:
+            body_parts.append(f"tinggi {h_v} cm")
+    if ctx.get("activity_factor") is not None:
+        act_v = round(_safe_num(ctx.get("activity_factor"), 0.0, min_val=1.0, max_val=2.5), 3)
+        if act_v > 0:
+            body_parts.append(f"aktivitas x{act_v}")
     if ctx.get("goal"):
         body_parts.append(f"tujuan {_sanitize_prompt_field(ctx.get('goal'), 20)}")
     body_profile_text = ", ".join(body_parts) if body_parts else "belum lengkap"
@@ -458,8 +476,9 @@ def build_nutrition_graph(
         user_id = str(ctx.get("user_id") or "").strip()
         user_jwt = str(ctx.get("user_jwt") or "").strip() or None
         is_verified_webhook = bool(not user_jwt and ctx.get("channel") in {"openwa", "telegram"})
-        running_rem_kcal = float(ctx.get("remaining_kcal", 1850))
-        running_rem_pro = float(ctx.get("remaining_protein_g", 60))
+        running_rem_kcal = _safe_num(ctx.get("remaining_kcal"), 1850.0, min_val=0.0, max_val=10000.0)
+        running_rem_pro = _safe_num(ctx.get("remaining_protein_g"), 60.0, min_val=0.0, max_val=1000.0)
+        tg_sent_in_turn = False
 
         for tc in tool_calls:
             fn_obj = tc.get("function") or {}
@@ -589,7 +608,10 @@ def build_nutrition_graph(
                         parsed_tg = _extract_json_object(result_text)
                         if parsed_tg and parsed_tg.get("status") == "telegram_send_ready":
                             tg_sent = False
-                            if not cfg.telegram_bot_token:
+                            if tg_sent_in_turn:
+                                parsed_tg["status"] = "telegram_rate_limited"
+                                parsed_tg["message"] = "Maksimal 1 pesan Telegram per giliran."
+                            elif not cfg.telegram_bot_token:
                                 parsed_tg["status"] = "telegram_bot_not_configured"
                                 parsed_tg["message"] = "Bot Telegram belum dikonfigurasi di server."
                             elif user_id and cfg.supabase_url:
@@ -605,6 +627,8 @@ def build_nutrition_graph(
                                         str(parsed_tg.get("message") or ""),
                                         bot_token=cfg.telegram_bot_token,
                                     )
+                                    if tg_sent:
+                                        tg_sent_in_turn = True
                                     parsed_tg["status"] = "sent_to_telegram" if tg_sent else "telegram_send_failed"
                                 else:
                                     parsed_tg["status"] = "telegram_not_linked"

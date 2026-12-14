@@ -182,13 +182,17 @@ export default function AppDashboardPage() {
     }
   }, [selectedDate]);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(`mbg_water_${selectedDate}`, String(waterMl));
-    } catch {
-      /* abaikan error storage */
-    }
-  }, [selectedDate, waterMl]);
+  const addWaterMl = (delta: number) => {
+    setWaterMl((prev) => {
+      const next = Math.max(0, prev + delta);
+      try {
+        window.localStorage.setItem(`mbg_water_${selectedDate}`, String(next));
+      } catch {
+        /* abaikan error storage */
+      }
+      return next;
+    });
+  };
 
   const { dayBars, weekBars } = useMemo(() => {
     const byDate = new Map<
@@ -792,7 +796,7 @@ export default function AppDashboardPage() {
     } else if (actionId === "siang") {
       handleAddFood(catalog[2] ?? FOOD_CATALOG[2], "Makan Siang");
     } else if (actionId === "air") {
-      setWaterMl((w) => w + 500);
+      addWaterMl(500);
     } else if (actionId === "hitung") {
       router.push("/onboarding");
     }
@@ -1097,7 +1101,7 @@ export default function AppDashboardPage() {
               <button
                 type="button"
                 title="Tambah 250 ml (1 gelas air putih) ke progres hidrasi harian"
-                onClick={() => setWaterMl((v) => v + 250)}
+                onClick={() => addWaterMl(250)}
                 className="min-h-[36px] px-3 rounded-xl bg-white border border-[#E2EAE3] text-xs font-semibold text-[#15803D] hover:bg-[#EBF2EC]"
               >
                 +250 ml

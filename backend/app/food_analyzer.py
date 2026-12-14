@@ -412,7 +412,7 @@ def analyze_food_text(
             "1 butir telur = ~60g (~75g dengan bumbu balado, protein ~6-7g per butir), 1 sendok nasi/centong = ~50g, "
             "1 sdm = ~15g, 1 sdt = ~5g, 1 tusuk sate = ~20g, 1 potong tempe/tahu/lauk = ~50-80g, 1 lembar roti = ~30g, 1 gelas minuman = ~220g. "
             "JANGAN menyalin angka contoh sebagai default; hitung `estimated_grams` sesuai total porsi aktual yang disebut user. "
-            "1 sdm = ~15g, 1 gelas minuman = ~220g. Untuk minuman manis/berperisa (seperti kopi hitam manis, kopi dengan gula, es teh manis, kopi susu), "
+            "Untuk minuman manis/berperisa (seperti kopi hitam manis, kopi dengan gula, es teh manis, kopi susu), "
             "WAJIB hitung kalori gula/susu di dalamnya DAN isi `sugar_per_100g` (mis. kopi dengan gula 200g: `sugar_per_100g` ~6-8g, jangan 0) serta `sodium_mg_per_100g` secara realistis untuk masakan berbumbu/goreng (mis. 200-450 mg). "
             "Untuk makanan berkarbohidrat seperti nasi/roti/mie, isi `sugar_per_100g` secara realistis (termasuk gula alami/glukosa ~0.2-1.5g/100g, jangan biarkan 0 jika mengandung karbohidrat). "
             "Untuk ayam goreng tepung/restoran cepat saji (mis. KFC, McD, ayam tepung), WAJIB sertakan karbohidrat dari baluran tepung (~10-16g/100g), gula dari tepung/bumbu (~0.8-2.0g/100g), natrium tinggi (~450-650 mg/100g), dan protein realistis (~20-24g/100g, bukan 34g/100g). "

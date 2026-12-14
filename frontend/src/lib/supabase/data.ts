@@ -202,14 +202,20 @@ export function toLocalDateKey(dt: Date = new Date()): string {
 }
 
 function mapFoodLogRow(row: Record<string, unknown>): DatedMealLogEntry {
-  const dt = new Date(String(row.logged_at));
-  const grams = Math.round(Number(row.portion_gram));
+  const rawDt = new Date(String(row.logged_at ?? ""));
+  const dt = Number.isNaN(rawDt.getTime()) ? new Date() : rawDt;
+  const rawGrams = Number(row.portion_gram);
+  const grams = Number.isFinite(rawGrams) && rawGrams > 0 ? Math.round(rawGrams) : 100;
+  const safeNum = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
   return {
-    id: String(row.id),
+    id: String(row.id ?? ""),
     dateKey: toLocalDateKey(dt),
     period: DB_TO_PERIOD[String(row.meal_type)] ?? "Makan Siang",
     time: `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`,
-    name: String(row.food_name),
+    name: String(row.food_name ?? ""),
     portion: `${grams} g`,
     grams,
     source: (
@@ -217,13 +223,22 @@ function mapFoodLogRow(row: Record<string, unknown>): DatedMealLogEntry {
         ? row.source
         : "TKPI"
     ) as FoodSource,
-    kcal: Math.round(Number(row.calories_kcal)),
-    proteinG: Math.round(Number(row.protein_g)),
-    carbsG: Math.round(Number(row.carbs_g)),
-    fatG: Math.round(Number(row.fat_g)),
-    sugarG: row.sugar_g !== undefined && row.sugar_g !== null ? Number(Number(row.sugar_g).toFixed(1)) : undefined,
-    sodiumMg: row.sodium_mg !== undefined && row.sodium_mg !== null ? Math.round(Number(row.sodium_mg)) : undefined,
-    fiberG: row.fiber_g !== undefined && row.fiber_g !== null ? Number(Number(row.fiber_g).toFixed(1)) : undefined,
+    kcal: Math.round(safeNum(row.calories_kcal)),
+    proteinG: Math.round(safeNum(row.protein_g)),
+    carbsG: Math.round(safeNum(row.carbs_g)),
+    fatG: Math.round(safeNum(row.fat_g)),
+    sugarG:
+      row.sugar_g !== undefined && row.sugar_g !== null && Number.isFinite(Number(row.sugar_g))
+        ? Number(Number(row.sugar_g).toFixed(1))
+        : undefined,
+    sodiumMg:
+      row.sodium_mg !== undefined && row.sodium_mg !== null && Number.isFinite(Number(row.sodium_mg))
+        ? Math.round(Number(row.sodium_mg))
+        : undefined,
+    fiberG:
+      row.fiber_g !== undefined && row.fiber_g !== null && Number.isFinite(Number(row.fiber_g))
+        ? Number(Number(row.fiber_g).toFixed(1))
+        : undefined,
   };
 }
 
@@ -315,30 +330,7 @@ export async function fetchRemoteTodayFoodLogs(): Promise<{
 
   return {
     userId: user.id,
-    logs: data.map((row: Record<string, unknown>) => {
-      const dt = new Date(String(row.logged_at));
-      const grams = Math.round(Number(row.portion_gram));
-      return {
-        id: String(row.id),
-        period: DB_TO_PERIOD[String(row.meal_type)] ?? "Makan Siang",
-        time: `${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`,
-        name: String(row.food_name),
-        portion: `${grams} g`,
-        grams,
-        source: (
-          row.source === "USDA" || row.source === "OFF" || row.source === "MANUAL"
-            ? row.source
-            : "TKPI"
-        ) as FoodSource,
-        kcal: Math.round(Number(row.calories_kcal)),
-        proteinG: Math.round(Number(row.protein_g)),
-        carbsG: Math.round(Number(row.carbs_g)),
-        fatG: Math.round(Number(row.fat_g)),
-        sugarG: row.sugar_g !== undefined && row.sugar_g !== null ? Number(Number(row.sugar_g).toFixed(1)) : undefined,
-        sodiumMg: row.sodium_mg !== undefined && row.sodium_mg !== null ? Math.round(Number(row.sodium_mg)) : undefined,
-        fiberG: row.fiber_g !== undefined && row.fiber_g !== null ? Number(Number(row.fiber_g).toFixed(1)) : undefined,
-      };
-    }),
+    logs: data.map((row: Record<string, unknown>) => mapFoodLogRow(row)),
   };
 }
 
