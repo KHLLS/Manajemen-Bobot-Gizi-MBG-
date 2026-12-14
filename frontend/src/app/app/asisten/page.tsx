@@ -206,6 +206,21 @@ export default function AppAsistenPage() {
           consumed_sugar_g: consumed.sugarG,
           consumed_sodium_mg: consumed.sodiumMg,
           consumed_fiber_g: consumed.fiberG,
+          today_foods: todayLogs.slice(0, 15).map((item) => {
+            const m = getEntryMicros(item);
+            return {
+              meal_type: item.period,
+              food_name: item.name,
+              portion_gram: item.grams ?? 100,
+              calories_kcal: item.kcal,
+              protein_g: item.proteinG,
+              carbs_g: item.carbsG,
+              fat_g: item.fatG,
+              sugar_g: m.sugarG,
+              sodium_mg: m.sodiumMg,
+              fiber_g: m.fiberG,
+            };
+          }),
           allergies: profile.allergies,
           preferred_meal_time: profile.preferredMealTime || "19:00",
           memories: memories.map((m) => ({

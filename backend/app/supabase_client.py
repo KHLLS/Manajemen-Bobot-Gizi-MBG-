@@ -354,9 +354,11 @@ class SupabaseClient:
                         f"{self.settings.supabase_rest_url}/food_logs",
                         headers=headers,
                         params={
-                            "select": "calories_kcal,protein_g,sugar_g,sodium_mg,fiber_g",
+                            "select": "meal_type,food_name,portion_gram,calories_kcal,protein_g,carbs_g,fat_g,sugar_g,sodium_mg,fiber_g,logged_at",
                             "user_id": f"eq.{user_id}",
                             "logged_at": f"gte.{start_wib.astimezone(dt.timezone.utc).isoformat()}",
+                            "order": "logged_at.desc",
+                            "limit": "20",
                         },
                     )
                     if logs_resp.status_code == 400:
@@ -364,9 +366,11 @@ class SupabaseClient:
                             f"{self.settings.supabase_rest_url}/food_logs",
                             headers=headers,
                             params={
-                                "select": "calories_kcal,protein_g",
+                                "select": "meal_type,food_name,portion_gram,calories_kcal,protein_g,carbs_g,fat_g,logged_at",
                                 "user_id": f"eq.{user_id}",
                                 "logged_at": f"gte.{start_wib.astimezone(dt.timezone.utc).isoformat()}",
+                                "order": "logged_at.desc",
+                                "limit": "20",
                             },
                         )
                     consumed_kcal = 0.0
@@ -374,6 +378,7 @@ class SupabaseClient:
                     consumed_sugar = 0.0
                     consumed_sodium = 0.0
                     consumed_fiber = 0.0
+                    today_foods: list[dict[str, Any]] = []
                     if logs_resp.status_code < 400:
                         log_rows = logs_resp.json()
                         if isinstance(log_rows, list):
@@ -382,6 +387,7 @@ class SupabaseClient:
                             consumed_sugar = sum(float(r.get("sugar_g") or 0) for r in log_rows)
                             consumed_sodium = sum(float(r.get("sodium_mg") or 0) for r in log_rows)
                             consumed_fiber = sum(float(r.get("fiber_g") or 0) for r in log_rows)
+                            today_foods = log_rows[:15]
                     return {
                         "user_id": user_id,
                         "name": p.get("nickname") or "Anda",
@@ -391,6 +397,7 @@ class SupabaseClient:
                         "consumed_sugar_g": round(consumed_sugar, 1),
                         "consumed_sodium_mg": round(consumed_sodium),
                         "consumed_fiber_g": round(consumed_fiber, 1),
+                        "today_foods": today_foods,
                         "allergies": p.get("allergies") or [],
                         "preferred_meal_time": p.get("dinner_reminder_time") or "19:00",
                     }
@@ -931,6 +938,53 @@ class SupabaseClient:
         except httpx.HTTPError:
             pass
         return None
+
+    def list_today_food_logs(
+        self,
+        *,
+        user_id: str,
+        user_jwt: str | None = None,
+        from_webhook: bool = False,
+        limit: int = 15,
+    ) -> list[dict[str, Any]]:
+        """Fetch today's (WIB) food logs for user so the assistant knows exact meal details."""
+        if not self.configured or not user_id:
+            return []
+        if not user_jwt and not (from_webhook and self.settings.supabase_service_role_key):
+            return []
+        headers = self._headers(use_service_role=from_webhook and not user_jwt, user_jwt=user_jwt)
+        start_wib = dt.datetime.now(_WIB_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+        start_utc_iso = start_wib.astimezone(dt.timezone.utc).isoformat()
+        try:
+            with httpx.Client(timeout=8.0) as client:
+                resp = client.get(
+                    f"{self.settings.supabase_rest_url}/food_logs",
+                    headers=headers,
+                    params={
+                        "select": "meal_type,food_name,portion_gram,calories_kcal,protein_g,carbs_g,fat_g,sugar_g,sodium_mg,fiber_g,logged_at",
+                        "user_id": f"eq.{user_id}",
+                        "logged_at": f"gte.{start_utc_iso}",
+                        "order": "logged_at.desc",
+                        "limit": str(max(1, min(30, limit))),
+                    },
+                )
+                if resp.status_code == 400:
+                    resp = client.get(
+                        f"{self.settings.supabase_rest_url}/food_logs",
+                        headers=headers,
+                        params={
+                            "select": "meal_type,food_name,portion_gram,calories_kcal,protein_g,carbs_g,fat_g,logged_at",
+                            "user_id": f"eq.{user_id}",
+                            "logged_at": f"gte.{start_utc_iso}",
+                            "order": "logged_at.desc",
+                            "limit": str(max(1, min(30, limit))),
+                        },
+                    )
+            if resp.status_code < 400 and isinstance(resp.json(), list):
+                return resp.json()
+        except httpx.HTTPError:
+            pass
+        return []
 
     def insert_food_log(
         self,

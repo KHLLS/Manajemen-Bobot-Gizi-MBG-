@@ -128,6 +128,7 @@ _SAFE_ASK_CONTEXT_KEYS = frozenset(
         "consumed_sugar_g",
         "consumed_sodium_mg",
         "consumed_fiber_g",
+        "today_foods",
         "allergies",
         "preferred_meal_time",
     }
@@ -155,6 +156,12 @@ def _resolve_ask_context(payload: AskRequest, user: AuthenticatedUser) -> dict[s
     ctx["memories"] = db_memories or []
     ctx["_existing_memories"] = db_memories or []
     ctx["episodes"] = episodes or []
+    if sb.configured:
+        ctx["today_foods"] = sb.list_today_food_logs(
+            user_id=user.user_id,
+            user_jwt=user.jwt,
+            limit=15,
+        )
     if sb.configured:
         # Never trust client-supplied assistant turns when server-side chat_messages is active
         history = sb.list_chat_messages(
