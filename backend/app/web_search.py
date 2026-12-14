@@ -10,6 +10,16 @@ from .config import Settings, get_settings
 
 TAVILY_SEARCH_URL = "https://api.tavily.com/search"
 _NUTRITION_TERMS = ("kalori", "gizi", "nutrition", "kcal", "kkal")
+CREDIBLE_NUTRITION_DOMAINS: tuple[str, ...] = (
+    "fatsecret.co.id",
+    "fatsecret.com",
+    "nilaigizi.com",
+    "panganku.org",
+    "fdc.nal.usda.gov",
+    "world.openfoodfacts.org",
+    "nutritionix.com",
+    "calorieking.com",
+)
 
 SearchTransportFn = Callable[[str, dict[str, Any], float], dict[str, Any]]
 
@@ -59,6 +69,7 @@ def search_nutrition_web(
         "search_depth": "basic",
         "max_results": max(1, min(5, int(max_results))),
         "include_answer": True,
+        "include_domains": list(CREDIBLE_NUTRITION_DOMAINS),
     }
     post = transport or _default_post
     try:
@@ -90,7 +101,7 @@ def search_nutrition_web(
     }
 
 
-def format_web_nutrition_snippet(result: dict[str, Any], max_chars: int = 750) -> str:
+def format_web_nutrition_snippet(result: dict[str, Any], max_chars: int = 1100) -> str:
     """Format Tavily search output into compact plain-text context for LLM grounding."""
     if not isinstance(result, dict):
         return ""
