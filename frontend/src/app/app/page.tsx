@@ -736,6 +736,7 @@ export default function AppDashboardPage() {
               <input
                 type="date"
                 aria-label="Filter tanggal log makan"
+                title="Pilih tanggal untuk melihat log makan dan progres nutrisi pada hari tersebut"
                 max={todayKey}
                 value={selectedDate}
                 onChange={(e) => {
@@ -746,6 +747,7 @@ export default function AppDashboardPage() {
               {selectedDate !== todayKey && (
                 <button
                   type="button"
+                  title="Kembali menampilkan log makan hari ini"
                   onClick={() => setSelectedDate(todayKey)}
                   className="ml-1 px-2 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D] font-semibold hover:bg-[#DCFCE7]"
                 >
@@ -989,6 +991,7 @@ export default function AppDashboardPage() {
               </div>
               <button
                 type="button"
+                title="Tambah 250 ml (1 gelas air putih) ke progres hidrasi harian"
                 onClick={() => setWaterMl((v) => v + 250)}
                 className="min-h-[36px] px-3 rounded-xl bg-white border border-[#E2EAE3] text-xs font-semibold text-[#15803D] hover:bg-[#EBF2EC]"
               >
@@ -1036,6 +1039,7 @@ export default function AppDashboardPage() {
                 />
                 <button
                   type="submit"
+                  title="Simpan catatan berat badan terbaru (kg)"
                   disabled={savingWeight || !newWeightInput.trim()}
                   className="min-h-[36px] px-3 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] disabled:opacity-50"
                 >
@@ -1160,6 +1164,7 @@ export default function AppDashboardPage() {
                           type="button"
                           onClick={() => setCustomServings((s) => Math.max(1, s - 1))}
                           aria-label="Kurangi porsi"
+                          title="Kurangi jumlah porsi/butir"
                           className="w-7 h-7 rounded-lg hover:bg-[#EBF2EC] text-[#47554B] flex items-center justify-center"
                         >
                           <Minus size={13} />
@@ -1171,6 +1176,7 @@ export default function AppDashboardPage() {
                           type="button"
                           onClick={() => setCustomServings((s) => Math.min(20, s + 1))}
                           aria-label="Tambah porsi"
+                          title="Tambah jumlah porsi/butir (maksimal 20x)"
                           className="w-7 h-7 rounded-lg hover:bg-[#EBF2EC] text-[#15803D] flex items-center justify-center"
                         >
                           <Plus size={13} />
@@ -1348,6 +1354,7 @@ export default function AppDashboardPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <select
                               aria-label={`Ubah waktu makan ${entry.name}`}
+                              title="Ubah kategori waktu makan (Sarapan, Makan Siang, Camilan, Makan Malam)"
                               value={entry.period}
                               onChange={(e) => handleChangePeriod(entry.id, e.target.value as MealPeriod)}
                               className="px-2.5 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold border border-[#CDE3D1] cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#15803D]/30"
@@ -1366,6 +1373,7 @@ export default function AppDashboardPage() {
                           </div>
                           <button
                             type="button"
+                            title={isExpanded ? "Tutup detail gizi" : "Klik untuk melihat detail gula, garam/natrium, serat, dan sumber nutrisi"}
                             onClick={() => setExpandedLogId(isExpanded ? null : entry.id)}
                             className="text-left group mt-1 inline-flex items-center gap-1.5 max-w-full"
                           >
@@ -1390,6 +1398,7 @@ export default function AppDashboardPage() {
                               onClick={() => handleAdjustServings(entry, -1)}
                               disabled={qty <= 1}
                               aria-label={`Kurangi porsi ${entry.name}`}
+                              title="Kurangi 1 porsi"
                               className="w-6 h-6 rounded-lg hover:bg-[#EBF2EC] text-[#47554B] disabled:opacity-35 flex items-center justify-center"
                             >
                               <Minus size={12} />
@@ -1402,6 +1411,7 @@ export default function AppDashboardPage() {
                               onClick={() => handleAdjustServings(entry, 1)}
                               disabled={qty >= 20}
                               aria-label={`Tambah porsi ${entry.name}`}
+                              title="Tambah 1 porsi (maksimal 20x)"
                               className="w-6 h-6 rounded-lg hover:bg-[#EBF2EC] text-[#15803D] disabled:opacity-35 flex items-center justify-center"
                             >
                               <Plus size={12} />
@@ -1414,6 +1424,7 @@ export default function AppDashboardPage() {
                             type="button"
                             onClick={() => handleRemoveLog(entry.id)}
                             aria-label={`Hapus ${entry.name}`}
+                            title={`Hapus ${entry.name} dari log makan`}
                             className="w-9 h-9 rounded-xl border border-[#E2EAE3] text-[#5C6B60] hover:text-[#B45309] hover:border-[#B45309] flex items-center justify-center transition-colors"
                           >
                             <Trash2 size={15} />

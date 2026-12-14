@@ -251,6 +251,11 @@ export function StackedBars({
               aria-selected={mode === m}
               data-on={mode === m || undefined}
               className="stb-tab"
+              title={
+                m === "Day"
+                  ? "Tampilkan tren asupan harian (20 hari terakhir)"
+                  : "Tampilkan tren asupan mingguan (20 minggu terakhir)"
+              }
               onClick={() => { setMode(m); }}
             >
               {m === "Day" ? dayLabel : weekLabel}

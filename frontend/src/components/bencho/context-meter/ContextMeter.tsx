@@ -174,7 +174,17 @@ export function ContextMeter({
       {/* only what reads at a glance: the name, and the one action */}
       <div className="ctx-head">
         <span className="ctx-title">{title}</span>
-        <button type="button" className="ctx-act" data-quiet={compact || undefined} onClick={() => { setMoved(true); setCompact((v) => !v); }}>
+        <button
+          type="button"
+          className="ctx-act"
+          data-quiet={compact || undefined}
+          title={
+            compact
+              ? "Mode Simulasi Hemat aktif (estimasi jika porsi dikurangi). Klik untuk kembali ke data normal."
+              : "Klik untuk simulasi penghematan porsi kalori harian."
+          }
+          onClick={() => { setMoved(true); setCompact((v) => !v); }}
+        >
           {compact ? undoLabel : actionLabel}
         </button>
       </div>
