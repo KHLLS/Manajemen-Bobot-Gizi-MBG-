@@ -39,11 +39,27 @@ _OTP_RE = re.compile(r"^(?:/(?:link|start)\s+)?(\d{6})$")
 # shortcut: in-memory OAuth access token cache per user_id when SUPABASE_SERVICE_ROLE_KEY is unset
 _CALENDAR_TOKENS: dict[str, dict[str, Any]] = {}
 
+_ENABLE_DOCS = os.getenv("ENABLE_API_DOCS", "false").strip().lower() in {"1", "true", "yes"}
+
 app = FastAPI(
     title="MBG Nutrition Backend",
     version="0.1.0",
     description="Deterministic Nutrition API, LangChain + LangGraph Orchestrator, and Webhooks (OpenWA/Telegram).",
+    docs_url="/docs" if _ENABLE_DOCS else None,
+    redoc_url="/redoc" if _ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if _ENABLE_DOCS else None,
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
 
 _EXTRA_ORIGINS = [
     origin.strip().rstrip("/")
@@ -256,21 +272,15 @@ def _sse_event(event: str, data: dict[str, Any]) -> str:
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    cfg = get_settings()
     return {
         "status": "ok",
         "service": "mbg-backend",
-        "model": cfg.opencode_model,
-        "guardrail_model": cfg.guardrail_model,
-        "opencode_configured": bool(cfg.opencode_api_key),
-        "supabase_configured": SupabaseClient(cfg).configured,
-        "tavily_configured": bool(cfg.tavily_api_key),
-        "tools": [t.name for t in ALL_TOOLS],
     }
 
 
 @app.post("/api/nutrition/calculate")
 def calculate_nutrition(payload: CalculateNutritionRequest) -> dict[str, Any]:
+    check_rate_limit("public:nutrition_calculate", max_requests=60, window_s=60)
     targets = calculate_nutrition_targets(
         gender=payload.gender,
         age=payload.age,

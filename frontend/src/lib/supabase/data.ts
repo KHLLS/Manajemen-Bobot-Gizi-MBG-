@@ -518,6 +518,11 @@ export async function updateRemoteFoodLog(
   const supabase = createSupabaseBrowserClient();
   if (!supabase) return false;
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+
   const basePatch = {
     portion_gram: Math.max(1, Math.round(patch.portionGram)),
     calories_kcal: Math.max(0, Math.round(patch.kcal)),
@@ -534,10 +539,15 @@ export async function updateRemoteFoodLog(
       sodium_mg: Math.max(0, Math.round(patch.sodiumMg ?? 0)),
       fiber_g: Number(Math.max(0, patch.fiberG ?? 0).toFixed(1)),
     })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("user_id", user.id);
 
   if (error) {
-    const fallback = await supabase.from("food_logs").update(basePatch).eq("id", id);
+    const fallback = await supabase
+      .from("food_logs")
+      .update(basePatch)
+      .eq("id", id)
+      .eq("user_id", user.id);
     return !fallback.error;
   }
   return true;
@@ -551,10 +561,16 @@ export async function updateRemoteFoodLogPeriod(
   const supabase = createSupabaseBrowserClient();
   if (!supabase) return false;
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+
   const { error } = await supabase
     .from("food_logs")
     .update({ meal_type: PERIOD_TO_DB[period] ?? "makan_siang" })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("user_id", user.id);
   return !error;
 }
 
@@ -563,7 +579,16 @@ export async function deleteRemoteFoodLog(id: string): Promise<boolean> {
   const supabase = createSupabaseBrowserClient();
   if (!supabase) return false;
 
-  const { error } = await supabase.from("food_logs").delete().eq("id", id);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return false;
+
+  const { error } = await supabase
+    .from("food_logs")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id);
   return !error;
 }
 
