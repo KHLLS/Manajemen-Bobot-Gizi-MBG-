@@ -100,6 +100,7 @@ export function AppShellSidebar({
     };
   }, []);
 
+  const homeHref = variant === "admin" ? "/admin" : "/app";
   const items =
     variant === "admin"
       ? ADMIN_ITEMS
@@ -118,7 +119,7 @@ export function AppShellSidebar({
     <>
       {/* Mobile Header Bar */}
       <div className="lg:hidden sticky top-0 z-40 h-14 px-4 glass-sidebar border-b flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href={homeHref} className="flex items-center gap-2">
           <span className="w-7 h-7 rounded-full bg-[#15803D] text-white flex items-center justify-center">
             <Leaf size={14} strokeWidth={2.2} />
           </span>
@@ -152,7 +153,7 @@ export function AppShellSidebar({
           <aside className="relative z-10 w-72 max-w-[85vw] glass-sidebar border-r h-full p-4 flex flex-col justify-between shadow-2xl">
             <div>
               <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#E2EAE3]">
-                <Link href="/" className="flex items-center gap-2.5">
+                <Link href={homeHref} onClick={() => setDrawerOpen(false)} className="flex items-center gap-2.5">
                   <span className="w-8 h-8 rounded-full bg-[#15803D] text-white flex items-center justify-center">
                     <Leaf size={16} strokeWidth={2.2} />
                   </span>
@@ -232,7 +233,7 @@ export function AppShellSidebar({
                 : "flex items-center justify-between gap-2 px-1"
             }
           >
-            <Link href="/" className="flex items-center gap-2.5 overflow-hidden">
+            <Link href={homeHref} className="flex items-center gap-2.5 overflow-hidden">
               <span className="w-8 h-8 shrink-0 rounded-full bg-[#15803D] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(21,128,61,0.25)]">
                 <Leaf size={16} strokeWidth={2.2} />
               </span>
