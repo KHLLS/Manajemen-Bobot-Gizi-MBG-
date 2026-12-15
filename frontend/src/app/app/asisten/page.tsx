@@ -6,10 +6,12 @@ import {
   Check,
   ChevronDown,
   History,
+  ImagePlus,
   Leaf,
   Plus,
   Send,
   Trash2,
+  X,
 } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import {
@@ -53,6 +55,7 @@ type ChatProgressState = {
 };
 
 function getProgressLabel(stage?: string, tool?: string | null): string {
+  if (stage === "photo") return "Menganalisis foto makanan & mencatat gizi...";
   if (stage === "tool") {
     return (tool ? TOOL_PROGRESS_LABELS[tool] : undefined) ?? "Mengambil data gizi...";
   }
@@ -115,6 +118,7 @@ type AssistantMsg = {
   id: string;
   role: "assistant" | "user";
   text: string;
+  imagePreviewUrl?: string;
   memorySavedNote?: string;
   streaming?: boolean;
   progress?: ChatProgressState;
@@ -167,6 +171,12 @@ export default function AppAsistenPage() {
   const [memories, setMemories] = useState<UserMemoryItem[]>([]);
   const [chatInput, setChatInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [attachedImage, setAttachedImage] = useState<{
+    base64: string;
+    mime: string;
+    previewUrl: string;
+    name: string;
+  } | null>(null);
   const [todayLogs, setTodayLogs] = useState(INITIAL_MEAL_LOGS);
   const [sessions, setSessions] = useState<ChatSession[]>(() => [createFreshSession()]);
   const [activeSessionId, setActiveSessionId] = useState<string>(() => sessions[0]?.id ?? "");
@@ -175,6 +185,7 @@ export default function AppAsistenPage() {
 
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const storageKey = `mbg_chat_sessions_${userId || "local"}`;
 
@@ -255,7 +266,9 @@ export default function AppAsistenPage() {
     try {
       const serializable = sessions.slice(0, MAX_SAVED_SESSIONS).map((s) => ({
         ...s,
-        messages: s.messages.map(({ streaming: _s, progress: _p, ...rest }) => rest),
+        messages: s.messages.map(
+          ({ streaming: _s, progress: _p, imagePreviewUrl: _img, ...rest }) => rest
+        ),
       }));
       window.localStorage.setItem(storageKey, JSON.stringify(serializable));
     } catch {
@@ -358,9 +371,29 @@ export default function AppAsistenPage() {
     });
   };
 
+  const handleSelectImageFile = (file: File | null) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    if (file.size > 5 * 1024 * 1024) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      const commaIdx = dataUrl.indexOf(",");
+      const b64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+      if (!b64) return;
+      setAttachedImage({
+        base64: b64,
+        mime: file.type || "image/jpeg",
+        previewUrl: dataUrl,
+        name: file.name,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSendAssistant = async (promptText: string) => {
     const q = promptText.trim();
-    if (!q || sending || !activeSession) return;
+    const pendingImg = attachedImage;
+    if ((!q && !pendingImg) || sending || !activeSession) return;
 
     const targetSessionId = activeSession.id;
     const sessionStartIso = activeSession.createdAt;
@@ -369,7 +402,8 @@ export default function AppAsistenPage() {
     const userMsg: AssistantMsg = {
       id: `u-${Date.now()}`,
       role: "user",
-      text: q,
+      text: q || "Foto makanan dikirim untuk dianalisis dan dicatat.",
+      imagePreviewUrl: pendingImg?.previewUrl,
     };
 
     const historyPayload = messages
@@ -379,7 +413,7 @@ export default function AppAsistenPage() {
 
     const streamBotId = `a-${Date.now() + 1}`;
     const completedStepLabels: string[] = [];
-    let currentStepLabel = getProgressLabel("processing", null);
+    let currentStepLabel = getProgressLabel(pendingImg ? "photo" : "processing", null);
 
     updateSessionMessages(targetSessionId, (prev) => [
       ...prev,
@@ -393,9 +427,11 @@ export default function AppAsistenPage() {
       },
     ]);
     if (shouldGenerateTitle) {
-      updateSessionTitle(targetSessionId, makeFallbackTitle(q));
+      updateSessionTitle(targetSessionId, makeFallbackTitle(q || "Analisis Foto Makanan"));
     }
     setChatInput("");
+    setAttachedImage(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
     setSending(true);
 
     const refreshCapturedMemories = async (captured: Array<{ memory_type?: string; content?: string }>) => {
@@ -465,7 +501,7 @@ export default function AppAsistenPage() {
         fetch(`${API_BASE_URL}/api/chat/title`, {
           method: "POST",
           headers,
-          body: JSON.stringify({ message: q }),
+          body: JSON.stringify({ message: q || "Analisis foto makanan" }),
         })
           .then((r) => (r.ok ? r.json() : null))
           .then((d) => {
@@ -480,6 +516,8 @@ export default function AppAsistenPage() {
         question: q,
         history: historyPayload,
         session_start_iso: sessionStartIso,
+        image_base64: pendingImg?.base64 ?? null,
+        image_mime: pendingImg?.mime ?? null,
         user_context: {
           user_id: userId,
           name: profile.name || "Anda",
@@ -818,6 +856,13 @@ export default function AppAsistenPage() {
                         ))}
                       </div>
                     )}
+                    {m.imagePreviewUrl && (
+                      <img
+                        src={m.imagePreviewUrl}
+                        alt="Foto makanan yang dikirim"
+                        className="mb-2 max-h-48 w-auto rounded-xl object-cover border border-white/20"
+                      />
+                    )}
                     <p className="whitespace-pre-line">
                       {m.text || (sending ? "..." : "")}
                       {m.streaming && m.text && (
@@ -860,6 +905,35 @@ export default function AppAsistenPage() {
               ))}
             </div>
 
+            {attachedImage && (
+              <div className="flex items-center gap-2.5 p-2 rounded-xl bg-[#F3F7F4] border border-[#DCE8DF]">
+                <img
+                  src={attachedImage.previewUrl}
+                  alt="Pratinjau foto makanan"
+                  className="w-11 h-11 rounded-lg object-cover border border-[#DCE8DF] shrink-0"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-[#112219] truncate">
+                    {attachedImage.name}
+                  </p>
+                  <p className="text-[11px] text-[#5C6B60]">
+                    Foto siap dianalisis dan dicatat otomatis ke log makanan
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachedImage(null);
+                    if (fileInputRef.current) fileInputRef.current.value = "";
+                  }}
+                  aria-label="Hapus lampiran foto"
+                  className="p-1.5 rounded-lg text-[#5C6B60] hover:text-[#B91C1C] hover:bg-white transition-colors"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            )}
+
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -868,16 +942,37 @@ export default function AppAsistenPage() {
               className="flex gap-2"
             >
               <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={(e) => handleSelectImageFile(e.target.files?.[0] ?? null)}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={sending}
+                onClick={() => fileInputRef.current?.click()}
+                title="Unggah foto makanan untuk dianalisis dan dicatat otomatis"
+                aria-label="Unggah foto makanan"
+                className="min-h-[46px] px-3.5 rounded-xl border border-[#DCE8DF] bg-[#FAFCFA] text-[#15803D] flex items-center justify-center hover:border-[#15803D] hover:bg-[#EBF2EC] disabled:opacity-60 transition-colors"
+              >
+                <ImagePlus size={18} />
+              </button>
+              <input
                 type="text"
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Ceritakan selera, kebiasaan makan, atau tanya rekomendasi menu..."
+                placeholder={
+                  attachedImage
+                    ? "Tambah catatan foto (opsional, mis. makan siang)..."
+                    : "Ceritakan selera, kebiasaan makan, atau kirim foto makanan..."
+                }
                 aria-label="Kirim pesan ke asisten MBG"
                 className="flex-1 min-h-[46px] px-4 rounded-xl border border-[#15803D]/60 bg-[#FAFCFA] text-sm focus:outline-none focus:border-[#15803D]"
               />
               <button
                 type="submit"
-                disabled={sending}
+                disabled={sending || (!chatInput.trim() && !attachedImage)}
                 aria-label="Kirim pertanyaan"
                 className="min-h-[46px] px-5 rounded-xl bg-[#15803D] text-white flex items-center justify-center hover:bg-[#166534] disabled:opacity-60 transition-colors"
               >

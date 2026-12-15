@@ -7,9 +7,11 @@ import json
 import os
 import re
 import time
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
+import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -73,10 +75,12 @@ class CalculateNutritionRequest(BaseModel):
 
 
 class AskRequest(BaseModel):
-    question: str = Field(..., min_length=1, max_length=2000)
+    question: str = Field(default="", max_length=2000)
     history: list[dict[str, Any]] = Field(default_factory=list)
     user_context: dict[str, Any] = Field(default_factory=dict)
     session_start_iso: str | None = Field(default=None, max_length=40)
+    image_base64: str | None = Field(default=None, max_length=8_000_000)
+    image_mime: str | None = Field(default="image/jpeg", max_length=64)
 
 
 class ChatTitleRequest(BaseModel):
@@ -397,25 +401,237 @@ def generate_chat_title(
     return {"title": fallback}
 
 
+def _infer_meal_type_from_text_or_wib(caption: str = "") -> str:
+    low = (caption or "").lower()
+    if any(k in low for k in ("sarapan", "pagi", "breakfast")):
+        return "sarapan"
+    if any(k in low for k in ("siang", "lunch")):
+        return "makan_siang"
+    if any(k in low for k in ("malam", "dinner")):
+        return "makan_malam"
+    if any(k in low for k in ("camilan", "cemilan", "snack", "ngemil")):
+        return "camilan"
+    wib_hour = datetime.now(timezone(timedelta(hours=7))).hour
+    if 5 <= wib_hour <= 10:
+        return "sarapan"
+    if 11 <= wib_hour <= 15:
+        return "makan_siang"
+    if 16 <= wib_hour <= 22:
+        return "makan_malam"
+    return "camilan"
+
+
+def _download_telegram_file_base64(file_id: str, bot_token: str) -> tuple[str | None, str]:
+    """Download a Telegram photo/image file via Bot API getFile and return (base64, mime_type)."""
+    import base64 as _b64
+
+    if not file_id or not bot_token:
+        return None, "image/jpeg"
+    try:
+        with httpx.Client(timeout=15.0) as client:
+            meta_resp = client.get(
+                f"https://api.telegram.org/bot{bot_token}/getFile",
+                params={"file_id": file_id},
+            )
+            if meta_resp.status_code >= 400:
+                return None, "image/jpeg"
+            meta = meta_resp.json()
+            file_info = meta.get("result") if isinstance(meta, dict) else None
+            file_path = str((file_info or {}).get("file_path") or "").lstrip("/")
+            file_size = int((file_info or {}).get("file_size") or 0)
+            if not file_path or file_size > 6_000_000:
+                return None, "image/jpeg"
+            dl_resp = client.get(f"https://api.telegram.org/file/bot{bot_token}/{file_path}")
+            if dl_resp.status_code >= 400 or len(dl_resp.content) > 6_000_000:
+                return None, "image/jpeg"
+            low_path = file_path.lower()
+            mime = "image/png" if low_path.endswith(".png") else ("image/webp" if low_path.endswith(".webp") else "image/jpeg")
+            return _b64.b64encode(dl_resp.content).decode("ascii"), mime
+    except (httpx.HTTPError, ValueError):
+        return None, "image/jpeg"
+
+
+def _analyze_and_log_chat_photo(
+    *,
+    image_base64: str,
+    mime_type: str,
+    caption: str,
+    user_id: str | None,
+    user_jwt: str | None,
+    channel: str,
+    from_webhook: bool,
+    ctx: dict[str, Any],
+) -> tuple[bool, list[dict[str, Any]], str, dict[str, Any]]:
+    """Analyze a chat photo, auto-log detected food items to food_logs, update ctx, and build prompt context."""
+    analyzed = analyze_food_photo(image_base64, mime_type or "image/jpeg")
+    if not analyzed.get("is_food"):
+        reason = str(analyzed.get("reason") or "Foto tidak terdeteksi berisi makanan atau minuman.")
+        return False, [], reason, analyzed
+
+    raw_items = analyzed.get("items") if isinstance(analyzed.get("items"), list) and analyzed.get("items") else [analyzed]
+    meal_type = _infer_meal_type_from_text_or_wib(caption)
+    sb = SupabaseClient()
+    logged_items: list[dict[str, Any]] = []
+    total_kcal = 0.0
+    total_pro = 0.0
+    lines: list[str] = []
+
+    for it in raw_items:
+        if not isinstance(it, dict):
+            continue
+        fname = str(it.get("food_name") or analyzed.get("food_name") or "Makanan").strip()
+        grams = float(it.get("grams") or 100.0)
+        kcal = float(it.get("calories_kcal") or 0.0)
+        pro = float(it.get("protein_g") or 0.0)
+        carbs = float(it.get("carbs_g") or 0.0)
+        fat = float(it.get("fat_g") or 0.0)
+        sugar = float(it.get("sugar_g") or 0.0)
+        sodium = float(it.get("sodium_mg") or 0.0)
+        fiber = float(it.get("fiber_g") or 0.0)
+        persisted = False
+        if user_id and sb.configured and (user_jwt or from_webhook):
+            persisted = sb.insert_food_log(
+                user_id=user_id,
+                food_name=fname,
+                grams=grams,
+                calories_kcal=kcal,
+                protein_g=pro,
+                carbs_g=carbs,
+                fat_g=fat,
+                sugar_g=sugar,
+                sodium_mg=sodium,
+                fiber_g=fiber,
+                meal_type=meal_type,
+                channel=channel,
+                user_jwt=user_jwt,
+                from_webhook=from_webhook,
+            )
+        total_kcal += kcal
+        total_pro += pro
+        item_record = {
+            "food_name": fname,
+            "grams": round(grams, 1),
+            "calories_kcal": round(kcal, 1),
+            "protein_g": round(pro, 1),
+            "carbs_g": round(carbs, 1),
+            "fat_g": round(fat, 1),
+            "sugar_g": round(sugar, 1),
+            "sodium_mg": round(sodium),
+            "fiber_g": round(fiber, 1),
+            "meal_type": meal_type,
+            "persisted": persisted,
+        }
+        logged_items.append(item_record)
+        lines.append(
+            f"- {fname} ({round(grams)} g): {round(kcal)} kkal, protein {round(pro, 1)} g, "
+            f"karbo {round(carbs, 1)} g, lemak {round(fat, 1)} g, gula {round(sugar, 1)} g, natrium {round(sodium)} mg"
+        )
+
+    if isinstance(ctx.get("remaining_kcal"), (int, float)):
+        ctx["remaining_kcal"] = max(0, round(float(ctx["remaining_kcal"]) - total_kcal))
+    if isinstance(ctx.get("remaining_protein_g"), (int, float)):
+        ctx["remaining_protein_g"] = max(0, round(float(ctx["remaining_protein_g"]) - total_pro))
+    existing_today = list(ctx.get("today_foods") or [])
+    ctx["today_foods"] = [
+        {
+            "meal_type": it["meal_type"],
+            "food_name": it["food_name"],
+            "portion_gram": it["grams"],
+            "calories_kcal": it["calories_kcal"],
+            "protein_g": it["protein_g"],
+            "carbs_g": it["carbs_g"],
+            "fat_g": it["fat_g"],
+            "sugar_g": it["sugar_g"],
+            "sodium_mg": it["sodium_mg"],
+            "fiber_g": it["fiber_g"],
+        }
+        for it in logged_items
+    ] + existing_today
+
+    persisted_note = (
+        "Seluruh item di atas SUDAH otomatis dicatat ke log makan hari ini (JANGAN panggil catat_makan_harian lagi untuk foto ini)."
+        if any(it["persisted"] for it in logged_items)
+        else "Item di atas sudah dianalisis dari foto."
+    )
+    user_note = f"Pesan/pertanyaan tambahan dari user: {caption}" if caption.strip() else "User mengirim foto makanan ini tanpa teks tambahan."
+    prompt_question = (
+        f"User baru saja mengirim foto makanan. Hasil analisis foto:\n"
+        + "\n".join(lines)
+        + f"\nTotal dari foto: {round(total_kcal)} kkal, protein {round(total_pro, 1)} g (waktu makan: {meal_type}).\n"
+        + f"{persisted_note}\n"
+        + f"{user_note}\n"
+        + "Sampaikan ringkasan gizi yang hangat, konfirmasi bahwa makanan sudah dicatat ke log harian, sebutkan sisa kalori & protein hari ini, dan jawab pertanyaan tambahan user bila ada."
+    )
+    return True, logged_items, prompt_question, analyzed
+
+
 @app.post("/ask")
 def ask_assistant(
     payload: AskRequest,
     user: AuthenticatedUser = Depends(require_user),
 ) -> dict[str, Any]:
     check_rate_limit(f"ask:{user.user_id}", max_requests=30)
+    if not payload.question.strip() and not payload.image_base64:
+        raise HTTPException(status_code=422, detail="Pertanyaan atau foto makanan harus diisi.")
     ctx = _resolve_ask_context(payload, user)
     history = ctx.pop("_resolved_history", payload.history)
+
+    photo_logged: list[dict[str, Any]] = []
+    effective_question = payload.question.strip()
+    if payload.image_base64:
+        try:
+            is_food, photo_logged, photo_prompt_or_err, _ = _analyze_and_log_chat_photo(
+                image_base64=payload.image_base64,
+                mime_type=payload.image_mime or "image/jpeg",
+                caption=effective_question,
+                user_id=user.user_id,
+                user_jwt=user.jwt,
+                channel="web",
+                from_webhook=False,
+                ctx=ctx,
+            )
+        except ImageValidationError as exc:
+            return {
+                "answer": f"Foto belum bisa diproses: {exc}",
+                "gate_allowed": True,
+                "route_tier": "fast",
+                "tools_used": [],
+                "new_memories": [],
+                "logged_foods": [],
+            }
+        except LLMGatewayError:
+            return {
+                "answer": "Layanan analisis foto sedang sibuk. Coba lagi sebentar.",
+                "gate_allowed": True,
+                "route_tier": "fast",
+                "tools_used": [],
+                "new_memories": [],
+                "logged_foods": [],
+            }
+        if not is_food:
+            return {
+                "answer": photo_prompt_or_err,
+                "gate_allowed": True,
+                "route_tier": "fast",
+                "tools_used": [],
+                "new_memories": [],
+                "logged_foods": [],
+            }
+        effective_question = photo_prompt_or_err
+
     result = run_nutrition_agent(
-        payload.question,
+        effective_question,
         history=history,
         user_context=ctx,
     )
+    if photo_logged:
+        result["logged_foods"] = [*photo_logged, *(result.get("logged_foods") or [])]
     if result.get("gate_allowed", True) and result.get("answer"):
         sb = SupabaseClient()
         sb.save_chat_message(
             user_id=user.user_id,
             role="user",
-            content=payload.question,
+            content=payload.question.strip() or "[Foto makanan dikirim]",
             channel="web",
             user_jwt=user.jwt,
         )
@@ -437,18 +653,80 @@ def ask_assistant_stream(
     import inspect
     import queue
     import threading
-    import time
 
     check_rate_limit(f"ask:{user.user_id}", max_requests=30)
+    if not payload.question.strip() and not payload.image_base64:
+        raise HTTPException(status_code=422, detail="Pertanyaan atau foto makanan harus diisi.")
     ctx = _resolve_ask_context(payload, user)
     history = ctx.pop("_resolved_history", payload.history)
 
     def _generate():
         event_q: queue.Queue[tuple[str, Any]] = queue.Queue()
-        event_q.put(("status", {"stage": "processing", "tool": None}))
+        event_q.put(("status", {"stage": "photo" if payload.image_base64 else "processing", "tool": None}))
 
         def _worker() -> None:
             try:
+                photo_logged: list[dict[str, Any]] = []
+                effective_question = payload.question.strip()
+                if payload.image_base64:
+                    try:
+                        is_food, photo_logged, photo_prompt_or_err, _ = _analyze_and_log_chat_photo(
+                            image_base64=payload.image_base64,
+                            mime_type=payload.image_mime or "image/jpeg",
+                            caption=effective_question,
+                            user_id=user.user_id,
+                            user_jwt=user.jwt,
+                            channel="web",
+                            from_webhook=False,
+                            ctx=ctx,
+                        )
+                    except ImageValidationError as exc:
+                        event_q.put(
+                            (
+                                "result",
+                                {
+                                    "answer": f"Foto belum bisa diproses: {exc}",
+                                    "gate_allowed": True,
+                                    "route_tier": "fast",
+                                    "tools_used": [],
+                                    "new_memories": [],
+                                    "logged_foods": [],
+                                },
+                            )
+                        )
+                        return
+                    except LLMGatewayError:
+                        event_q.put(
+                            (
+                                "result",
+                                {
+                                    "answer": "Layanan analisis foto sedang sibuk. Coba lagi sebentar.",
+                                    "gate_allowed": True,
+                                    "route_tier": "fast",
+                                    "tools_used": [],
+                                    "new_memories": [],
+                                    "logged_foods": [],
+                                },
+                            )
+                        )
+                        return
+                    if not is_food:
+                        event_q.put(
+                            (
+                                "result",
+                                {
+                                    "answer": photo_prompt_or_err,
+                                    "gate_allowed": True,
+                                    "route_tier": "fast",
+                                    "tools_used": [],
+                                    "new_memories": [],
+                                    "logged_foods": [],
+                                },
+                            )
+                        )
+                        return
+                    effective_question = photo_prompt_or_err
+
                 kwargs: dict[str, Any] = {
                     "history": history,
                     "user_context": ctx,
@@ -457,7 +735,9 @@ def ask_assistant_stream(
                     kwargs["on_progress"] = lambda stage, tool: event_q.put(
                         ("status", {"stage": stage, "tool": tool})
                     )
-                res = run_nutrition_agent(payload.question, **kwargs)
+                res = run_nutrition_agent(effective_question, **kwargs)
+                if photo_logged:
+                    res["logged_foods"] = [*photo_logged, *(res.get("logged_foods") or [])]
                 event_q.put(("result", res))
             except Exception as exc:
                 event_q.put(("error", exc))
@@ -496,7 +776,7 @@ def ask_assistant_stream(
             sb.save_chat_message(
                 user_id=user.user_id,
                 role="user",
-                content=payload.question,
+                content=payload.question.strip() or "[Foto makanan dikirim]",
                 channel="web",
                 user_jwt=user.jwt,
             )
@@ -572,30 +852,57 @@ def _handle_channel_webhook(adapter: Any, payload: dict[str, Any]) -> dict[str, 
         )
         return {**adapter.format_reply(inbound.sender_id, reply), "meta": {"type": "otp_link", **linked}}
 
-    if inbound.image_base64:
+    linked_ctx = sb.resolve_channel_user(channel=inbound.channel, external_id=inbound.sender_id)
+    ctx = {**linked_ctx, "channel": inbound.channel, "sender_id": inbound.sender_id}
+    channel_history: list[dict[str, str]] = []
+    uid = str(linked_ctx["user_id"]) if linked_ctx.get("user_id") else None
+
+    image_b64 = inbound.image_base64
+    image_mime = inbound.mime_type or "image/jpeg"
+    if not image_b64 and inbound.channel == "telegram" and inbound.media_file_id:
+        bot_token = get_settings().telegram_bot_token
+        dl_b64, dl_mime = _download_telegram_file_base64(inbound.media_file_id, bot_token)
+        if dl_b64:
+            image_b64 = dl_b64
+            image_mime = dl_mime
+        else:
+            return {
+                **adapter.format_reply(
+                    inbound.sender_id,
+                    "Maaf, foto dari Telegram gagal diunduh. Coba kirim ulang foto dengan ukuran lebih kecil.",
+                ),
+                "meta": {"type": "photo_error"},
+            }
+
+    photo_logged: list[dict[str, Any]] = []
+    effective_text = inbound.text
+    if image_b64:
         try:
-            analyzed = analyze_food_photo(inbound.image_base64, inbound.mime_type or "image/jpeg")
-            if analyzed.get("is_food"):
-                reply = (
-                    f"{analyzed['food_name']} ({analyzed['grams']} g) diperkirakan mengandung "
-                    f"{analyzed['calories_kcal']} kkal, protein {analyzed['protein_g']} g, "
-                    f"karbohidrat {analyzed['carbs_g']} g, lemak {analyzed['fat_g']} g."
-                )
-            else:
-                reply = str(analyzed.get("reason") or "Foto tidak terdeteksi berisi makanan.")
-            return {**adapter.format_reply(inbound.sender_id, reply), "meta": {"type": "photo_analysis", **analyzed}}
+            is_food, photo_logged, photo_prompt_or_err, analyzed = _analyze_and_log_chat_photo(
+                image_base64=image_b64,
+                mime_type=image_mime,
+                caption=inbound.text,
+                user_id=uid,
+                user_jwt=None,
+                channel=inbound.channel,
+                from_webhook=True,
+                ctx=ctx,
+            )
         except ImageValidationError as exc:
             return {**adapter.format_reply(inbound.sender_id, f"Foto belum bisa diproses: {exc}"), "meta": {"type": "photo_error"}}
         except LLMGatewayError:
             return {**adapter.format_reply(inbound.sender_id, "Layanan analisis foto sedang sibuk. Coba lagi sebentar."), "meta": {"type": "photo_error"}}
 
-    linked_ctx = sb.resolve_channel_user(channel=inbound.channel, external_id=inbound.sender_id)
-    ctx = {**linked_ctx, "channel": inbound.channel, "sender_id": inbound.sender_id}
-    channel_history: list[dict[str, str]] = []
-    if linked_ctx.get("user_id"):
-        uid = str(linked_ctx["user_id"])
+        if not is_food:
+            return {
+                **adapter.format_reply(inbound.sender_id, photo_prompt_or_err),
+                "meta": {"type": "photo_analysis", **analyzed},
+            }
+        effective_text = photo_prompt_or_err
+
+    if uid:
         mems = sb.list_user_memories(user_id=uid, limit=25, from_webhook=True)
-        eps = sb.search_user_episodes(user_id=uid, query=inbound.text, limit=4, from_webhook=True, existing_memories=mems)
+        eps = sb.search_user_episodes(user_id=uid, query=inbound.text or effective_text, limit=4, from_webhook=True, existing_memories=mems)
         channel_history = sb.list_chat_messages(user_id=uid, channel=inbound.channel, limit=12, from_webhook=True)
         if mems:
             ctx["memories"] = mems
@@ -605,17 +912,17 @@ def _handle_channel_webhook(adapter: Any, payload: dict[str, Any]) -> dict[str, 
         src_id = sb.save_chat_message(
             user_id=uid,
             role="user",
-            content=inbound.text,
+            content=inbound.text or "[Foto makanan dikirim]",
             channel=inbound.channel,
             from_webhook=True,
         )
         if src_id:
             ctx["source_message_id"] = src_id
 
-    result = run_nutrition_agent(inbound.text, history=channel_history, user_context=ctx)
-    if linked_ctx.get("user_id") and result.get("answer"):
+    result = run_nutrition_agent(effective_text, history=channel_history, user_context=ctx)
+    if uid and result.get("answer"):
         sb.save_chat_message(
-            user_id=str(linked_ctx["user_id"]),
+            user_id=uid,
             role="assistant",
             content=str(result["answer"]),
             channel=inbound.channel,
@@ -624,9 +931,11 @@ def _handle_channel_webhook(adapter: Any, payload: dict[str, Any]) -> dict[str, 
     return {
         **adapter.format_reply(inbound.sender_id, result["answer"]),
         "meta": {
+            "type": "photo_analysis" if image_b64 else "chat",
             "route_tier": result["route_tier"],
             "tools_used": result["tools_used"],
-            "linked_user": bool(linked_ctx.get("user_id")),
+            "linked_user": bool(uid),
+            "logged_foods": photo_logged or result.get("logged_foods", []),
         },
     }
 
