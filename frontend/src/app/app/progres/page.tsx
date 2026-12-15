@@ -105,6 +105,15 @@ export default function WeightProgressPage() {
   const [newNoteText, setNewNoteText] = useState("");
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [hoveredPt, setHoveredPt] = useState<{
+    x: number;
+    y: number;
+    title: string;
+    dateLabel: string;
+    weightKg: number;
+    maKg?: number;
+    kind: "actual" | "forecast";
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -315,11 +324,17 @@ export default function WeightProgressPage() {
             },
           ];
 
+    const addDaysLabel = (days: number) => {
+      const dt = new Date();
+      dt.setDate(dt.getDate() + days);
+      return formatShortIdDate(dt);
+    };
+
     const forecastPts = [
-      { label: "Sekarang", weight: forecast.currentWeightKg },
-      { label: "+4 Mg", weight: forecast.projected4wKg },
-      { label: "+8 Mg", weight: forecast.projected8wKg },
-      { label: "+12 Mg", weight: forecast.projected12wKg },
+      { label: "Sekarang", dateLabel: addDaysLabel(0), weight: forecast.currentWeightKg },
+      { label: "+4 Mg", dateLabel: `Est. ${addDaysLabel(28)}`, weight: forecast.projected4wKg },
+      { label: "+8 Mg", dateLabel: `Est. ${addDaysLabel(56)}`, weight: forecast.projected8wKg },
+      { label: "+12 Mg", dateLabel: `Est. ${addDaysLabel(84)}`, weight: forecast.projected12wKg },
     ];
 
     const allW = [
@@ -521,12 +536,14 @@ export default function WeightProgressPage() {
             </div>
 
             <div className="w-full overflow-x-auto glass-well rounded-2xl p-3">
-              <svg
-                viewBox={`0 0 ${chartData.W} ${chartData.H}`}
-                className="w-full min-w-[460px] h-auto select-none"
-                role="img"
-                aria-label="Grafik tren dan forecast berat badan"
-              >
+              <div className="relative min-w-[460px]">
+                <svg
+                  viewBox={`0 0 ${chartData.W} ${chartData.H}`}
+                  className="w-full h-auto select-none"
+                  role="img"
+                  aria-label="Grafik tren dan forecast berat badan"
+                  onMouseLeave={() => setHoveredPt(null)}
+                >
                 {[0, 1, 2, 3, 4].map((g) => {
                   const wVal = chartData.minW + ((chartData.maxW - chartData.minW) * g) / 4;
                   const y = chartData.yOf(wVal);
@@ -609,48 +626,105 @@ export default function WeightProgressPage() {
                   strokeDasharray="6 5"
                 />
 
-                {chartData.actualPts.map((p, i) => (
-                  <g key={`act-${i}`}>
-                    <circle
-                      cx={chartData.xOf(i)}
-                      cy={chartData.yOf(p.weight)}
-                      r={4.5}
-                      fill="#15803D"
-                      stroke="#FFFFFF"
-                      strokeWidth={1.5}
-                    >
-                      <title>{`${p.label}: ${p.weight.toFixed(1)} kg`}</title>
-                    </circle>
-                    {(i === 0 || i === chartData.actualPts.length - 1) && (
-                      <text
-                        x={chartData.xOf(i)}
-                        y={chartData.H - 8}
-                        textAnchor="middle"
-                        fill="#5C6B60"
-                        fontSize={12}
-                      >
-                        {p.label}
-                      </text>
-                    )}
-                  </g>
-                ))}
+                {/* Hover crosshair */}
+                {hoveredPt && (
+                  <line
+                    x1={hoveredPt.x}
+                    y1={14}
+                    x2={hoveredPt.x}
+                    y2={chartData.H - 30}
+                    stroke={hoveredPt.kind === "actual" ? "#15803D" : "#D97706"}
+                    strokeWidth={1.2}
+                    strokeDasharray="3 3"
+                    opacity={0.45}
+                  />
+                )}
+
+                {chartData.actualPts.map((p, i) => {
+                  const cx = chartData.xOf(i);
+                  const cy = chartData.yOf(p.weight);
+                  const isActive = hoveredPt?.kind === "actual" && hoveredPt.x === cx && hoveredPt.y === cy;
+                  const showHover = () =>
+                    setHoveredPt({
+                      x: cx,
+                      y: cy,
+                      title: "Berat Aktual",
+                      dateLabel: p.label,
+                      weightKg: p.weight,
+                      maKg: p.ma,
+                      kind: "actual",
+                    });
+                  return (
+                    <g key={`act-${i}`}>
+                      {isActive && <circle cx={cx} cy={cy} r={9} fill="#15803D" opacity={0.18} />}
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={isActive ? 5.5 : 4.5}
+                        fill="#15803D"
+                        stroke="#FFFFFF"
+                        strokeWidth={1.5}
+                      />
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={16}
+                        fill="transparent"
+                        className="cursor-pointer"
+                        onMouseEnter={showHover}
+                        onClick={showHover}
+                      />
+                      {(i === 0 || i === chartData.actualPts.length - 1) && (
+                        <text
+                          x={cx}
+                          y={chartData.H - 8}
+                          textAnchor="middle"
+                          fill="#5C6B60"
+                          fontSize={12}
+                        >
+                          {p.label}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
 
                 {chartData.forecastPts.slice(1).map((p, j) => {
                   const idx = chartData.actualPts.length + j;
+                  const cx = chartData.xOf(idx);
+                  const cy = chartData.yOf(p.weight);
+                  const isActive = hoveredPt?.kind === "forecast" && hoveredPt.x === cx && hoveredPt.y === cy;
+                  const showHover = () =>
+                    setHoveredPt({
+                      x: cx,
+                      y: cy,
+                      title: `Forecast ${p.label.replace("Mg", "Minggu")}`,
+                      dateLabel: p.dateLabel,
+                      weightKg: p.weight,
+                      kind: "forecast",
+                    });
                   return (
                     <g key={`fc-${p.label}`}>
+                      {isActive && <circle cx={cx} cy={cy} r={9} fill="#D97706" opacity={0.2} />}
                       <circle
-                        cx={chartData.xOf(idx)}
-                        cy={chartData.yOf(p.weight)}
-                        r={4.5}
+                        cx={cx}
+                        cy={cy}
+                        r={isActive ? 5.5 : 4.5}
                         fill="#D97706"
                         stroke="#FFFFFF"
                         strokeWidth={1.5}
-                      >
-                        <title>{`${p.label}: ${p.weight.toFixed(1)} kg`}</title>
-                      </circle>
+                      />
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={16}
+                        fill="transparent"
+                        className="cursor-pointer"
+                        onMouseEnter={showHover}
+                        onClick={showHover}
+                      />
                       <text
-                        x={chartData.xOf(idx)}
+                        x={cx}
                         y={chartData.H - 8}
                         textAnchor="middle"
                         fill="#5C6B60"
@@ -661,7 +735,36 @@ export default function WeightProgressPage() {
                     </g>
                   );
                 })}
-              </svg>
+                </svg>
+
+                {hoveredPt && (() => {
+                  const showBelow = hoveredPt.y / chartData.H < 0.42;
+                  return (
+                    <div
+                      role="status"
+                      style={{
+                        left: `${Math.min(82, Math.max(18, (hoveredPt.x / chartData.W) * 100))}%`,
+                        top: `${(hoveredPt.y / chartData.H) * 100}%`,
+                      }}
+                      className={`pointer-events-none absolute -translate-x-1/2 z-20 rounded-xl bg-[#112219] text-white px-3 py-2 shadow-lg border border-white/10 text-[11px] whitespace-nowrap ${
+                        showBelow ? "translate-y-3" : "-translate-y-[calc(100%+10px)]"
+                      }`}
+                    >
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-white/70">
+                        {hoveredPt.title} · {hoveredPt.dateLabel}
+                      </p>
+                      <p className="text-sm font-bold tabular-nums mt-0.5">
+                        {hoveredPt.weightKg.toFixed(1)} kg
+                      </p>
+                      {hoveredPt.maKg !== undefined && (
+                        <p className="text-[10px] text-[#86EFAC] tabular-nums">
+                          Avg 7 Hari: {hoveredPt.maKg.toFixed(1)} kg
+                        </p>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
             </div>
 
             <div className="glass-well rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
