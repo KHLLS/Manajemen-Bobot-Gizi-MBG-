@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, Calculator, CalendarCheck, Database, MessageCircle, MessageSquareText, Pause, Play, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Calculator, CalendarCheck, Database, MessageCircle, MessageSquareText, Pause, Play } from "lucide-react";
 import { PrismNav } from "@/components/PrismNav";
 import { MbgStackDiagram } from "@/components/MbgStackDiagram";
 import { HeroAmbientCanvas } from "@/components/HeroAmbientCanvas";
@@ -365,63 +365,47 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Section 03: Tentang Kami (Visual Pillars, Tim Pengembang, & Logo Marquee) */}
+      {/* Section 03: Tentang Kami (Asymmetric Editorial + Logo Marquee) */}
       <section id="tentang" className="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24 space-y-10">
-        <div className="max-w-2xl mx-auto text-center space-y-3">
-          <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D]">
-            03 · Tentang Kami
-          </p>
-          <h2 className="font-editorial text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#112219]">
-            Project Gen AI untuk manajemen bobot &amp; gizi harian
-          </h2>
-          <p className="text-sm sm:text-base text-[#47554B] leading-relaxed">
-            Menggabungkan kalkulasi gizi deterministik, agen AI ber-memori, dan kanal pesan sehari-hari.
-          </p>
-        </div>
-
-        {/* 3 Visual Pillars */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {[
-            {
-              icon: Sparkles,
-              title: "Deterministik + Gen AI",
-              desc: "Mifflin-St Jeor & TKPI untuk angka pasti, LangGraph untuk percakapan personal.",
-            },
-            {
-              icon: ShieldCheck,
-              title: "Privasi & Guardrail Medis",
-              desc: "Row-Level Security per akun dan penyaringan diet ekstrem otomatis.",
-            },
-            {
-              icon: MessageSquareText,
-              title: "Multi-Kanal Aktif",
-              desc: "Terhubung langsung ke Web SSE, Telegram, WhatsApp, dan Google Calendar.",
-            },
-          ].map((pillar) => {
-            const Icon = pillar.icon;
-            return (
-              <div
-                key={pillar.title}
-                className="glass-card glass-hover rounded-[24px] p-6 space-y-3"
-              >
-                <span className="w-10 h-10 rounded-xl bg-[#EBF2EC] text-[#15803D] flex items-center justify-center">
-                  <Icon size={19} strokeWidth={2} />
-                </span>
-                <h3 className="font-editorial text-xl text-[#112219]">{pillar.title}</h3>
-                <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">{pillar.desc}</p>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Tim Pengembang */}
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left: Editorial Intro & Tim Pengembang */}
+          <div className="lg:col-span-5 space-y-5">
             <div>
-              <h3 className="font-editorial text-2xl text-[#112219]">Tim Pengembang</h3>
-              <p className="text-xs text-[#5C6B60]">Project Gen AI · Manajemen Bobot &amp; Gizi</p>
+              <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D]">
+                03 · Tentang Kami
+              </p>
+              <h2 className="font-editorial text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#112219] mt-2">
+                Project Gen AI untuk manajemen bobot &amp; gizi harian
+              </h2>
+              <p className="text-sm text-[#47554B] mt-3 leading-relaxed">
+                Menggabungkan kalkulasi gizi deterministik, agen AI ber-memori, dan kanal pesan
+                sehari-hari dalam satu sistem yang terukur.
+              </p>
             </div>
-            <div className="flex items-center gap-2 text-xs">
+
+            <div className="space-y-3 pt-1">
+              {[
+                { initials: "KS", name: "Kahlil Sakha", role: "AI & Full-Stack · KHLLS" },
+                { initials: "MF", name: "Muhammad Nabil Fauzan", role: "AI & Full-Stack · Project Gen AI" },
+              ].map((dev) => (
+                <div
+                  key={dev.name}
+                  className="glass-card rounded-2xl p-3.5 flex items-center gap-3.5"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-[#15803D] text-white font-editorial text-base flex items-center justify-center shrink-0">
+                    {dev.initials}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-editorial text-lg text-[#112219] leading-tight truncate">
+                      {dev.name}
+                    </p>
+                    <p className="text-xs text-[#5C6B60]">{dev.role}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
               <a
                 href="https://github.com/KHLLS/Manajemen-Bobot-Gizi-MBG-"
                 target="_blank"
@@ -445,42 +429,48 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+          {/* Right: 3 Numbered Architectural Pillars (no slop icon boxes) */}
+          <div className="lg:col-span-7 glass-card rounded-[24px] p-6 sm:p-7 divide-y divide-[#E2EAE3]">
             {[
               {
-                initials: "KS",
-                name: "Kahlil Sakha",
-                role: "AI & Full-Stack Developer",
-                tag: "KHLLS",
+                num: "01",
+                tag: "Mifflin-St Jeor · TKPI",
+                title: "Deterministik + Gen AI",
+                desc: "Angka kebutuhan kalori dan makro dihitung deterministik dari profil tubuh, sementara LangGraph mengelola percakapan personal dan analisis foto.",
               },
               {
-                initials: "MF",
-                name: "Muhammad Nabil Fauzan",
-                role: "AI & Full-Stack Developer",
-                tag: "Project Gen AI",
+                num: "02",
+                tag: "Supabase RLS · Input/Output Gate",
+                title: "Privasi & Guardrail Medis",
+                desc: "Isolasi data per pengguna di tingkat basis data serta penyaringan otomatis terhadap diet ekstrem dan pantangan alergen.",
               },
-            ].map((dev) => (
-              <div
-                key={dev.name}
-                className="glass-card glass-hover rounded-[22px] p-5 flex items-center gap-4"
-              >
-                <div className="w-12 h-12 rounded-2xl bg-[#15803D] text-white font-editorial text-lg flex items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(21,128,61,0.22)]">
-                  {dev.initials}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-editorial text-xl text-[#112219] truncate">{dev.name}</p>
-                  <p className="text-xs text-[#47554B]">{dev.role}</p>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold shrink-0">
-                  {dev.tag}
+              {
+                num: "03",
+                tag: "Web SSE · Telegram · OpenWA · Calendar",
+                title: "Multi-Kanal Terintegrasi",
+                desc: "Catat makan lewat teks atau foto dari web maupun chat bot, lengkap dengan sinkronisasi pengingat ke Google Calendar.",
+              },
+            ].map((item) => (
+              <div key={item.num} className="py-4 first:pt-0 last:pb-0 flex items-start gap-4">
+                <span className="font-editorial text-2xl text-[#15803D] tabular-nums shrink-0 leading-none pt-0.5">
+                  {item.num}
                 </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-editorial text-xl text-[#112219]">{item.title}</h3>
+                    <span className="text-[11px] font-medium text-[#5C6B60] tabular-nums">
+                      {item.tag}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">{item.desc}</p>
+                </div>
               </div>
             ))}
           </div>
         </div>
 
         {/* Built With Logo Marquee + Open Data Attribution */}
-        <div className="space-y-3 pt-2">
+        <div className="space-y-3">
           <p className="text-center text-[11px] font-semibold uppercase tracking-widest text-[#5C6B60]">
             Dibangun dengan Teknologi &amp; Referensi Terbuka
           </p>
