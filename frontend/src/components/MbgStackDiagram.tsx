@@ -28,7 +28,7 @@ const STACK_ITEMS: ReadonlyArray<{ icon: IconName; label: string }> = [
   { icon: "nextjs", label: "Next.js" },
   { icon: "react", label: "React" },
   { icon: "typescript", label: "TypeScript" },
-  { icon: "tailwindcss", label: "Tailwind" },
+  { icon: "tailwindcss", label: "Tailwind CSS" },
   { icon: "vercel", label: "Vercel" },
   { icon: "fastapi", label: "FastAPI" },
   { icon: "python", label: "Python" },
@@ -38,31 +38,33 @@ const STACK_ITEMS: ReadonlyArray<{ icon: IconName; label: string }> = [
   { icon: "postgresql", label: "PostgreSQL" },
   { icon: "telegram", label: "Telegram" },
   { icon: "whatsapp", label: "WhatsApp" },
-  { icon: "calendar", label: "Calendar" },
+  { icon: "calendar", label: "Google Calendar" },
   { icon: "github", label: "GitHub" },
 ];
 
 export function MbgStackDiagram() {
+  const trackItems = [...STACK_ITEMS, ...STACK_ITEMS];
   return (
-    <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-8 gap-3 sm:gap-4 p-2 sm:p-3">
-      {STACK_ITEMS.map((item) => (
-        <div
-          key={item.label}
-          title={item.label}
-          className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-white/85 border border-[#DCE8DF] shadow-xs hover:border-[#15803D]/50 hover:-translate-y-0.5 transition-all"
-        >
-          <div className="w-11 h-11 rounded-xl bg-white border border-[#EBF2EC] flex items-center justify-center p-2">
+    <div className="relative overflow-hidden py-2">
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-12 sm:w-20 z-10 bg-gradient-to-r from-[#F6FBF7] to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-12 sm:w-20 z-10 bg-gradient-to-l from-[#F6FBF7] to-transparent" />
+      <div className="mbg-marquee-track flex items-center gap-3.5">
+        {trackItems.map((item, idx) => (
+          <div
+            key={`${item.label}-${idx}`}
+            className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white/90 border border-[#DCE8DF] shadow-xs shrink-0 hover:border-[#15803D]/50 transition-colors"
+          >
             <img
               src={ICONS[item.icon]}
               alt={item.label}
-              className="w-7 h-7 object-contain"
+              className="w-5 h-5 object-contain shrink-0"
             />
+            <span className="text-xs font-semibold text-[#112219] whitespace-nowrap">
+              {item.label}
+            </span>
           </div>
-          <span className="text-[11px] font-semibold text-[#112219] text-center leading-tight">
-            {item.label}
-          </span>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

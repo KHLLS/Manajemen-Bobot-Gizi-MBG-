@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, Calculator, CalendarCheck, Database, MessageCircle, MessageSquareText, Pause, Play } from "lucide-react";
+import { ArrowRight, Calculator, CalendarCheck, Database, MessageCircle, MessageSquareText, Pause, Play, ShieldCheck, Sparkles } from "lucide-react";
 import { PrismNav } from "@/components/PrismNav";
 import { MbgStackDiagram } from "@/components/MbgStackDiagram";
 import { HeroAmbientCanvas } from "@/components/HeroAmbientCanvas";
@@ -365,80 +365,147 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Section 03: Tentang Proyek, Tech Stack Visual, & Atribusi Sumber */}
-      <section id="tentang" className="py-10 sm:py-14 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D] tabular-nums">
-              03 · Tentang &amp; Arsitektur
-            </p>
-            <h2 className="font-editorial text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#112219] mt-2">
-              Project Gen AI oleh Kahlil Sakha &amp; Muhammad Nabil Fauzan
-            </h2>
+      {/* Section 03: Tentang Kami (Visual Pillars, Tim Pengembang, & Logo Marquee) */}
+      <section id="tentang" className="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24 space-y-10">
+        <div className="max-w-2xl mx-auto text-center space-y-3">
+          <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D]">
+            03 · Tentang Kami
+          </p>
+          <h2 className="font-editorial text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#112219]">
+            Project Gen AI untuk manajemen bobot &amp; gizi harian
+          </h2>
+          <p className="text-sm sm:text-base text-[#47554B] leading-relaxed">
+            Menggabungkan kalkulasi gizi deterministik, agen AI ber-memori, dan kanal pesan sehari-hari.
+          </p>
+        </div>
+
+        {/* 3 Visual Pillars */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          {[
+            {
+              icon: Sparkles,
+              title: "Deterministik + Gen AI",
+              desc: "Mifflin-St Jeor & TKPI untuk angka pasti, LangGraph untuk percakapan personal.",
+            },
+            {
+              icon: ShieldCheck,
+              title: "Privasi & Guardrail Medis",
+              desc: "Row-Level Security per akun dan penyaringan diet ekstrem otomatis.",
+            },
+            {
+              icon: MessageSquareText,
+              title: "Multi-Kanal Aktif",
+              desc: "Terhubung langsung ke Web SSE, Telegram, WhatsApp, dan Google Calendar.",
+            },
+          ].map((pillar) => {
+            const Icon = pillar.icon;
+            return (
+              <div
+                key={pillar.title}
+                className="glass-card glass-hover rounded-[24px] p-6 space-y-3"
+              >
+                <span className="w-10 h-10 rounded-xl bg-[#EBF2EC] text-[#15803D] flex items-center justify-center">
+                  <Icon size={19} strokeWidth={2} />
+                </span>
+                <h3 className="font-editorial text-xl text-[#112219]">{pillar.title}</h3>
+                <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">{pillar.desc}</p>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Tim Pengembang */}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-editorial text-2xl text-[#112219]">Tim Pengembang</h3>
+              <p className="text-xs text-[#5C6B60]">Project Gen AI · Manajemen Bobot &amp; Gizi</p>
+            </div>
+            <div className="flex items-center gap-2 text-xs">
+              <a
+                href="https://github.com/KHLLS/Manajemen-Bobot-Gizi-MBG-"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3.5 py-2 rounded-full bg-[#112219] text-white font-semibold hover:bg-[#15803D] transition-colors"
+              >
+                Repositori GitHub
+              </a>
+              <Link
+                href="/privacy"
+                className="px-3 py-2 rounded-full bg-white border border-[#E2EAE3] text-[#47554B] font-medium hover:text-[#112219]"
+              >
+                Privasi
+              </Link>
+              <Link
+                href="/terms"
+                className="px-3 py-2 rounded-full bg-white border border-[#E2EAE3] text-[#47554B] font-medium hover:text-[#112219]"
+              >
+                Ketentuan
+              </Link>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
-            <a
-              href="https://github.com/KHLLS/Manajemen-Bobot-Gizi-MBG-"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3.5 py-2 rounded-full bg-[#112219] text-white font-semibold hover:bg-[#15803D] transition-colors"
-            >
-              GitHub Repo
-            </a>
-            <Link
-              href="/privacy"
-              className="px-3.5 py-2 rounded-full bg-white border border-[#E2EAE3] text-[#47554B] font-medium hover:text-[#112219]"
-            >
-              Privasi
-            </Link>
-            <Link
-              href="/terms"
-              className="px-3.5 py-2 rounded-full bg-white border border-[#E2EAE3] text-[#47554B] font-medium hover:text-[#112219]"
-            >
-              Ketentuan
-            </Link>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            {[
+              {
+                initials: "KS",
+                name: "Kahlil Sakha",
+                role: "AI & Full-Stack Developer",
+                tag: "KHLLS",
+              },
+              {
+                initials: "MF",
+                name: "Muhammad Nabil Fauzan",
+                role: "AI & Full-Stack Developer",
+                tag: "Project Gen AI",
+              },
+            ].map((dev) => (
+              <div
+                key={dev.name}
+                className="glass-card glass-hover rounded-[22px] p-5 flex items-center gap-4"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-[#15803D] text-white font-editorial text-lg flex items-center justify-center shrink-0 shadow-[0_6px_16px_rgba(21,128,61,0.22)]">
+                  {dev.initials}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-editorial text-xl text-[#112219] truncate">{dev.name}</p>
+                  <p className="text-xs text-[#47554B]">{dev.role}</p>
+                </div>
+                <span className="px-2.5 py-1 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold shrink-0">
+                  {dev.tag}
+                </span>
+              </div>
+            ))}
           </div>
         </div>
 
-        <div className="glass-card rounded-[24px] p-3 sm:p-5 space-y-4">
+        {/* Built With Logo Marquee + Open Data Attribution */}
+        <div className="space-y-3 pt-2">
+          <p className="text-center text-[11px] font-semibold uppercase tracking-widest text-[#5C6B60]">
+            Dibangun dengan Teknologi &amp; Referensi Terbuka
+          </p>
           <MbgStackDiagram />
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 px-1 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-[#5C6B60] uppercase tracking-wider text-[10px]">
-                Referensi Data:
-              </span>
-              <a
-                href="https://github.com/intanypurbasari/food-nutrition"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-2.5 py-1 rounded-full bg-[#EBF2EC] text-[#15803D] font-medium hover:bg-[#DCE8DF] transition-colors"
-              >
-                TKPI 1.146
-              </a>
-              <a
-                href="https://fdc.nal.usda.gov/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-2.5 py-1 rounded-full bg-white border border-[#E2EAE3] text-[#47554B] font-medium hover:border-[#15803D]"
-              >
-                USDA FoodData
-              </a>
-              <a
-                href="https://world.openfoodfacts.org/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-2.5 py-1 rounded-full bg-white border border-[#E2EAE3] text-[#47554B] font-medium hover:border-[#15803D]"
-              >
-                Open Food Facts
-              </a>
-              <span className="px-2.5 py-1 rounded-full bg-white border border-[#E2EAE3] text-[#47554B] font-medium">
-                WHO &amp; Mifflin-St Jeor
-              </span>
-            </div>
-            <p className="text-[11px] text-[#5C6B60]">
-              Ikon merek: svgl, devicon, Lucide (milik pemilik merek masing-masing). Konten gizi bersifat edukatif non-diagnostik.
-            </p>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-[#5C6B60] pt-1">
+            <a
+              href="https://github.com/intanypurbasari/food-nutrition"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#15803D] underline"
+            >
+              TKPI 1.146
+            </a>
+            <span>·</span>
+            <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer" className="hover:text-[#15803D] underline">
+              USDA FoodData
+            </a>
+            <span>·</span>
+            <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer" className="hover:text-[#15803D] underline">
+              Open Food Facts
+            </a>
+            <span>·</span>
+            <span>WHO &amp; Mifflin-St Jeor</span>
+            <span>·</span>
+            <span>Ikon merek: svgl, devicon, Lucide</span>
           </div>
         </div>
       </section>
