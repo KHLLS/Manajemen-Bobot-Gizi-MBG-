@@ -387,11 +387,14 @@ export default function LandingPage() {
               <p className="text-xs font-semibold uppercase tracking-wider text-[#15803D]">
                 Pengembang &amp; Konteks
               </p>
-              <h3 className="font-editorial text-2xl text-[#112219]">Kahlil Sakha (KHLLS)</h3>
+              <h3 className="font-editorial text-2xl text-[#112219]">
+                Kahlil Sakha &amp; Muhammad Nabil Fauzan
+              </h3>
               <p className="text-sm text-[#47554B] leading-relaxed">
-                Dibangun sebagai proyek portofolio rekayasa AI &amp; full-stack (pengembangan lanjutan
-                dari arsitektur Project_RAG) untuk menghadirkan pendamping diet harian yang akurat,
-                aman secara medis, dan mudah diakses lewat Web, WhatsApp, dan Telegram.
+                Dikembangkan berdua sebagai <strong className="text-[#112219]">Project Gen AI</strong>{" "}
+                (pengembangan lanjutan dari arsitektur Project_RAG) untuk menghadirkan pendamping
+                diet harian yang akurat, aman secara medis, dan mudah diakses lewat Web, WhatsApp,
+                dan Telegram.
               </p>
             </div>
             <div className="pt-3 border-t border-[#E2EAE3] flex flex-wrap gap-2 text-xs">
