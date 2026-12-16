@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Menu, X } from "lucide-react";
-import { MbgLogo } from "@/components/MbgLogo";
+import { Leaf, Menu, X } from "lucide-react";
 
 const NAV_LINKS = [
   { href: "/#beranda", label: "Beranda" },
@@ -26,7 +25,9 @@ export function PrismNav({ activeHref }: { activeHref?: string }) {
             href="/"
             className="flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-full hover:bg-[#F3F7F4] transition-colors"
           >
-            <MbgLogo size={32} className="shadow-[0_2px_8px_rgba(21,128,61,0.28)] rounded-[10px]" />
+            <span className="w-8 h-8 rounded-full bg-[#15803D] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(21,128,61,0.28)]">
+              <Leaf size={16} strokeWidth={2.2} aria-hidden="true" />
+            </span>
             <span className="font-editorial text-lg font-medium tracking-tight text-[#112219]">
               MBG
             </span>

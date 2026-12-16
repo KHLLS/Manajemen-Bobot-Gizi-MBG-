@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   Database,
   LayoutDashboard,
+  Leaf,
   LogOut,
   Menu,
   MessageCircle,
@@ -17,7 +18,6 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { MbgLogo } from "@/components/MbgLogo";
 
 type ShellNavItem = {
   id: string;
@@ -120,7 +120,9 @@ export function AppShellSidebar({
       {/* Mobile Header Bar */}
       <div className="lg:hidden sticky top-0 z-40 h-14 px-4 glass-sidebar border-b flex items-center justify-between">
         <Link href={homeHref} className="flex items-center gap-2">
-          <MbgLogo size={28} />
+          <span className="w-7 h-7 rounded-full bg-[#15803D] text-white flex items-center justify-center">
+            <Leaf size={14} strokeWidth={2.2} />
+          </span>
           <span className="font-editorial text-lg font-medium text-[#112219]">
             MBG
           </span>
@@ -152,7 +154,9 @@ export function AppShellSidebar({
             <div>
               <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#E2EAE3]">
                 <Link href={homeHref} onClick={() => setDrawerOpen(false)} className="flex items-center gap-2.5">
-                  <MbgLogo size={32} />
+                  <span className="w-8 h-8 rounded-full bg-[#15803D] text-white flex items-center justify-center">
+                    <Leaf size={16} strokeWidth={2.2} />
+                  </span>
                   <span className="font-editorial text-lg font-medium text-[#112219]">
                     MBG
                   </span>
@@ -230,7 +234,9 @@ export function AppShellSidebar({
             }
           >
             <Link href={homeHref} className="flex items-center gap-2.5 overflow-hidden">
-              <MbgLogo size={32} className="shrink-0 shadow-[0_2px_8px_rgba(21,128,61,0.25)] rounded-[10px]" />
+              <span className="w-8 h-8 shrink-0 rounded-full bg-[#15803D] text-white flex items-center justify-center shadow-[0_2px_8px_rgba(21,128,61,0.25)]">
+                <Leaf size={16} strokeWidth={2.2} />
+              </span>
               {!collapsed && (
                 <div className="flex flex-col">
                   <span className="font-editorial text-lg font-medium leading-none text-[#112219]">

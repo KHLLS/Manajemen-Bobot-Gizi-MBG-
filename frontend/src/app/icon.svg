@@ -1,12 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
-  <defs>
-    <linearGradient id="mbgFavGrad" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#16A34A" />
-      <stop offset="100%" stop-color="#115E34" />
-    </linearGradient>
-  </defs>
-  <rect width="40" height="40" rx="12" fill="url(#mbgFavGrad)" />
-  <path d="M11 21.5C11 26.7467 15.0294 30.5 20 30.5C24.9706 30.5 29 26.7467 29 21.5H11Z" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round" />
-  <path d="M20 21.5V14.5C20 11.4624 22.4624 9 25.5 9H27.5V11C27.5 14.0376 25.0376 16.5 22 16.5H20" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M20 17.5C17.2 17.5 15 15.3 15 12.5V11H16.5C18.433 11 20 12.567 20 14.5" stroke="#BBF7D0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="16" fill="#15803d" />
+  <path d="M10 21c0-6 5-10 12-10-1 7-5 11-11 11h-1z" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M10 21l6-6" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
 </svg>
