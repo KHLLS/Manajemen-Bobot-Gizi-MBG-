@@ -7,7 +7,6 @@ import { ArrowRight, Check, Info, Plus, RefreshCw, X } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import { StepPlayer } from "@/components/bencho/step-player/StepPlayer";
 import { BenchoRadioGroup } from "@/components/bencho/radio-group/BenchoRadioGroup";
-import { WakeSlider } from "@/components/bencho/wake-slider/WakeSlider";
 import { MagneticSelect } from "@/components/bencho/magnet-select/MagneticSelect";
 import { Counter } from "@/components/bencho/rolling-counter/Counter";
 import { SlideConfirm } from "@/components/bencho/slide-confirm/SlideConfirm";
@@ -129,17 +128,23 @@ export default function OnboardingPage() {
     max: number,
     setText: (v: string) => void,
     field: "age" | "weightKg" | "heightCm",
+    allowDecimal = false,
   ) => {
+    if (allowDecimal) {
+      if (!/^\d*(?:[.,]\d{0,1})?$/.test(raw)) return;
+    } else if (!/^\d*$/.test(raw)) {
+      return;
+    }
     setText(raw);
-    const trimmed = raw.trim();
+    const trimmed = raw.trim().replace(",", ".");
     if (trimmed === "") return;
     const parsed = Number(trimmed);
     if (!Number.isFinite(parsed)) return;
-    const rounded = Math.round(parsed);
-    if (rounded >= min && rounded <= max) {
+    const normalized = allowDecimal ? Number(parsed.toFixed(1)) : Math.round(parsed);
+    if (normalized >= min && normalized <= max) {
       setActiveStep(1);
       markRecStale();
-      setProfile((p) => ({ ...p, [field]: rounded }));
+      setProfile((p) => ({ ...p, [field]: normalized }));
     }
   };
 
@@ -149,14 +154,16 @@ export default function OnboardingPage() {
     max: number,
     setText: (v: string) => void,
     field: "age" | "weightKg" | "heightCm",
+    allowDecimal = false,
   ) => {
-    const trimmed = raw.trim();
+    const trimmed = raw.trim().replace(",", ".");
     const parsed = trimmed === "" ? NaN : Number(trimmed);
     if (!Number.isFinite(parsed)) {
       setText(String(profile[field]));
       return;
     }
-    const clamped = Math.min(max, Math.max(min, Math.round(parsed)));
+    const val = allowDecimal ? Number(parsed.toFixed(1)) : Math.round(parsed);
+    const clamped = Math.min(max, Math.max(min, val));
     setActiveStep(1);
     markRecStale();
     setProfile((p) => ({ ...p, [field]: clamped }));
@@ -338,127 +345,84 @@ export default function OnboardingPage() {
                   2. Antropometri Tubuh
                 </h2>
                 <span className="text-xs text-[#5C6B60] tabular-nums">
-                  Geser atau ketik angka langsung
+                  Ketik angka langsung
                 </span>
               </div>
 
-              {/* Usia */}
-              <div className="p-4 rounded-2xl glass-well flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                {/* Usia */}
+                <div className="p-4 rounded-2xl glass-well space-y-2">
                   <label htmlFor="age-input" className="block text-sm font-semibold text-[#112219]">
-                    Usia (tahun)
+                    Usia
                   </label>
-                  <input
-                    id="age-input"
-                    type="number"
-                    inputMode="numeric"
-                    min={15}
-                    max={80}
-                    value={ageText}
-                    onChange={(e) =>
-                      handleNumericChange(e.target.value, 15, 80, setAgeText, "age")
-                    }
-                    onBlur={(e) =>
-                      handleNumericBlur(e.target.value, 15, 80, setAgeText, "age")
-                    }
-                    className="w-28 min-h-[40px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold tabular-nums"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="age-input"
+                      type="text"
+                      inputMode="numeric"
+                      value={ageText}
+                      onChange={(e) =>
+                        handleNumericChange(e.target.value, 10, 110, setAgeText, "age")
+                      }
+                      onBlur={(e) =>
+                        handleNumericBlur(e.target.value, 10, 110, setAgeText, "age")
+                      }
+                      placeholder="25"
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold text-[#112219] tabular-nums focus:outline-none focus:border-[#15803D]"
+                    />
+                    <span className="text-xs font-medium text-[#5C6B60] shrink-0">tahun</span>
+                  </div>
+                  <p className="text-[11px] text-[#5C6B60]">Rentang 10 - 110 tahun</p>
                 </div>
-                <div className="overflow-x-auto">
-                  <WakeSlider
-                    bars={28}
-                    min={15}
-                    max={80}
-                    unit="th"
-                    label="Usia dalam tahun"
-                    value={profile.age}
-                    onValueChange={(val) => {
-                      setActiveStep(1);
-                      markRecStale();
-                      setProfile((p) => ({ ...p, age: val }));
-                      setAgeText(String(val));
-                    }}
-                  />
-                </div>
-              </div>
 
-              {/* Berat Badan */}
-              <div className="p-4 rounded-2xl glass-well flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
+                {/* Berat Badan */}
+                <div className="p-4 rounded-2xl glass-well space-y-2">
                   <label htmlFor="weight-input" className="block text-sm font-semibold text-[#112219]">
-                    Berat Badan (kg)
+                    Berat Badan
                   </label>
-                  <input
-                    id="weight-input"
-                    type="number"
-                    inputMode="numeric"
-                    min={35}
-                    max={150}
-                    value={weightText}
-                    onChange={(e) =>
-                      handleNumericChange(e.target.value, 35, 150, setWeightText, "weightKg")
-                    }
-                    onBlur={(e) =>
-                      handleNumericBlur(e.target.value, 35, 150, setWeightText, "weightKg")
-                    }
-                    className="w-28 min-h-[40px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold tabular-nums"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="weight-input"
+                      type="text"
+                      inputMode="decimal"
+                      value={weightText}
+                      onChange={(e) =>
+                        handleNumericChange(e.target.value, 25, 300, setWeightText, "weightKg", true)
+                      }
+                      onBlur={(e) =>
+                        handleNumericBlur(e.target.value, 25, 300, setWeightText, "weightKg", true)
+                      }
+                      placeholder="72"
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold text-[#112219] tabular-nums focus:outline-none focus:border-[#15803D]"
+                    />
+                    <span className="text-xs font-medium text-[#5C6B60] shrink-0">kg</span>
+                  </div>
+                  <p className="text-[11px] text-[#5C6B60]">Rentang 25 - 300 kg</p>
                 </div>
-                <div className="overflow-x-auto">
-                  <WakeSlider
-                    bars={28}
-                    min={35}
-                    max={150}
-                    unit="kg"
-                    label="Berat badan dalam kilogram"
-                    value={profile.weightKg}
-                    onValueChange={(val) => {
-                      setActiveStep(1);
-                      markRecStale();
-                      setProfile((p) => ({ ...p, weightKg: val }));
-                      setWeightText(String(val));
-                    }}
-                  />
-                </div>
-              </div>
 
-              {/* Tinggi Badan */}
-              <div className="p-4 rounded-2xl glass-well flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
+                {/* Tinggi Badan */}
+                <div className="p-4 rounded-2xl glass-well space-y-2">
                   <label htmlFor="height-input" className="block text-sm font-semibold text-[#112219]">
-                    Tinggi Badan (cm)
+                    Tinggi Badan
                   </label>
-                  <input
-                    id="height-input"
-                    type="number"
-                    inputMode="numeric"
-                    min={130}
-                    max={210}
-                    value={heightText}
-                    onChange={(e) =>
-                      handleNumericChange(e.target.value, 130, 210, setHeightText, "heightCm")
-                    }
-                    onBlur={(e) =>
-                      handleNumericBlur(e.target.value, 130, 210, setHeightText, "heightCm")
-                    }
-                    className="w-28 min-h-[40px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold tabular-nums"
-                  />
-                </div>
-                <div className="overflow-x-auto">
-                  <WakeSlider
-                    bars={28}
-                    min={130}
-                    max={210}
-                    unit="cm"
-                    label="Tinggi badan dalam sentimeter"
-                    value={profile.heightCm}
-                    onValueChange={(val) => {
-                      setActiveStep(1);
-                      markRecStale();
-                      setProfile((p) => ({ ...p, heightCm: val }));
-                      setHeightText(String(val));
-                    }}
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="height-input"
+                      type="text"
+                      inputMode="numeric"
+                      value={heightText}
+                      onChange={(e) =>
+                        handleNumericChange(e.target.value, 90, 250, setHeightText, "heightCm")
+                      }
+                      onBlur={(e) =>
+                        handleNumericBlur(e.target.value, 90, 250, setHeightText, "heightCm")
+                      }
+                      placeholder="175"
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold text-[#112219] tabular-nums focus:outline-none focus:border-[#15803D]"
+                    />
+                    <span className="text-xs font-medium text-[#5C6B60] shrink-0">cm</span>
+                  </div>
+                  <p className="text-[11px] text-[#5C6B60]">Rentang 90 - 250 cm</p>
                 </div>
               </div>
 
