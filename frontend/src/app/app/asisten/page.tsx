@@ -7,12 +7,12 @@ import {
   ChevronDown,
   History,
   ImagePlus,
-  Leaf,
   Plus,
   Send,
   Trash2,
   X,
 } from "lucide-react";
+import { MbgLogo } from "@/components/MbgLogo";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import {
   calculateNutritionTargets,
@@ -716,9 +716,7 @@ export default function AppAsistenPage() {
           {/* Header Bar */}
           <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[#E2EAE3] shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-9 h-9 rounded-full bg-[#EBF2EC] text-[#15803D] flex items-center justify-center shrink-0">
-                <Leaf size={17} />
-              </span>
+              <MbgLogo size={36} className="shrink-0" />
               <div className="min-w-0">
                 <h1 className="font-editorial text-xl text-[#112219] leading-none truncate">
                   Asisten Gizi Pribadi

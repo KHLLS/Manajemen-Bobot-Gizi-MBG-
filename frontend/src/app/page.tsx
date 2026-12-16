@@ -298,7 +298,7 @@ export default function LandingPage() {
       </section>
 
       {/* Section 02: Inspirasi Porsi Gizi Indonesia */}
-      <section id="tentang" className="py-10 sm:py-14 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
+      <section id="porsi" className="py-10 sm:py-14 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D] tabular-nums">
@@ -361,6 +361,126 @@ export default function LandingPage() {
               </div>
             </article>
           ))}
+        </div>
+      </section>
+
+      {/* Section 03: Tentang Proyek, Tech Stack, & Atribusi Sumber */}
+      <section id="tentang" className="py-10 sm:py-14 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
+        <div className="mb-8">
+          <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D] tabular-nums">
+            03 · Tentang &amp; Atribusi Sumber
+          </p>
+          <h2 className="font-editorial text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#112219] mt-2">
+            Transparansi pengembang, arsitektur, dan lisensi referensi
+          </h2>
+          <p className="text-sm sm:text-base text-[#47554B] mt-2 max-w-3xl leading-relaxed">
+            MBG (Manajemen Bobot &amp; Gizi) dikembangkan sebagai proyek aplikasi asisten gizi
+            personal berbasis web dan kanal pesan, mengintegrasikan perhitungan kebutuhan energi
+            deterministik, Agent Memory v2, dan orkestrasi multi-kanal.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {/* Card 1: Pengembang & Tujuan */}
+          <article className="glass-card glass-hover rounded-[24px] p-6 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#15803D]">
+                Pengembang &amp; Konteks
+              </p>
+              <h3 className="font-editorial text-2xl text-[#112219]">Kahlil Sakha (KHLLS)</h3>
+              <p className="text-sm text-[#47554B] leading-relaxed">
+                Dibangun sebagai proyek portofolio rekayasa AI &amp; full-stack (pengembangan lanjutan
+                dari arsitektur Project_RAG) untuk menghadirkan pendamping diet harian yang akurat,
+                aman secara medis, dan mudah diakses lewat Web, WhatsApp, dan Telegram.
+              </p>
+            </div>
+            <div className="pt-3 border-t border-[#E2EAE3] flex flex-wrap gap-2 text-xs">
+              <a
+                href="https://github.com/KHLLS/Manajemen-Bobot-Gizi-MBG-"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 rounded-full bg-[#EBF2EC] text-[#15803D] font-semibold hover:bg-[#DCE8DF] transition-colors"
+              >
+                Repositori GitHub
+              </a>
+              <Link
+                href="/privacy"
+                className="px-3 py-1.5 rounded-full bg-white border border-[#E2EAE3] text-[#47554B] font-medium hover:text-[#112219]"
+              >
+                Privasi
+              </Link>
+              <Link
+                href="/terms"
+                className="px-3 py-1.5 rounded-full bg-white border border-[#E2EAE3] text-[#47554B] font-medium hover:text-[#112219]"
+              >
+                Ketentuan
+              </Link>
+            </div>
+          </article>
+
+          {/* Card 2: Tech Stack */}
+          <article className="glass-card glass-hover rounded-[24px] p-6 space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#15803D]">
+              Arsitektur &amp; Tech Stack
+            </p>
+            <h3 className="font-editorial text-2xl text-[#112219]">Stack Produksi</h3>
+            <ul className="space-y-2 text-xs sm:text-sm text-[#47554B] leading-relaxed">
+              <li>
+                <strong className="text-[#112219]">Frontend:</strong> Next.js 15, React 19, TypeScript, Tailwind CSS v4 (Vercel)
+              </li>
+              <li>
+                <strong className="text-[#112219]">Backend &amp; Agent:</strong> FastAPI, Python, LangChain, LangGraph StateGraph (Railway)
+              </li>
+              <li>
+                <strong className="text-[#112219]">Database &amp; Auth:</strong> Supabase PostgreSQL, pgvector, Row-Level Security, Storage
+              </li>
+              <li>
+                <strong className="text-[#112219]">Kanal &amp; Integrasi:</strong> Telegram Bot API, OpenWA Bridge, Google Calendar API v3
+              </li>
+            </ul>
+          </article>
+
+          {/* Card 3: Sumber Data, Referensi & Hak Cipta */}
+          <article className="glass-card glass-hover rounded-[24px] p-6 space-y-3 md:col-span-2 lg:col-span-1">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#15803D]">
+              Sumber, Referensi &amp; Hak Cipta
+            </p>
+            <h3 className="font-editorial text-2xl text-[#112219]">Atribusi Terbuka</h3>
+            <ul className="space-y-1.5 text-xs text-[#47554B] leading-relaxed">
+              <li>
+                <strong className="text-[#112219]">TKPI Indonesia (1.146 pangan):</strong>{" "}
+                <a
+                  href="https://github.com/intanypurbasari/food-nutrition"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[#15803D] underline"
+                >
+                  intanypurbasari/food-nutrition
+                </a>
+              </li>
+              <li>
+                <strong className="text-[#112219]">Referensi Pangan Global:</strong>{" "}
+                <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener noreferrer" className="text-[#15803D] underline">
+                  USDA FoodData Central
+                </a>{" "}
+                &amp;{" "}
+                <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer" className="text-[#15803D] underline">
+                  Open Food Facts
+                </a>
+              </li>
+              <li>
+                <strong className="text-[#112219]">Standar Gizi:</strong> WHO Guideline (Gula &amp; Natrium), Mifflin-St Jeor, IMT WHO Asia-Pasifik
+              </li>
+              <li>
+                <strong className="text-[#112219]">Pustaka &amp; API:</strong> @open-wa/wa-automate, LangGraph, LangChain, Tavily, Supabase
+              </li>
+            </ul>
+            <p className="pt-2 border-t border-[#E2EAE3] text-[11px] text-[#5C6B60] leading-relaxed">
+              Seluruh antarmuka dan logika aplikasi dibuat orisinal. Merek, dataset, dan standar
+              eksternal dicantumkan sebagai atribusi milik pemilik hak masing-masing. Informasi gizi
+              bersifat edukatif dan bukan pengganti konsultasi medis.
+            </p>
+          </article>
         </div>
       </section>
 
