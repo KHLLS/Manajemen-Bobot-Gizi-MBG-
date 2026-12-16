@@ -23,352 +23,46 @@ const ICONS = {
 
 type IconName = keyof typeof ICONS;
 
-function StackNode({
-  cx,
-  top,
-  icon,
-  name,
-  role,
-}: {
-  cx: number;
-  top: number;
-  icon: IconName;
-  name: string;
-  role: string;
-}) {
-  return (
-    <div
-      style={{
-        position: "absolute",
-        left: cx - 54,
-        top,
-        width: 108,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        textAlign: "center",
-      }}
-    >
-      <div
-        style={{
-          width: 48,
-          height: 48,
-          borderRadius: 12,
-          background: "#FFFFFF",
-          border: "1px solid #DCE8DF",
-          boxShadow: "0 2px 8px rgba(17, 34, 25, 0.06)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 9,
-        }}
-      >
-        <img
-          src={ICONS[icon]}
-          alt={name}
-          style={{ width: 28, height: 28, objectFit: "contain" }}
-        />
-      </div>
-      <span
-        style={{
-          marginTop: 6,
-          fontSize: 11.5,
-          fontWeight: 600,
-          lineHeight: 1.2,
-          color: "#112219",
-        }}
-      >
-        {name}
-      </span>
-      <span
-        style={{
-          marginTop: 2,
-          fontSize: 10,
-          fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-          color: "#5C6B60",
-          lineHeight: 1.15,
-        }}
-      >
-        {role}
-      </span>
-    </div>
-  );
-}
 
-function StackGroup({
-  left,
-  top,
-  width,
-  height,
-  label,
-  icon,
-  tint,
-  border,
-}: {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  label: string;
-  icon?: IconName;
-  tint: string;
-  border: string;
-}) {
-  return (
-    <div
-      style={{
-        position: "absolute",
-        left,
-        top,
-        width,
-        height,
-        borderRadius: 16,
-        background: tint,
-        border: `1px solid ${border}`,
-      }}
-    >
-      <div
-        style={{
-          position: "absolute",
-          left: 12,
-          top: 10,
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 6,
-          padding: "3px 9px",
-          borderRadius: 999,
-          background: "rgba(255,255,255,0.88)",
-          border: "1px solid #DCE8DF",
-          fontSize: 11,
-          fontWeight: 600,
-          color: "#112219",
-        }}
-      >
-        {icon && (
-          <img
-            src={ICONS[icon]}
-            alt={label}
-            style={{ width: 13, height: 13, objectFit: "contain" }}
-          />
-        )}
-        <span>{label}</span>
-      </div>
-    </div>
-  );
-}
+const STACK_ITEMS: ReadonlyArray<{ icon: IconName; label: string }> = [
+  { icon: "nextjs", label: "Next.js" },
+  { icon: "react", label: "React" },
+  { icon: "typescript", label: "TypeScript" },
+  { icon: "tailwindcss", label: "Tailwind" },
+  { icon: "vercel", label: "Vercel" },
+  { icon: "fastapi", label: "FastAPI" },
+  { icon: "python", label: "Python" },
+  { icon: "langchain", label: "LangChain" },
+  { icon: "railway", label: "Railway" },
+  { icon: "supabase", label: "Supabase" },
+  { icon: "postgresql", label: "PostgreSQL" },
+  { icon: "telegram", label: "Telegram" },
+  { icon: "whatsapp", label: "WhatsApp" },
+  { icon: "calendar", label: "Calendar" },
+  { icon: "github", label: "GitHub" },
+];
 
 export function MbgStackDiagram() {
   return (
-    <div
-      style={{
-        overflowX: "auto",
-        borderRadius: 20,
-        border: "1px solid #DCE8DF",
-        background: "#FAFDFB",
-      }}
-    >
-      <div
-        style={{
-          position: "relative",
-          width: 960,
-          height: 458,
-          margin: "0 auto",
-          backgroundColor: "#FAFDFB",
-          backgroundImage:
-            "linear-gradient(to right, rgba(21,128,61,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(21,128,61,0.045) 1px, transparent 1px)",
-          backgroundSize: "24px 24px",
-        }}
-      >
-        {/* Groups */}
-        <StackGroup
-          left={24}
-          top={22}
-          width={260}
-          height={252}
-          label="Vercel"
-          icon="vercel"
-          tint="rgba(235, 242, 236, 0.55)"
-          border="#CFE0D4"
-        />
-        <StackGroup
-          left={342}
-          top={22}
-          width={276}
-          height={252}
-          label="Railway"
-          icon="railway"
-          tint="rgba(235, 242, 236, 0.55)"
-          border="#CFE0D4"
-        />
-        <StackGroup
-          left={676}
-          top={22}
-          width={260}
-          height={252}
-          label="Supabase"
-          icon="supabase"
-          tint="rgba(235, 242, 236, 0.55)"
-          border="#CFE0D4"
-        />
-        <StackGroup
-          left={24}
-          top={314}
-          width={912}
-          height={122}
-          label="Kanal, Kalender & Repositori"
-          tint="rgba(255, 255, 255, 0.72)"
-          border="#DCE8DF"
-        />
-
-        {/* Orthogonal Edges */}
-        <svg
-          width={960}
-          height={458}
-          viewBox="0 0 960 458"
-          style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+    <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-8 gap-3 sm:gap-4 p-2 sm:p-3">
+      {STACK_ITEMS.map((item) => (
+        <div
+          key={item.label}
+          title={item.label}
+          className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-white/85 border border-[#DCE8DF] shadow-xs hover:border-[#15803D]/50 hover:-translate-y-0.5 transition-all"
         >
-          <defs>
-            <marker
-              id="mbgArrowAccent"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#15803D" />
-            </marker>
-            <marker
-              id="mbgArrowNeutral"
-              viewBox="0 0 10 10"
-              refX="8"
-              refY="5"
-              markerWidth="6"
-              markerHeight="6"
-              orient="auto-start-reverse"
-            >
-              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#64748B" />
-            </marker>
-          </defs>
-
-          {/* Vercel -> Railway (primary SSE & API) */}
-          <path
-            d="M 284 148 L 342 148"
-            fill="none"
-            stroke="#15803D"
-            strokeWidth={2}
-            markerEnd="url(#mbgArrowAccent)"
-          />
-          <text
-            x={313}
-            y={139}
-            textAnchor="middle"
-            fontSize={10}
-            fontFamily="ui-monospace, SFMono-Regular, monospace"
-            fill="#15803D"
-            fontWeight={600}
-            paintOrder="stroke"
-            stroke="#FAFDFB"
-            strokeWidth={4}
-          >
-            SSE
-          </text>
-
-          {/* Railway -> Supabase (primary REST & pgvector) */}
-          <path
-            d="M 618 148 L 676 148"
-            fill="none"
-            stroke="#15803D"
-            strokeWidth={2}
-            markerEnd="url(#mbgArrowAccent)"
-          />
-          <text
-            x={647}
-            y={139}
-            textAnchor="middle"
-            fontSize={10}
-            fontFamily="ui-monospace, SFMono-Regular, monospace"
-            fill="#15803D"
-            fontWeight={600}
-            paintOrder="stroke"
-            stroke="#FAFDFB"
-            strokeWidth={4}
-          >
-            REST
-          </text>
-
-          {/* Telegram -> Railway */}
-          <path
-            d="M 154 344 L 154 294 L 440 294 L 440 274"
-            fill="none"
-            stroke="#64748B"
-            strokeWidth={1.5}
-            markerEnd="url(#mbgArrowNeutral)"
-          />
-          {/* WhatsApp -> Railway */}
-          <path
-            d="M 354 344 L 354 294 L 460 294 L 460 274"
-            fill="none"
-            stroke="#64748B"
-            strokeWidth={1.5}
-            markerEnd="url(#mbgArrowNeutral)"
-          />
-          {/* Railway -> Calendar */}
-          <path
-            d="M 520 274 L 520 294 L 580 294 L 580 344"
-            fill="none"
-            stroke="#64748B"
-            strokeWidth={1.5}
-            markerEnd="url(#mbgArrowNeutral)"
-          />
-          <text
-            x={480}
-            y={298}
-            textAnchor="middle"
-            fontSize={10}
-            fontFamily="ui-monospace, SFMono-Regular, monospace"
-            fill="#47554B"
-            paintOrder="stroke"
-            stroke="#FAFDFB"
-            strokeWidth={5}
-          >
-            webhooks &amp; oauth2
-          </text>
-
-          {/* GitHub -> Vercel (deploy dashed) */}
-          <path
-            d="M 790 344 L 790 294 L 220 294 L 220 274"
-            fill="none"
-            stroke="#94A3B8"
-            strokeWidth={1.4}
-            strokeDasharray="4 4"
-            markerEnd="url(#mbgArrowNeutral)"
-          />
-        </svg>
-
-        {/* Vercel Nodes */}
-        <StackNode cx={90} top={64} icon="nextjs" name="Next.js 15" role="app router" />
-        <StackNode cx={214} top={64} icon="react" name="React 19" role="ui client" />
-        <StackNode cx={90} top={166} icon="typescript" name="TypeScript" role="type-safe" />
-        <StackNode cx={214} top={166} icon="tailwindcss" name="Tailwind v4" role="design tokens" />
-
-        {/* Railway Nodes */}
-        <StackNode cx={412} top={64} icon="fastapi" name="FastAPI" role="api + sse" />
-        <StackNode cx={544} top={64} icon="python" name="Python" role="nutrition math" />
-        <StackNode cx={412} top={166} icon="langchain" name="LangChain" role="10 @tool" />
-        <StackNode cx={544} top={166} icon="langchain" name="LangGraph" role="stategraph" />
-
-        {/* Supabase Nodes */}
-        <StackNode cx={744} top={112} icon="supabase" name="Supabase" role="auth + rls" />
-        <StackNode cx={868} top={112} icon="postgresql" name="PostgreSQL" role="pgvector + logs" />
-
-        {/* Bottom Channels & Integrations */}
-        <StackNode cx={154} top={344} icon="telegram" name="Telegram Bot" role="webhook + foto" />
-        <StackNode cx={354} top={344} icon="whatsapp" name="OpenWA" role="whatsapp bridge" />
-        <StackNode cx={580} top={344} icon="calendar" name="Google Calendar" role="jadwal makan" />
-        <StackNode cx={790} top={344} icon="github" name="GitHub" role="ci/cd repo" />
-      </div>
+          <div className="w-11 h-11 rounded-xl bg-white border border-[#EBF2EC] flex items-center justify-center p-2">
+            <img
+              src={ICONS[item.icon]}
+              alt={item.label}
+              className="w-7 h-7 object-contain"
+            />
+          </div>
+          <span className="text-[11px] font-semibold text-[#112219] text-center leading-tight">
+            {item.label}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }
