@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 DEFAULT_OPENCODE_BASE_URL = "https://opencode.ai/zen/go/v1"
-DEFAULT_OPENCODE_MODEL = "deepseek-v4.1-flash"
+DEFAULT_OPENCODE_MODEL = "glm-5.3-flash"
 DEFAULT_GUARDRAIL_MODEL = "jev-1.14"
 DEFAULT_OPENCODE_SESSION = "mbg-nutrition-session"
 DEFAULT_EMBEDDING_MODEL = "qwen3-embedding-0.6b"
