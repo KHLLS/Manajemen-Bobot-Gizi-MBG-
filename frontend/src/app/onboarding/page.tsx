@@ -57,6 +57,7 @@ export default function OnboardingPage() {
   const [targetWeightText, setTargetWeightText] = useState(
     String(Math.max(45, Math.round(DEFAULT_PROFILE.weightKg - 4)))
   );
+  const [targetWeightError, setTargetWeightError] = useState("");
   const [savedNotice, setSavedNotice] = useState(false);
   const [recommendation, setRecommendation] = useState<DietRecommendation | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -230,12 +231,42 @@ export default function OnboardingPage() {
     });
   };
 
+  const handleSelectGoal = (nextGoal: DietGoal) => {
+    setActiveStep(2);
+    setTargetWeightError("");
+    setProfile((p) => ({ ...p, goal: nextGoal }));
+    const curTarget = Number(targetWeightText.replace(",", "."));
+    if (nextGoal === "maintain") {
+      setTargetWeightText(String(profile.weightKg));
+    } else if (nextGoal === "deficit") {
+      if (!Number.isFinite(curTarget) || curTarget >= profile.weightKg || curTarget < 35) {
+        setTargetWeightText(String(Math.max(35, Number((profile.weightKg - 4).toFixed(1)))));
+      }
+    } else if (nextGoal === "surplus") {
+      if (!Number.isFinite(curTarget) || curTarget <= profile.weightKg || curTarget > 250) {
+        setTargetWeightText(String(Math.min(250, Number((profile.weightKg + 4).toFixed(1)))));
+      }
+    }
+  };
+
   const handleSaveProfile = async () => {
     try {
       window.localStorage.setItem("mbg_profile", JSON.stringify(profile));
-      const parsedTarget = Number(targetWeightText.replace(",", "."));
-      if (Number.isFinite(parsedTarget) && parsedTarget >= 35 && parsedTarget <= 250) {
-        window.localStorage.setItem("mbg_target_weight_kg", String(parsedTarget));
+      if (profile.goal === "maintain") {
+        window.localStorage.setItem("mbg_target_weight_kg", String(profile.weightKg));
+      } else {
+        const parsedTarget = Number(targetWeightText.replace(",", "."));
+        const validDeficit = profile.goal === "deficit" && parsedTarget >= 35 && parsedTarget < profile.weightKg;
+        const validSurplus = profile.goal === "surplus" && parsedTarget > profile.weightKg && parsedTarget <= 250;
+        if (Number.isFinite(parsedTarget) && (validDeficit || validSurplus)) {
+          window.localStorage.setItem("mbg_target_weight_kg", String(parsedTarget));
+        } else {
+          const fallbackTarget =
+            profile.goal === "deficit"
+              ? Math.max(35, Number((profile.weightKg - 4).toFixed(1)))
+              : Math.min(250, Number((profile.weightKg + 4).toFixed(1)));
+          window.localStorage.setItem("mbg_target_weight_kg", String(fallbackTarget));
+        }
       }
     } catch {
       /* abaikan bila storage dibatasi */
@@ -552,10 +583,7 @@ export default function OnboardingPage() {
                       options={DIET_GOALS.map((g) => ({ id: g.id, label: g.label }))}
                       selectedId={profile.goal}
                       ariaLabel="Pilih tujuan diet dengan cluster magnetik"
-                      onSelectId={(id) => {
-                        setActiveStep(2);
-                        setProfile((p) => ({ ...p, goal: id as DietGoal }));
-                      }}
+                      onSelectId={(id) => handleSelectGoal(id as DietGoal)}
                     />
                     <span className="text-xs font-medium text-[#15803D] mt-1">
                       Terpilih: {selectedGoalMeta.label}
@@ -569,10 +597,7 @@ export default function OnboardingPage() {
                         <button
                           key={goal.id}
                           type="button"
-                          onClick={() => {
-                            setActiveStep(2);
-                            setProfile((p) => ({ ...p, goal: goal.id }));
-                          }}
+                          onClick={() => handleSelectGoal(goal.id)}
                           className={`min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between transition-colors ${
                             active
                               ? "bg-[#EBF2EC] border-[#15803D] text-[#112219]"
@@ -599,41 +624,89 @@ export default function OnboardingPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 pt-4 border-t border-[#E2EAE3] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <label
-                      htmlFor="onboarding-target-weight"
-                      className="block text-xs font-semibold text-[#112219]"
-                    >
-                      Target Berat Badan (kg)
-                    </label>
-                    <p className="text-[11px] text-[#5C6B60]">
-                      Dipakai untuk proyeksi pencapaian target di Progres &amp; Bobot.
-                    </p>
+                {profile.goal === "maintain" ? (
+                  <div className="mt-4 pt-4 border-t border-[#E2EAE3] flex items-center justify-between gap-3 text-xs text-[#5C6B60]">
+                    <span>
+                      Mode <strong className="text-[#112219]">Maintenance</strong> mempertahankan berat
+                      badan Anda saat ini di{" "}
+                      <strong className="text-[#15803D] tabular-nums">{profile.weightKg} kg</strong>{" "}
+                      (tidak memerlukan target naik/turun BB).
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <input
-                      id="onboarding-target-weight"
-                      type="text"
-                      inputMode="decimal"
-                      value={targetWeightText}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        if (!/^\d*(?:[.,]\d{0,1})?$/.test(raw)) return;
-                        setTargetWeightText(raw);
-                      }}
-                      onBlur={() => {
-                        const num = Number(targetWeightText.replace(",", "."));
-                        if (!Number.isFinite(num) || num < 35 || num > 250) {
-                          setTargetWeightText(String(profile.weightKg));
-                        }
-                      }}
-                      placeholder="67"
-                      className="w-24 min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold text-[#112219] tabular-nums text-right focus:outline-none focus:border-[#15803D]"
-                    />
-                    <span className="text-xs font-semibold text-[#47554B]">kg</span>
+                ) : (
+                  <div className="mt-4 pt-4 border-t border-[#E2EAE3] space-y-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <label
+                          htmlFor="onboarding-target-weight"
+                          className="block text-xs font-semibold text-[#112219]"
+                        >
+                          Target Berat Badan (kg)
+                        </label>
+                        <p className="text-[11px] text-[#5C6B60]">
+                          {profile.goal === "deficit"
+                            ? `Harus di bawah berat saat ini (< ${profile.weightKg} kg) untuk proyeksi Defisit.`
+                            : `Harus di atas berat saat ini (> ${profile.weightKg} kg) untuk proyeksi Surplus.`}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <input
+                          id="onboarding-target-weight"
+                          type="text"
+                          inputMode="decimal"
+                          value={targetWeightText}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            if (!/^\d*(?:[.,]\d{0,1})?$/.test(raw)) return;
+                            setTargetWeightText(raw);
+                            const num = Number(raw.replace(",", "."));
+                            if (raw.trim() === "" || !Number.isFinite(num)) {
+                              setTargetWeightError("");
+                              return;
+                            }
+                            if (profile.goal === "deficit" && num >= profile.weightKg) {
+                              setTargetWeightError(
+                                `Untuk tujuan Defisit, target BB harus di bawah ${profile.weightKg} kg.`
+                              );
+                            } else if (profile.goal === "surplus" && num <= profile.weightKg) {
+                              setTargetWeightError(
+                                `Untuk tujuan Surplus, target BB harus di atas ${profile.weightKg} kg.`
+                              );
+                            } else {
+                              setTargetWeightError("");
+                            }
+                          }}
+                          onBlur={() => {
+                            const num = Number(targetWeightText.replace(",", "."));
+                            if (profile.goal === "deficit") {
+                              if (!Number.isFinite(num) || num < 35 || num >= profile.weightKg) {
+                                const clamped = Math.max(35, Number((profile.weightKg - 1).toFixed(1)));
+                                setTargetWeightText(String(clamped));
+                                setTargetWeightError(
+                                  `Target Defisit disesuaikan ke ${clamped} kg (harus di bawah ${profile.weightKg} kg).`
+                                );
+                              }
+                            } else if (profile.goal === "surplus") {
+                              if (!Number.isFinite(num) || num <= profile.weightKg || num > 250) {
+                                const clamped = Math.min(250, Number((profile.weightKg + 1).toFixed(1)));
+                                setTargetWeightText(String(clamped));
+                                setTargetWeightError(
+                                  `Target Surplus disesuaikan ke ${clamped} kg (harus di atas ${profile.weightKg} kg).`
+                                );
+                              }
+                            }
+                          }}
+                          placeholder={profile.goal === "deficit" ? "67" : "75"}
+                          className="w-24 min-h-[42px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold text-[#112219] tabular-nums text-right focus:outline-none focus:border-[#15803D]"
+                        />
+                        <span className="text-xs font-semibold text-[#47554B]">kg</span>
+                      </div>
+                    </div>
+                    {targetWeightError && (
+                      <p className="text-[11px] font-medium text-[#B45309]">{targetWeightError}</p>
+                    )}
                   </div>
-                </div>
+                )}
               </div>
             </section>
 

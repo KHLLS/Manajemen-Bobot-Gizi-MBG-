@@ -767,50 +767,67 @@ export default function WeightProgressPage() {
               </div>
             </div>
 
-            <div className="glass-well rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <label
-                  htmlFor="target-weight-input"
-                  className="block text-xs font-semibold text-[#112219]"
-                >
-                  Target Berat Badan (kg)
-                </label>
-                <p className="text-[11px] text-[#5C6B60]">
-                  Ketik target berat (mis. 67 atau 67.5) untuk proyeksi waktu tercapai.
-                </p>
+            {profile.goal === "maintain" ? (
+              <div className="glass-well rounded-2xl p-4 text-xs text-[#5C6B60]">
+                Mode <strong className="text-[#112219]">Maintenance</strong> menjaga berat badan stabil
+                di sekitar <strong className="text-[#15803D] tabular-nums">{forecast.currentWeightKg.toFixed(1)} kg</strong>.
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <input
-                  id="target-weight-input"
-                  type="text"
-                  inputMode="decimal"
-                  value={targetWeightInput}
-                  onChange={(e) => {
-                    const raw = e.target.value;
-                    if (!/^\d*(?:[.,]\d{0,1})?$/.test(raw)) return;
-                    setTargetWeightInput(raw);
-                    const num = Number(raw.replace(",", "."));
-                    if (Number.isFinite(num) && num >= 35 && num <= 250) {
-                      setTargetWeightKg(num);
-                      try {
-                        window.localStorage.setItem("mbg_target_weight_kg", String(num));
-                      } catch {
-                        /* abaikan error storage */
+            ) : (
+              <div className="glass-well rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <label
+                    htmlFor="target-weight-input"
+                    className="block text-xs font-semibold text-[#112219]"
+                  >
+                    Target Berat Badan (kg)
+                  </label>
+                  <p className="text-[11px] text-[#5C6B60]">
+                    {profile.goal === "deficit"
+                      ? `Harus di bawah ${forecast.currentWeightKg.toFixed(1)} kg untuk tujuan Defisit.`
+                      : `Harus di atas ${forecast.currentWeightKg.toFixed(1)} kg untuk tujuan Surplus.`}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <input
+                    id="target-weight-input"
+                    type="text"
+                    inputMode="decimal"
+                    value={targetWeightInput}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (!/^\d*(?:[.,]\d{0,1})?$/.test(raw)) return;
+                      setTargetWeightInput(raw);
+                      const num = Number(raw.replace(",", "."));
+                      const validDeficit =
+                        profile.goal !== "deficit" || num < forecast.currentWeightKg;
+                      const validSurplus =
+                        profile.goal !== "surplus" || num > forecast.currentWeightKg;
+                      if (Number.isFinite(num) && num >= 35 && num <= 250 && validDeficit && validSurplus) {
+                        setTargetWeightKg(num);
+                        try {
+                          window.localStorage.setItem("mbg_target_weight_kg", String(num));
+                        } catch {
+                          /* abaikan error storage */
+                        }
                       }
-                    }
-                  }}
-                  onBlur={() => {
-                    const num = Number(targetWeightInput.replace(",", "."));
-                    if (!Number.isFinite(num) || num < 35 || num > 250) {
-                      setTargetWeightInput(String(targetWeightKg));
-                    }
-                  }}
-                  placeholder="67"
-                  className="w-24 min-h-[40px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold text-[#112219] tabular-nums text-right focus:outline-none focus:border-[#15803D]"
-                />
-                <span className="text-xs font-semibold text-[#47554B]">kg</span>
+                    }}
+                    onBlur={() => {
+                      const num = Number(targetWeightInput.replace(",", "."));
+                      const validDeficit =
+                        profile.goal !== "deficit" || num < forecast.currentWeightKg;
+                      const validSurplus =
+                        profile.goal !== "surplus" || num > forecast.currentWeightKg;
+                      if (!Number.isFinite(num) || num < 35 || num > 250 || !validDeficit || !validSurplus) {
+                        setTargetWeightInput(String(targetWeightKg));
+                      }
+                    }}
+                    placeholder="67"
+                    className="w-24 min-h-[40px] px-3 rounded-xl border border-[#E2EAE3] bg-white text-sm font-semibold text-[#112219] tabular-nums text-right focus:outline-none focus:border-[#15803D]"
+                  />
+                  <span className="text-xs font-semibold text-[#47554B]">kg</span>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="grid grid-cols-3 gap-3 text-xs">
               <div className="glass-well rounded-2xl p-3.5">
