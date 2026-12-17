@@ -968,6 +968,21 @@ def telegram_webhook(
     return _handle_channel_webhook(TelegramAdapter(), payload)
 
 
+@app.get("/api/calendar/status")
+def calendar_status(user: AuthenticatedUser = Depends(require_user)) -> dict[str, Any]:
+    check_rate_limit(f"cal_status:{user.user_id}", max_requests=30, window_s=60)
+    token_entry = _CALENDAR_TOKENS.get(user.user_id)
+    has_cached = bool(
+        token_entry
+        and (token_entry.get("access_token") or token_entry.get("refresh_token"))
+    )
+    has_db_token = False
+    if not has_cached:
+        db_row = SupabaseClient().get_calendar_integration(user_id=user.user_id)
+        has_db_token = bool((db_row or {}).get("encrypted_refresh_token"))
+    return {"connected": has_cached or has_db_token}
+
+
 @app.get("/api/calendar/auth-url")
 def calendar_auth_url(user: AuthenticatedUser = Depends(require_user)) -> dict[str, Any]:
     check_rate_limit(f"cal_auth:{user.user_id}", max_requests=20, window_s=60)

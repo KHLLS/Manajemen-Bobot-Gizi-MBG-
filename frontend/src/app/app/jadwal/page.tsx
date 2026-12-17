@@ -22,46 +22,66 @@ const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000"
 type MealSlot = {
   id: string;
   label: string;
-  defaultTime: string;
+  minutes: number;
   shareLabel: string;
   enabled: boolean;
 };
 
-const INITIAL_SLOTS: MealSlot[] = [
-  { id: "sarapan", label: "Sarapan Tinggi Protein", defaultTime: "07:30", shareLabel: "25% anggaran", enabled: true },
-  { id: "siang", label: "Makan Siang Nusantara", defaultTime: "12:30", shareLabel: "35% anggaran", enabled: true },
-  { id: "camilan", label: "Camilan Sore", defaultTime: "16:00", shareLabel: "10% anggaran", enabled: true },
-  { id: "malam", label: "Makan Malam Seimbang", defaultTime: "19:00", shareLabel: "30% anggaran", enabled: true },
-];
-
-function parseTimeToMinutes(timeStr: string | undefined): number {
-  if (!timeStr || !timeStr.includes(":")) return 1140;
+function parseTimeToMinutes(timeStr: string | undefined, fallbackMin = 1140): number {
+  if (!timeStr || !timeStr.includes(":")) return fallbackMin;
   const [hStr, mStr] = timeStr.split(":");
   const h = Number(hStr);
   const m = Number(mStr);
-  if (Number.isNaN(h) || Number.isNaN(m)) return 1140;
+  if (Number.isNaN(h) || Number.isNaN(m)) return fallbackMin;
   return h * 60 + m;
 }
+
+function formatMinutesWib(totalMin: number): string {
+  const h = Math.floor(totalMin / 60) % 24;
+  const m = totalMin % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+const INITIAL_SLOTS: MealSlot[] = [
+  { id: "sarapan", label: "Sarapan Tinggi Protein", minutes: 450, shareLabel: "25% anggaran", enabled: true },
+  { id: "siang", label: "Makan Siang Nusantara", minutes: 750, shareLabel: "35% anggaran", enabled: true },
+  { id: "camilan", label: "Camilan Sore", minutes: 960, shareLabel: "10% anggaran", enabled: true },
+  { id: "malam", label: "Makan Malam Seimbang", minutes: 1140, shareLabel: "30% anggaran", enabled: true },
+];
 
 export default function AppJadwalPage() {
   const [profile, setProfile] = useState<UserNutritionProfile>(DEFAULT_PROFILE);
   const [userId, setUserId] = useState<string | null>(null);
   const [slots, setSlots] = useState<MealSlot[]>(INITIAL_SLOTS);
-  const [calendarMinutes, setCalendarMinutes] = useState(1140);
+  const [selectedSlotId, setSelectedSlotId] = useState<string>("malam");
+  const [saving, setSaving] = useState(false);
   const [calendarSynced, setCalendarSynced] = useState(false);
   const [calendarConnected, setCalendarConnected] = useState(false);
   const [calendarNote, setCalendarNote] = useState<string | null>(null);
 
+  const selectedSlot = useMemo(
+    () => slots.find((s) => s.id === selectedSlotId) ?? slots[3],
+    [slots, selectedSlotId]
+  );
+
   useEffect(() => {
     let active = true;
     try {
+      const savedSlots = window.localStorage.getItem("mbg_meal_slots");
+      if (savedSlots) {
+        const parsedSlots = JSON.parse(savedSlots);
+        if (Array.isArray(parsedSlots) && parsedSlots.length === 4) {
+          setSlots(parsedSlots);
+        }
+      }
       const saved =
         window.localStorage.getItem("mbg_profile") ??
         window.localStorage.getItem("sajigizi_profile");
       if (saved) {
         const parsed = { ...DEFAULT_PROFILE, ...JSON.parse(saved) };
         setProfile(parsed);
-        setCalendarMinutes(parseTimeToMinutes(parsed.preferredMealTime));
+        const dinnerMin = parseTimeToMinutes(parsed.preferredMealTime, 1140);
+        setSlots((prev) => prev.map((s) => (s.id === "malam" ? { ...s, minutes: dinnerMin } : s)));
       }
     } catch {
       /* abaikan error storage */
@@ -73,29 +93,44 @@ export default function AppJadwalPage() {
         if (uid) setUserId(uid);
         if (remote) {
           setProfile(remote);
-          setCalendarMinutes(parseTimeToMinutes(remote.preferredMealTime));
+          const dinnerMin = parseTimeToMinutes(remote.preferredMealTime, 1140);
+          setSlots((prev) => prev.map((s) => (s.id === "malam" ? { ...s, minutes: dinnerMin } : s)));
         }
 
-        const providerToken = await getGoogleProviderToken().catch(() => null);
+        const [providerToken, jwt] = await Promise.all([
+          getGoogleProviderToken().catch(() => null),
+          getSupabaseAccessToken().catch(() => null),
+        ]);
+
         if (active && providerToken) {
           setCalendarConnected(true);
-          setCalendarNote("Google Calendar terhubung via akun Google Anda.");
+        }
+
+        if (jwt) {
+          fetch(`${API_BASE_URL}/api/calendar/status`, {
+            headers: { Authorization: `Bearer ${jwt}` },
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((st) => {
+              if (active && st?.connected) {
+                setCalendarConnected(true);
+              }
+            })
+            .catch(() => {});
         }
 
         const params = new URLSearchParams(window.location.search);
         const oauthCode = params.get("code");
-        if (oauthCode) {
-          getSupabaseAccessToken()
-            .then((jwt) =>
-              fetch(`${API_BASE_URL}/api/calendar/exchange`, {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
-                },
-                body: JSON.stringify({ code: oauthCode, user_id: uid }),
-              })
-            )
+        const oauthState = params.get("state") || uid || "mbg";
+        if (oauthCode && jwt) {
+          fetch(`${API_BASE_URL}/api/calendar/exchange`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${jwt}`,
+            },
+            body: JSON.stringify({ code: oauthCode, state: oauthState }),
+          })
             .then((r) => r.json())
             .then((res) => {
               if (!active) return;
@@ -103,12 +138,12 @@ export default function AppJadwalPage() {
                 setCalendarConnected(true);
                 setCalendarNote("Google Calendar berhasil terhubung.");
               } else {
-                setCalendarNote(String(res.detail || "Gagal menyelesaikan koneksi OAuth Google Calendar."));
+                setCalendarNote(String(res.detail || "Gagal menyelesaikan koneksi Google Calendar."));
               }
               window.history.replaceState({}, "", "/app/jadwal");
             })
             .catch(() => {
-              if (active) setCalendarNote("Koneksi backend belum aktif untuk menukar kode OAuth.");
+              if (active) setCalendarNote("Koneksi backend belum aktif untuk menukar kode Google Calendar.");
             });
         }
       })
@@ -120,12 +155,14 @@ export default function AppJadwalPage() {
   }, []);
 
   const targets = useMemo(() => calculateNutritionTargets(profile), [profile]);
+  const activeSlots = useMemo(() => slots.filter((s) => s.enabled), [slots]);
 
-  const formattedDinnerTime = useMemo(() => {
-    const h = Math.floor(calendarMinutes / 60) % 24;
-    const m = calendarMinutes % 60;
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-  }, [calendarMinutes]);
+  const updateSelectedSlotMinutes = (mins: number) => {
+    setSlots((prev) =>
+      prev.map((s) => (s.id === selectedSlot.id ? { ...s, minutes: mins } : s))
+    );
+    setCalendarSynced(false);
+  };
 
   const toggleSlot = (id: string) => {
     setSlots((prev) =>
@@ -138,63 +175,93 @@ export default function AppJadwalPage() {
     setCalendarNote(null);
     const oauthRes = await connectGoogleCalendarOAuth().catch(() => ({
       ok: false,
-      error: "Gagal membuka Google OAuth via Supabase.",
+      error: "Gagal membuka izin Google Calendar.",
     }));
     if (oauthRes.ok) return;
 
     try {
-      const res = await fetch(`${API_BASE_URL}/api/calendar/auth-url?state=${encodeURIComponent(userId || "mbg")}`);
+      const jwt = await getSupabaseAccessToken().catch(() => null);
+      const res = await fetch(`${API_BASE_URL}/api/calendar/auth-url`, {
+        headers: jwt ? { Authorization: `Bearer ${jwt}` } : {},
+      });
       const data = await res.json();
       if (data.configured && data.auth_url) {
         window.location.href = String(data.auth_url);
         return;
       }
-      setCalendarNote(String(oauthRes.error || data.detail || "OAuth Google Calendar belum dikonfigurasi."));
+      setCalendarNote(String(oauthRes.error || data.detail || "Koneksi Google Calendar belum dikonfigurasi."));
     } catch {
-      setCalendarNote(String(oauthRes.error || "Server backend belum aktif di port 8000."));
+      setCalendarNote(String(oauthRes.error || "Server belum aktif untuk menghubungkan Google Calendar."));
     }
   };
 
   const handleSaveSchedule = async () => {
-    const updated = { ...profile, preferredMealTime: formattedDinnerTime };
+    if (!calendarConnected || saving) return;
+    if (activeSlots.length === 0) {
+      setCalendarNote("Aktifkan minimal satu slot makan untuk dijadwalkan.");
+      return;
+    }
+
+    setSaving(true);
+    setCalendarNote(null);
+
+    const dinnerSlot = slots.find((s) => s.id === "malam");
+    const dinnerTime = formatMinutesWib(dinnerSlot?.minutes ?? 1140);
+    const updated = { ...profile, preferredMealTime: dinnerTime };
+
     try {
       setProfile(updated);
       window.localStorage.setItem("mbg_profile", JSON.stringify(updated));
+      window.localStorage.setItem("mbg_meal_slots", JSON.stringify(slots));
     } catch {
       /* abaikan error storage */
     }
+
     const updatedTargets = calculateNutritionTargets(updated);
     await saveRemoteUserProfile(updated, updatedTargets).catch(() => false);
-    setCalendarSynced(true);
 
     try {
       const [providerToken, jwt] = await Promise.all([
         getGoogleProviderToken().catch(() => null),
         getSupabaseAccessToken().catch(() => null),
       ]);
-      const res = await fetch(`${API_BASE_URL}/api/calendar/events`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
-        },
-        body: JSON.stringify({
-          user_id: userId,
-          provider_token: providerToken,
-          title: "Pengingat Makan Malam MBG",
-          time_wib: formattedDinnerTime,
-          meal_note: `Target harian ${updatedTargets.targetCalories} kkal`,
-        }),
-      });
-      const ev = await res.json();
-      if (ev.created) {
+
+      const results = await Promise.all(
+        activeSlots.map((slot) =>
+          fetch(`${API_BASE_URL}/api/calendar/events`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              ...(jwt ? { Authorization: `Bearer ${jwt}` } : {}),
+            },
+            body: JSON.stringify({
+              user_id: userId,
+              provider_token: providerToken,
+              title: `${slot.label} (MBG)`,
+              time_wib: formatMinutesWib(slot.minutes),
+              meal_note: `${slot.shareLabel} · Target harian ${updatedTargets.targetCalories} kkal`,
+            }),
+          }).then((r) => r.json())
+        )
+      );
+
+      const createdCount = results.filter((ev) => ev?.created).length;
+      if (createdCount > 0) {
+        setCalendarSynced(true);
         setCalendarConnected(true);
-        setCalendarNote(`Agenda harian pukul ${formattedDinnerTime} WIB berhasil dibuat di Google Calendar.`);
-      } else if (ev.detail) {
-        setCalendarNote(String(ev.detail));
+        setCalendarNote(
+          `${createdCount} jadwal makan aktif berhasil ditambahkan ke Google Calendar Anda.`
+        );
+      } else {
+        const firstDetail = results.find((ev) => ev?.detail)?.detail;
+        setCalendarNote(
+          String(firstDetail || "Gagal membuat jadwal di Google Calendar. Coba hubungkan ulang akun Google.")
+        );
       }
     } catch {
-      setCalendarNote("Jadwal tersimpan di profil; sinkronisasi kalender menunggu backend aktif.");
+      setCalendarNote("Jadwal tersimpan di profil; sinkronisasi ke Google Calendar gagal terhubung.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -215,7 +282,7 @@ export default function AppJadwalPage() {
             Jadwal Makan &amp; Pengingat Harian
           </h1>
           <p className="text-sm text-[#47554B] mt-1">
-            Atur jam makan malam serta slot harian yang dikirim otomatis ke Google Calendar, WhatsApp, dan Telegram.
+            Pilih slot makan untuk mengatur jamnya, lalu simpan agar otomatis masuk ke Google Calendar Anda.
           </p>
         </header>
 
@@ -228,26 +295,35 @@ export default function AppJadwalPage() {
                   Slot Makan Terjadwal
                 </h2>
                 <p className="text-xs text-[#5C6B60] mt-0.5">
-                  Aktifkan slot yang ingin dimasukkan sebagai agenda berulang di kalender Anda.
+                  Klik slot untuk mengubah jam di panel kanan, dan aktifkan slot yang ingin masuk ke Google Calendar.
                 </p>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#EBF2EC] text-[#15803D] text-xs font-semibold inline-flex items-center gap-1.5">
+              <span className="px-3 py-1 rounded-full bg-[#EBF2EC] text-[#15803D] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0">
                 <CalendarDays size={13} />
-                <span>4 Slot</span>
+                <span>{activeSlots.length} Aktif</span>
               </span>
             </div>
 
             <div className="space-y-3">
               {slots.map((slot) => {
-                const displayTime =
-                  slot.id === "malam" ? formattedDinnerTime : slot.defaultTime;
+                const isSelected = slot.id === selectedSlot.id;
+                const displayTime = formatMinutesWib(slot.minutes);
                 return (
                   <div
                     key={slot.id}
-                    className="p-4 rounded-2xl glass-well flex flex-wrap items-center justify-between gap-3"
+                    onClick={() => setSelectedSlotId(slot.id)}
+                    className={`p-4 rounded-2xl glass-well flex flex-wrap items-center justify-between gap-3 cursor-pointer border transition-colors ${
+                      isSelected ? "border-[#15803D] bg-[#EBF2EC]/60" : "border-transparent hover:border-[#CFE0D4]"
+                    }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-10 h-10 rounded-xl bg-white border border-[#E2EAE3] text-[#15803D] flex items-center justify-center shrink-0">
+                      <span
+                        className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                          isSelected
+                            ? "bg-[#15803D] border-[#15803D] text-white"
+                            : "bg-white border-[#E2EAE3] text-[#15803D]"
+                        }`}
+                      >
                         <Clock size={17} />
                       </span>
                       <div className="min-w-0">
@@ -262,7 +338,10 @@ export default function AppJadwalPage() {
 
                     <button
                       type="button"
-                      onClick={() => toggleSlot(slot.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSlot(slot.id);
+                      }}
                       aria-pressed={slot.enabled}
                       className={`min-h-[38px] px-4 rounded-full text-xs font-semibold transition-colors ${
                         slot.enabled
@@ -284,49 +363,68 @@ export default function AppJadwalPage() {
               <div className="w-full flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
-                    Google Calendar MCP
+                    Google Calendar
                   </p>
                   <h2 className="font-editorial text-xl text-[#112219]">
-                    Pengingat Makan Malam
+                    Jam {selectedSlot.label}
                   </h2>
                 </div>
                 <CalendarPlus size={18} className="text-[#15803D]" />
               </div>
 
               <Scrub
+                key={selectedSlot.id}
                 format="24h"
                 step="15"
-                start={calendarMinutes}
-                onMinutesChange={(m) => {
-                  setCalendarMinutes(m);
-                  setCalendarSynced(false);
-                }}
+                start={selectedSlot.minutes}
+                onMinutesChange={updateSelectedSlotMinutes}
               />
 
-              <button
-                type="button"
-                onClick={handleSaveSchedule}
-                className="w-full min-h-[44px] px-4 rounded-xl bg-[#112219] text-white text-xs font-semibold hover:bg-[#1C3729] transition-colors inline-flex items-center justify-center gap-2 tabular-nums"
-              >
-                <CalendarPlus size={15} />
-                <span>Simpan &amp; Jadwalkan ({formattedDinnerTime} WIB)</span>
-              </button>
+              {calendarConnected ? (
+                <div className="w-full px-4 py-2.5 rounded-xl bg-[#EBF2EC] border border-[#CFE0D4] text-[#15803D] text-xs font-semibold flex items-center justify-center gap-2">
+                  <CheckCircle2 size={15} className="shrink-0" />
+                  <span>Terhubung ke Google Calendar</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleConnectCalendar}
+                  className="w-full min-h-[42px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] transition-colors inline-flex items-center justify-center gap-2"
+                >
+                  <Link2 size={14} />
+                  <span>Hubungkan Google Calendar</span>
+                </button>
+              )}
 
               <button
                 type="button"
-                onClick={handleConnectCalendar}
-                className="w-full min-h-[40px] px-4 rounded-xl bg-white border border-[#E2EAE3] text-[#112219] text-xs font-semibold hover:border-[#15803D] transition-colors inline-flex items-center justify-center gap-2"
+                disabled={!calendarConnected || saving}
+                onClick={handleSaveSchedule}
+                title={
+                  calendarConnected
+                    ? "Simpan dan jadwalkan seluruh slot aktif ke Google Calendar"
+                    : "Hubungkan Google Calendar terlebih dahulu"
+                }
+                className="w-full min-h-[44px] px-4 rounded-xl bg-[#112219] text-white text-xs font-semibold hover:bg-[#1C3729] disabled:opacity-45 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-2 tabular-nums"
               >
-                <Link2 size={14} className="text-[#15803D]" />
-                <span>{calendarConnected ? "Perbarui Izin Google Calendar" : "Hubungkan Google Calendar"}</span>
+                <CalendarPlus size={15} />
+                <span>
+                  {saving
+                    ? "Menjadwalkan..."
+                    : `Simpan & Jadwalkan (${activeSlots.length} Slot Aktif)`}
+                </span>
               </button>
+
+              {!calendarConnected && (
+                <p className="text-[11px] text-[#5C6B60] text-center">
+                  Hubungkan akun Google Calendar terlebih dahulu agar jadwal dapat disimpan dan disinkronkan.
+                </p>
+              )}
 
               {calendarSynced && (
                 <p className="text-xs font-medium text-[#15803D] flex items-center gap-1.5 text-center">
                   <CheckCircle2 size={14} className="shrink-0" />
-                  <span>
-                    Pengingat pukul {formattedDinnerTime} WIB disimpan ke profil Anda.
-                  </span>
+                  <span>Seluruh slot aktif telah disimpan dan dijadwalkan.</span>
                 </p>
               )}
 
@@ -345,7 +443,7 @@ export default function AppJadwalPage() {
                 </h2>
               </div>
               <p className="text-xs text-[#47554B] leading-relaxed">
-                Izin menulis Google Calendar (`calendar.events`) diminta terpisah saat koneksi OAuth kalender diaktifkan, sementara pengingat WhatsApp &amp; Telegram mengikuti jam makan malam yang Anda simpan.
+                Seluruh slot makan yang aktif (Sarapan, Makan Siang, Camilan, dan Makan Malam) akan dikirim ke Google Calendar Anda, sementara pengingat WhatsApp &amp; Telegram mengikuti jam makan malam yang tersimpan.
               </p>
             </div>
           </div>
