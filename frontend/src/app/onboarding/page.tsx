@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, Info, Plus, RefreshCw, X } from "lucide-react";
+import { Check, Info, Plus, RefreshCw, X } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import { StepPlayer } from "@/components/bencho/step-player/StepPlayer";
 import { BenchoRadioGroup } from "@/components/bencho/radio-group/BenchoRadioGroup";
@@ -818,23 +818,14 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              {/* SlideConfirm + Direct Button */}
+              {/* SlideConfirm */}
               <div className="space-y-3 pt-4 border-t border-[#E2EAE3] flex flex-col items-center max-w-full overflow-x-auto">
                 <SlideConfirm
                   width={276}
-                  label="Geser simpan target"
-                  doneLabel="Profil Tersimpan"
+                  label="Geser simpan ke dashboard"
+                  doneLabel="Tersimpan! Membuka dashboard..."
                   onConfirm={handleSaveProfile}
                 />
-
-                <button
-                  type="button"
-                  onClick={handleSaveProfile}
-                  className="w-full min-h-[44px] px-4 rounded-xl bg-[#15803D] text-white text-sm font-medium hover:bg-[#166534] transition-colors inline-flex items-center justify-center gap-2"
-                >
-                  <span>Simpan & Lanjut ke Dashboard</span>
-                  <ArrowRight size={16} />
-                </button>
 
                 {savedNotice && (
                   <p className="text-xs font-medium text-[#15803D] flex items-center gap-1.5">
