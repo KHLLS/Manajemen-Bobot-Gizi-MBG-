@@ -800,7 +800,7 @@ export function MosslineHero() {
               {[
                 { num: "01", label: "Mifflin-St Jeor & IMT Asia-Pasifik", val: "Akurat" },
                 { num: "02", label: "Katalog TKPI + Analisis Foto AI", val: "1.146 item" },
-                { num: "03", label: "Proyeksi Tren Berat Badan", val: "4-12 Mgg" },
+                { num: "03", label: "Proyeksi Tren Berat Badan", val: "4-12 Week" },
               ].map((row) => (
                 <div key={row.num} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
