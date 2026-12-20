@@ -14,14 +14,16 @@ type CameraPreset = {
 };
 
 const POV_PRESETS: Record<BowlIngredientId | "idle" | "hero", CameraPreset> = {
-  hero: { pos: [0.16, 2.55, 4.15], target: [0.10, 0.16, 0.0] },
-  idle: { pos: [0.14, 3.75, 3.15], target: [0.02, 0.14, -0.02] },
-  ayam: { pos: [-2.10, 1.82, 1.48], target: [-0.75, 0.16, 0.33] },
-  nasi: { pos: [0.46, 1.88, 1.92], target: [0.22, 0.20, 0.33] },
-  tempe_telur: { pos: [-1.72, 2.15, 0.86], target: [-0.82, 0.16, -0.37] },
-  sayur: { pos: [-0.08, 2.28, 1.05], target: [-0.18, 0.18, -0.37] },
-  buah: { pos: [1.56, 2.12, 0.88], target: [0.46, 0.16, -0.37] },
-  susu: { pos: [2.58, 1.38, 1.42], target: [1.24, 0.42, -0.16] },
+  // First-person seated-in-chair POV looking across your grounded school desk into the classroom
+  hero: { pos: [0.10, 1.85, 3.25], target: [0.08, 0.22, -0.15] },
+  // Leaning slightly over the desk once the stainless lid hinges open to see all 5 compartments clearly
+  idle: { pos: [0.12, 3.45, 2.75], target: [0.02, 0.16, -0.02] },
+  ayam: { pos: [-2.05, 1.80, 1.48], target: [-0.75, 0.16, 0.33] },
+  nasi: { pos: [0.46, 1.85, 1.92], target: [0.22, 0.20, 0.33] },
+  tempe_telur: { pos: [-1.70, 2.12, 0.86], target: [-0.82, 0.16, -0.37] },
+  sayur: { pos: [-0.08, 2.25, 1.05], target: [-0.18, 0.18, -0.37] },
+  buah: { pos: [1.54, 2.10, 0.88], target: [0.46, 0.16, -0.37] },
+  susu: { pos: [2.52, 1.38, 1.42], target: [1.24, 0.42, -0.16] },
 };
 
 function mapMeshToIngredient(name: string): BowlIngredientId | null {
@@ -198,16 +200,6 @@ export function BowlScene3D({
     rimLight.position.set(-4.5, 3.4, -3.5);
     scene.add(rimLight);
 
-    // Soft floating shadow catcher underneath the floating oak school desk
-    const shadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(8, 8),
-      new THREE.ShadowMaterial({ opacity: 0.14 })
-    );
-    shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = -0.34;
-    shadowPlane.receiveShadow = true;
-    scene.add(shadowPlane);
-
     const ingredientMeshes: { mesh: THREE.Mesh; id: BowlIngredientId; baseY: number }[] = [];
     const clickableMeshes: THREE.Object3D[] = [];
     let rootGroup: THREE.Object3D | null = null;
@@ -216,7 +208,7 @@ export function BowlScene3D({
 
     const loader = new GLTFLoader();
     loader.load(
-      "/models/mbg-ompreng.glb?v=1",
+      "/models/mbg-ompreng.glb?v=2",
       (gltf) => {
         if (disposed) return;
         const model = gltf.scene;
@@ -313,14 +305,12 @@ export function BowlScene3D({
     ro.observe(container);
 
     let rafId = 0;
-    const clock = new THREE.Clock();
     const highlightColor = new THREE.Color(0x1f8a4c);
     const blackColor = new THREE.Color(0x000000);
     let currentLidOpen = 0;
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
-      const elapsed = clock.getElapsedTime();
 
       // Smoothly update full-bleed camera projection offset
       const curOff = viewOffsetCurrentRef.current;
@@ -358,11 +348,9 @@ export function BowlScene3D({
         }
       }
 
-      // Gentle floating diorama bob when idle
-      if (rootGroup && !focusedRef.current) {
-        rootGroup.position.y = Math.sin(elapsed * 1.05) * 0.022;
-      } else if (rootGroup) {
-        rootGroup.position.y = THREE.MathUtils.lerp(rootGroup.position.y, 0, 0.1);
+      // Desk stays firmly grounded (no floating bobbing)
+      if (rootGroup) {
+        rootGroup.position.y = 0;
       }
 
       // Subtle tactile highlight on the selected food compartment or milk carton
