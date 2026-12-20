@@ -50,6 +50,7 @@ type BowlScene3DProps = {
   /** Scale multiplier per stage/viewport */
   zoomScale?: number;
   onSelectIngredient: (id: BowlIngredientId) => void;
+  onToggleLid?: () => void;
   className?: string;
 };
 
@@ -62,6 +63,7 @@ export function BowlScene3D({
   viewOffsetY = 0,
   zoomScale = 1,
   onSelectIngredient,
+  onToggleLid,
   className = "",
 }: BowlScene3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -72,6 +74,7 @@ export function BowlScene3D({
   const stageRef = useRef<number>(activeStage);
   const interactiveRef = useRef<boolean>(interactive);
   const onSelectRef = useRef(onSelectIngredient);
+  const onToggleLidRef = useRef(onToggleLid);
   const lidTargetRef = useRef(lidOpenAmount);
   const viewOffsetTargetRef = useRef({ x: viewOffsetX, y: viewOffsetY });
   const viewOffsetCurrentRef = useRef({ x: viewOffsetX, y: viewOffsetY });
@@ -85,6 +88,10 @@ export function BowlScene3D({
   useEffect(() => {
     onSelectRef.current = onSelectIngredient;
   }, [onSelectIngredient]);
+
+  useEffect(() => {
+    onToggleLidRef.current = onToggleLid;
+  }, [onToggleLid]);
 
   useEffect(() => {
     interactiveRef.current = interactive;
@@ -202,6 +209,7 @@ export function BowlScene3D({
 
     const ingredientMeshes: { mesh: THREE.Mesh; id: BowlIngredientId; baseY: number }[] = [];
     const clickableMeshes: THREE.Object3D[] = [];
+    const lidMeshes: THREE.Object3D[] = [];
     let rootGroup: THREE.Object3D | null = null;
     let lidObject: THREE.Object3D | null = null;
     let disposed = false;
@@ -214,8 +222,9 @@ export function BowlScene3D({
         const model = gltf.scene;
         model.traverse((child) => {
           const cname = (child.name || "").toLowerCase();
-          if (cname === "ompreng_lid" || cname.startsWith("ompreng_lid")) {
-            if (!lidObject) lidObject = child;
+          const isLid = cname === "ompreng_lid" || cname.startsWith("ompreng_lid");
+          if (isLid && !lidObject) {
+            lidObject = child;
           }
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
@@ -225,6 +234,10 @@ export function BowlScene3D({
               mesh.material = mesh.material.map((m) => m.clone());
             } else if (mesh.material) {
               mesh.material = mesh.material.clone();
+            }
+            const parentName = (mesh.parent?.name || "").toLowerCase();
+            if (isLid || parentName.startsWith("ompreng_lid")) {
+              lidMeshes.push(mesh);
             }
             const ingId =
               mapMeshToIngredient(mesh.name) || mapMeshToIngredient(mesh.parent?.name || "");
@@ -255,30 +268,49 @@ export function BowlScene3D({
       pointer.y = -((ev.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
     };
 
+    const getRaycastTargets = () => {
+      // Lid is always clickable to open/close; food compartments are clickable when lid is open & stage interactive
+      if (interactiveRef.current && lidTargetRef.current > 0.35) {
+        return [...clickableMeshes, ...lidMeshes];
+      }
+      return lidMeshes;
+    };
+
     const onPointerDown = (ev: PointerEvent) => {
       downX = ev.clientX;
       downY = ev.clientY;
     };
 
     const onPointerMove = (ev: PointerEvent) => {
-      if (!interactiveRef.current || clickableMeshes.length === 0 || userDraggingRef.current) {
-        renderer.domElement.style.cursor = userDraggingRef.current ? "grabbing" : "grab";
+      if (userDraggingRef.current) {
+        renderer.domElement.style.cursor = "grabbing";
+        return;
+      }
+      const targets = getRaycastTargets();
+      if (targets.length === 0) {
+        renderer.domElement.style.cursor = "grab";
         return;
       }
       getPointerNDC(ev);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      const hits = raycaster.intersectObjects(targets, false);
       renderer.domElement.style.cursor = hits.length > 0 ? "pointer" : "grab";
     };
 
     const onPointerUp = (ev: PointerEvent) => {
       const moved = Math.hypot(ev.clientX - downX, ev.clientY - downY);
-      if (moved > 6 || !interactiveRef.current || clickableMeshes.length === 0) return;
+      if (moved > 6) return;
+      const targets = getRaycastTargets();
+      if (targets.length === 0) return;
       getPointerNDC(ev);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      const hits = raycaster.intersectObjects(targets, false);
       if (hits.length > 0) {
         const hitObj = hits[0].object;
+        if (lidMeshes.includes(hitObj)) {
+          onToggleLidRef.current?.();
+          return;
+        }
         const ingId =
           mapMeshToIngredient(hitObj.name) || mapMeshToIngredient(hitObj.parent?.name || "");
         if (ingId) {

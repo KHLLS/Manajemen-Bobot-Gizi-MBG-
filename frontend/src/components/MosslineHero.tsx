@@ -177,7 +177,9 @@ export function MosslineHero() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState(0);
   const [focusedSpot, setFocusedSpot] = useState<BowlIngredientId | null>(null);
+  const [lidOverride, setLidOverride] = useState<boolean | null>(null);
   const [isCompact, setIsCompact] = useState(false);
+  const prevPastStage1Ref = useRef(false);
 
   useEffect(() => {
     const mqCompact = window.matchMedia("(max-width: 1023px)");
@@ -237,8 +239,27 @@ export function MosslineHero() {
   const stage5Op = bandOpacity(progress, 0.68, 0.75, 0.82, 0.87);
   const stage6Op = progress < 0.84 ? 0 : smoothstep(0.84, 0.91, progress);
 
-  // Hinged lid opens smoothly as user scrolls past the opening hero!
-  const lidOpenAmount = smoothstep(0.03, 0.19, progress);
+  // Default scroll behavior: closed at Stage 1, automatically opens past Stage 1.
+  // Clicking the stainless lid toggles open/closed manually; crossing Stage 1 boundary resets to default.
+  const scrollLidOpen = smoothstep(0.03, 0.19, progress);
+  const isPastStage1 = progress >= 0.12;
+
+  useEffect(() => {
+    if (isPastStage1 !== prevPastStage1Ref.current) {
+      prevPastStage1Ref.current = isPastStage1;
+      setLidOverride(null);
+    }
+  }, [isPastStage1]);
+
+  const lidOpenAmount = lidOverride === null ? scrollLidOpen : lidOverride ? 1 : 0;
+
+  const handleToggleLid = () => {
+    const currentlyOpen = lidOpenAmount >= 0.5;
+    if (currentlyOpen) {
+      setFocusedSpot(null);
+    }
+    setLidOverride(!currentlyOpen);
+  };
 
   useEffect(() => {
     if (stage3Op < 0.15 && focusedSpot !== null) {
@@ -252,6 +273,7 @@ export function MosslineHero() {
       : null;
 
   const toggleFocusSpot = (id: BowlIngredientId) => {
+    setLidOverride((prev) => (prev === false ? true : prev));
     setFocusedSpot((prev) => (prev === id ? null : id));
   };
 
@@ -356,11 +378,12 @@ export function MosslineHero() {
             viewOffsetY={viewOffsetY}
             zoomScale={zoomScale}
             onSelectIngredient={(id) => toggleFocusSpot(id)}
+            onToggleLid={handleToggleLid}
           />
           {stage3Op > 0.4 && (
             <div className="hidden lg:flex absolute bottom-6 left-1/2 -translate-x-1/2 pointer-events-none z-20">
               <span className="px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm whitespace-nowrap">
-                Geser ompreng untuk putar 360° · Klik langsung sekat makanan atau susu
+                Geser untuk putar 360° · Klik tutup untuk buka/tutup · Klik sekat makanan
               </span>
             </div>
           )}
