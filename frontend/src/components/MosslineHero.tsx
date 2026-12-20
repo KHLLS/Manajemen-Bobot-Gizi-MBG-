@@ -407,22 +407,14 @@ export function MosslineHero() {
                 draggable={false}
               />
 
-              {/* Spotlight Focus Highlight Ring when an ingredient is clicked */}
+              {/* Soft Spotlight Dimming when an ingredient is clicked (no hard green circle ring) */}
               {focusedItem && (
                 <div
                   className="hidden md:block absolute inset-0 pointer-events-none transition-opacity duration-500"
                   style={{
-                    background: `radial-gradient(circle at ${focusedItem.xPct}% ${focusedItem.yPct}%, transparent 0%, transparent ${focusedItem.spotlightRadius}, rgba(17, 34, 25, 0.32) 32%, transparent 56%)`,
+                    background: `radial-gradient(circle at ${focusedItem.xPct}% ${focusedItem.yPct}%, transparent 0%, transparent ${focusedItem.spotlightRadius}, rgba(17, 34, 25, 0.28) 32%, transparent 56%)`,
                   }}
-                >
-                  <div
-                    className="absolute -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border-2 border-[#4ADE80]/90 shadow-[0_0_28px_rgba(74,222,128,0.45)]"
-                    style={{
-                      left: `${focusedItem.xPct}%`,
-                      top: `${focusedItem.yPct}%`,
-                    }}
-                  />
-                </div>
+                />
               )}
 
               {/* STAGE 3 Interactive Hotspots (locked to 16:9 bowl, tooltips open ABOVE pins -> zero collision) */}
