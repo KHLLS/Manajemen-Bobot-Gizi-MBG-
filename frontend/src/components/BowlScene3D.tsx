@@ -14,11 +14,11 @@ type CameraPreset = {
 };
 
 const POV_PRESETS: Record<BowlIngredientId | "idle" | "hero", CameraPreset> = {
-  hero: { pos: [0.0, 2.55, 3.65], target: [0.0, 0.28, 0.0] },
-  idle: { pos: [0.25, 2.75, 3.25], target: [0.0, 0.38, 0.0] },
-  ayam: { pos: [-2.15, 1.58, 1.55], target: [-0.34, 0.70, 0.06] },
-  alpukat: { pos: [1.75, 2.55, -1.65], target: [0.28, 0.72, -0.34] },
-  telur: { pos: [0.55, 1.48, 2.22], target: [0.16, 0.66, 0.30] },
+  hero: { pos: [0.0, 2.55, 3.55], target: [0.0, 0.34, 0.0] },
+  idle: { pos: [0.22, 2.75, 3.25], target: [0.0, 0.42, 0.0] },
+  ayam: { pos: [-2.15, 1.68, 1.48], target: [-0.42, 0.78, -0.04] },
+  alpukat: { pos: [1.75, 2.52, -1.55], target: [0.35, 0.80, -0.28] },
+  telur: { pos: [0.45, 1.56, 2.18], target: [0.18, 0.74, 0.32] },
 };
 
 function mapMeshToIngredient(name: string): BowlIngredientId | null {
@@ -202,7 +202,7 @@ export function BowlScene3D({
 
     const loader = new GLTFLoader();
     loader.load(
-      "/models/mbg-bowl.glb?v=3",
+      "/models/mbg-bowl.glb?v=4",
       (gltf) => {
         if (disposed) return;
         const model = gltf.scene;
