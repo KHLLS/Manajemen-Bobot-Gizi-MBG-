@@ -142,6 +142,15 @@ export function MosslineHero() {
   const [progress, setProgress] = useState(0);
   const [activeSpot, setActiveSpot] = useState<string>("ayam");
   const [focusedSpot, setFocusedSpot] = useState<string | null>(null);
+  const [isCompact, setIsCompact] = useState(false);
+
+  useEffect(() => {
+    const mqCompact = window.matchMedia("(max-width: 1023px)");
+    const syncCompact = () => setIsCompact(mqCompact.matches);
+    syncCompact();
+    mqCompact.addEventListener("change", syncCompact);
+    return () => mqCompact.removeEventListener("change", syncCompact);
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -215,38 +224,72 @@ export function MosslineHero() {
   let camY = 58;
   let camScale = 0.92;
 
-  if (progress < 0.16) {
-    const t = smoothstep(0.0, 0.16, progress);
-    camX = 0;
-    camY = lerp(58, 22, t);
-    camScale = lerp(0.92, 1.0, t);
-  } else if (progress < 0.35) {
-    const t = smoothstep(0.24, 0.35, progress);
-    camX = lerp(0, 15, t);
-    camY = lerp(22, 6, t);
-    camScale = lerp(1.0, 1.15, t);
-  } else if (progress < 0.55) {
-    const t = smoothstep(0.46, 0.55, progress);
-    camX = lerp(15, -16, t);
-    camY = lerp(6, 10, t);
-    camScale = lerp(1.15, 1.1, t);
-  } else if (progress < 0.73) {
-    const t = smoothstep(0.64, 0.73, progress);
-    camX = lerp(-16, 0, t);
-    camY = lerp(10, 18, t);
-    camScale = lerp(1.1, 0.88, t);
+  if (isCompact) {
+    // Vertical stack choreography for mobile & tablet (< 1024px):
+    // Bowl stays cleanly in the upper zone while text/cards sit below with zero overlap.
+    if (progress < 0.16) {
+      const t = smoothstep(0.0, 0.16, progress);
+      camX = 0;
+      camY = lerp(24, -40, t);
+      camScale = lerp(0.96, 0.94, t);
+    } else if (progress < 0.35) {
+      const t = smoothstep(0.24, 0.35, progress);
+      camX = 0;
+      camY = lerp(-40, -175, t);
+      camScale = lerp(0.94, 0.92, t);
+    } else if (progress < 0.55) {
+      const t = smoothstep(0.46, 0.55, progress);
+      camX = 0;
+      camY = lerp(-175, -185, t);
+      camScale = lerp(0.92, 0.86, t);
+    } else if (progress < 0.73) {
+      const t = smoothstep(0.64, 0.73, progress);
+      camX = 0;
+      camY = lerp(-185, -140, t);
+      camScale = lerp(0.86, 0.72, t);
+    } else {
+      const t = smoothstep(0.81, 0.9, progress);
+      camX = 0;
+      camY = lerp(-140, -185, t);
+      camScale = lerp(0.72, 0.84, t);
+    }
   } else {
-    const t = smoothstep(0.81, 0.9, progress);
-    camX = lerp(0, -15, t);
-    camY = lerp(18, 12, t);
-    camScale = lerp(0.88, 1.04, t);
+    if (progress < 0.16) {
+      const t = smoothstep(0.0, 0.16, progress);
+      camX = 0;
+      camY = lerp(58, 22, t);
+      camScale = lerp(0.92, 1.0, t);
+    } else if (progress < 0.35) {
+      const t = smoothstep(0.24, 0.35, progress);
+      camX = lerp(0, 15, t);
+      camY = lerp(22, 6, t);
+      camScale = lerp(1.0, 1.15, t);
+    } else if (progress < 0.55) {
+      const t = smoothstep(0.46, 0.55, progress);
+      camX = lerp(15, -16, t);
+      camY = lerp(6, 10, t);
+      camScale = lerp(1.15, 1.1, t);
+    } else if (progress < 0.73) {
+      const t = smoothstep(0.64, 0.73, progress);
+      camX = lerp(-16, 0, t);
+      camY = lerp(10, 18, t);
+      camScale = lerp(1.1, 0.88, t);
+    } else {
+      const t = smoothstep(0.81, 0.9, progress);
+      camX = lerp(0, -15, t);
+      camY = lerp(18, 12, t);
+      camScale = lerp(0.88, 1.04, t);
+    }
   }
 
-  // Apply click-to-zoom ingredient focus camera override while in Stage 3
-  if (focusedItem) {
+  // Apply click-to-zoom ingredient focus camera override while in Stage 3 (desktop only)
+  if (focusedItem && !isCompact) {
     camX += focusedItem.focusDx;
     camY += focusedItem.focusDy;
     camScale = focusedItem.focusScale;
+  } else if (focusedItem && isCompact) {
+    camScale = 1.08;
+    camY = -195;
   }
 
   const activeChapterIdx =
@@ -409,19 +452,19 @@ export function MosslineHero() {
                 draggable={false}
               />
 
-              {/* Soft Spotlight Dimming when an ingredient is clicked (no hard green circle ring) */}
+              {/* Soft Spotlight Dimming when an ingredient is clicked (desktop, no hard green circle ring) */}
               {focusedItem && (
                 <div
-                  className="hidden md:block absolute inset-0 pointer-events-none transition-opacity duration-500"
+                  className="hidden lg:block absolute inset-0 pointer-events-none transition-opacity duration-500"
                   style={{
                     background: `radial-gradient(circle at ${focusedItem.xPct}% ${focusedItem.yPct}%, transparent 0%, transparent ${focusedItem.spotlightRadius}, rgba(17, 34, 25, 0.28) 32%, transparent 56%)`,
                   }}
                 />
               )}
 
-              {/* STAGE 3 Interactive Hotspots (locked to 16:9 bowl, tooltips open ABOVE pins -> zero collision) */}
+              {/* STAGE 3 Interactive Hotspots (desktop >= 1024px so mobile/tablet stay unobstructed) */}
               <div
-                className="hidden md:block absolute inset-0 transition-opacity duration-300"
+                className="hidden lg:block absolute inset-0 transition-opacity duration-300"
                 style={{
                   opacity: stage3Op,
                   pointerEvents: stage3Op > 0.35 ? "auto" : "none",
@@ -539,26 +582,31 @@ export function MosslineHero() {
           </div>
         </div>
 
-        {/* STAGE 3: Left Editorial + Interactive Ingredient Selector (Bowl is shifted RIGHT -> zero overlap) */}
+        {/* STAGE 3: Editorial + Interactive Ingredient Selector (bottom stack on mobile/tablet, left on desktop) */}
         <div
-          className="absolute inset-0 z-20 pointer-events-none flex items-center justify-start px-5 sm:px-10 max-w-7xl mx-auto"
+          className="absolute inset-0 z-20 pointer-events-none flex items-end lg:items-center justify-center lg:justify-start pb-6 sm:pb-10 lg:pb-0 px-4 sm:px-8 lg:px-10 max-w-7xl mx-auto"
           style={{
             opacity: stage3Op,
             transform: `translate3d(0, ${(1 - stage3Op) * 22}px, 0)`,
             pointerEvents: stage3Op > 0.35 ? "auto" : "none",
           }}
         >
-          <div className="w-full max-w-md space-y-4">
-            <div className="space-y-2">
-              <p className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
+          <div className="w-full max-w-md space-y-3 sm:space-y-4">
+            <div className="space-y-1.5 sm:space-y-2 bg-white/82 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none rounded-2xl p-3.5 sm:p-4 lg:p-0 border border-[#DCE8DF]/80 lg:border-0">
+              <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 [ 01 · Analisis Komposisi Piring ]
               </p>
-              <h2 className="font-editorial text-3xl sm:text-4xl text-[#112219] leading-tight">
+              <h2 className="font-editorial text-2xl sm:text-3xl lg:text-4xl text-[#112219] leading-tight">
                 Kenali kalori, makro, dan sumber gizi dari setiap bahan
               </h2>
               <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">
-                Pilih bahan di bawah atau klik titik hijau pada mangkuk di kanan untuk melihat
-                rincian nilai gizi berbasis TKPI Kemenkes &amp; USDA.
+                <span className="lg:hidden">
+                  Pilih bahan di bawah untuk melihat rincian nilai gizi berbasis TKPI Kemenkes &amp; USDA.
+                </span>
+                <span className="hidden lg:inline">
+                  Pilih bahan di bawah atau klik titik hijau pada mangkuk di kanan untuk melihat
+                  rincian nilai gizi berbasis TKPI Kemenkes &amp; USDA.
+                </span>
               </p>
             </div>
 
@@ -596,7 +644,7 @@ export function MosslineHero() {
                               : "bg-[#15803D]"
                           }`}
                         />
-                        <span className="text-xs font-semibold text-[#112219] truncate">
+                        <span className="text-xs font-semibold text-[#112219] leading-snug">
                           {spot.title}
                         </span>
                       </div>
@@ -641,15 +689,15 @@ export function MosslineHero() {
           </div>
         </div>
 
-        {/* STAGE 4: Right Panel WHO Sugar, Sodium & Hydration Guard (Bowl is shifted LEFT) */}
+        {/* STAGE 4: WHO Sugar, Sodium & Hydration Guard (bottom stack on mobile/tablet, right on desktop) */}
         <div
-          className="absolute inset-0 z-20 pointer-events-none flex items-center justify-end px-5 sm:px-10 max-w-7xl mx-auto"
+          className="absolute inset-0 z-20 pointer-events-none flex items-end lg:items-center justify-center lg:justify-end pb-7 sm:pb-10 lg:pb-0 px-4 sm:px-8 lg:px-10 max-w-7xl mx-auto"
           style={{
             opacity: stage4Op,
             transform: `translate3d(0, ${(1 - stage4Op) * 24}px, 0)`,
           }}
         >
-          <div className="w-full max-w-md glass-card rounded-[24px] p-6 space-y-4 shadow-xl">
+          <div className="w-full max-w-md glass-card bg-white/90 lg:bg-transparent rounded-[24px] p-5 sm:p-6 space-y-3.5 sm:space-y-4 shadow-xl">
             <div className="space-y-1.5">
               <p className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 [ 02 · Pagar Batas Harian WHO ]
@@ -714,14 +762,14 @@ export function MosslineHero() {
 
         {/* STAGE 5: Orbiting Technical Ecosystem Modules Around Center Bowl */}
         <div
-          className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between pt-20 sm:pt-24 pb-10 px-5 sm:px-10 max-w-7xl mx-auto"
+          className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between pt-20 sm:pt-24 pb-6 sm:pb-10 px-4 sm:px-8 lg:px-10 max-w-7xl mx-auto"
           style={{
             opacity: stage5Op,
             transform: `translate3d(0, ${(1 - stage5Op) * 20}px, 0)`,
           }}
         >
-          <div className="text-center max-w-2xl mx-auto space-y-1.5">
-            <p className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
+          <div className="text-center max-w-2xl mx-auto space-y-1 sm:space-y-1.5">
+            <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
               [ 03 · Ekosistem Pencatatan Otomatis ]
             </p>
             <h2 className="font-editorial text-2xl sm:text-4xl text-[#112219] leading-tight">
@@ -729,7 +777,7 @@ export function MosslineHero() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 max-w-5xl mx-auto w-full">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3.5 max-w-5xl mx-auto w-full">
             {[
               {
                 icon: Camera,
@@ -772,16 +820,16 @@ export function MosslineHero() {
           </div>
         </div>
 
-        {/* STAGE 6: Right Frosted Neraca Gizi Harian Card (Bowl settles LEFT) */}
+        {/* STAGE 6: Frosted Neraca Gizi Harian Card (bottom stack on mobile/tablet, right on desktop) */}
         <div
-          className="absolute inset-0 z-20 pointer-events-none flex items-center justify-end px-5 sm:px-10 max-w-7xl mx-auto"
+          className="absolute inset-0 z-20 pointer-events-none flex items-end lg:items-center justify-center lg:justify-end pb-7 sm:pb-10 lg:pb-0 px-4 sm:px-8 lg:px-10 max-w-7xl mx-auto"
           style={{
             opacity: stage6Op,
             transform: `translate3d(0, ${(1 - stage6Op) * 24}px, 0)`,
             pointerEvents: stage6Op > 0.35 ? "auto" : "none",
           }}
         >
-          <div className="w-full max-w-md glass-card rounded-[24px] p-6 space-y-4 shadow-xl">
+          <div className="w-full max-w-md glass-card bg-white/90 lg:bg-transparent rounded-[24px] p-5 sm:p-6 space-y-3.5 sm:space-y-4 shadow-xl">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 04 · Neraca Gizi Harian
@@ -837,14 +885,14 @@ export function MosslineHero() {
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <Link
                 href="/login?next=/onboarding"
-                className="flex-1 min-h-[44px] px-4 rounded-full bg-[#15803D] text-white text-xs sm:text-sm font-semibold hover:bg-[#166534] transition-colors shadow-[0_8px_22px_rgba(21,128,61,0.28)] inline-flex items-center justify-center gap-2"
+                className="flex-1 min-h-[44px] px-4 rounded-full bg-[#15803D] text-white text-xs sm:text-sm font-semibold hover:bg-[#166534] transition-colors shadow-[0_8px_22px_rgba(21,128,61,0.28)] inline-flex items-center justify-center gap-2 whitespace-nowrap"
               >
                 <span>Daftar Sekarang</span>
-                <ArrowRight size={14} />
+                <ArrowRight size={14} className="shrink-0" />
               </Link>
               <Link
                 href="/app"
-                className="min-h-[44px] px-4 rounded-full bg-white/90 border border-[#CFE0D4] text-[#112219] text-xs sm:text-sm font-semibold hover:bg-white transition-colors inline-flex items-center justify-center"
+                className="min-h-[44px] px-4 rounded-full bg-white/90 border border-[#CFE0D4] text-[#112219] text-xs sm:text-sm font-semibold hover:bg-white transition-colors inline-flex items-center justify-center whitespace-nowrap"
               >
                 <span>Buka Dashboard</span>
               </Link>
