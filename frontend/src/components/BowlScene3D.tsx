@@ -14,11 +14,11 @@ type CameraPreset = {
 };
 
 const POV_PRESETS: Record<BowlIngredientId | "idle" | "hero", CameraPreset> = {
-  hero: { pos: [0.0, 2.25, 3.65], target: [0.0, 0.22, 0.0] },
-  idle: { pos: [0.25, 2.55, 3.25], target: [0.0, 0.34, 0.0] },
-  ayam: { pos: [-2.15, 1.48, 1.55], target: [-0.34, 0.62, 0.06] },
-  alpukat: { pos: [1.75, 2.45, -1.65], target: [0.28, 0.64, -0.34] },
-  telur: { pos: [0.55, 1.38, 2.22], target: [0.16, 0.58, 0.30] },
+  hero: { pos: [0.0, 2.55, 3.65], target: [0.0, 0.28, 0.0] },
+  idle: { pos: [0.25, 2.75, 3.25], target: [0.0, 0.38, 0.0] },
+  ayam: { pos: [-2.15, 1.58, 1.55], target: [-0.34, 0.70, 0.06] },
+  alpukat: { pos: [1.75, 2.55, -1.65], target: [0.28, 0.72, -0.34] },
+  telur: { pos: [0.55, 1.48, 2.22], target: [0.16, 0.66, 0.30] },
 };
 
 function mapMeshToIngredient(name: string): BowlIngredientId | null {
@@ -103,17 +103,18 @@ export function BowlScene3D({
     renderer.setSize(container.clientWidth || 640, container.clientHeight || 420);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = 0.88;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
 
-    // Soft studio environment reflection for realistic ceramic & egg gloss
+    // Soft studio environment reflection (controlled intensity so colors stay rich)
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
+    scene.environmentIntensity = 0.42;
 
     const camera = new THREE.PerspectiveCamera(
       34,
@@ -143,11 +144,11 @@ export function BowlScene3D({
     controls.addEventListener("start", onControlStart);
     controls.addEventListener("end", onControlEnd);
 
-    // Balanced daylight-sage lighting
-    const hemiLight = new THREE.HemisphereLight(0xf8fcf8, 0xc7d9cb, 0.95);
+    // Balanced daylight-sage lighting (prevents highlight blowout)
+    const hemiLight = new THREE.HemisphereLight(0xf6fbf7, 0x9ab09e, 0.55);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf0, 1.85);
+    const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.45);
     keyLight.position.set(4.0, 6.5, 4.2);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -162,7 +163,7 @@ export function BowlScene3D({
     keyLight.shadow.camera.bottom = -d;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xd9f2e1, 0.75);
+    const rimLight = new THREE.DirectionalLight(0xcfead8, 0.48);
     rimLight.position.set(-4.2, 3.0, -3.5);
     scene.add(rimLight);
 
@@ -183,7 +184,7 @@ export function BowlScene3D({
 
     const loader = new GLTFLoader();
     loader.load(
-      "/models/mbg-bowl.glb",
+      "/models/mbg-bowl.glb?v=2",
       (gltf) => {
         if (disposed) return;
         const model = gltf.scene;

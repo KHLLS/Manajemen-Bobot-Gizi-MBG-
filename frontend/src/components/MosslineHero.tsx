@@ -285,8 +285,8 @@ export function MosslineHero() {
     if (progress < 0.16) {
       const t = smoothstep(0.0, 0.16, progress);
       camX = 0;
-      camY = lerp(48, 16, t);
-      camScale = lerp(0.96, 1.0, t);
+      camY = lerp(22, 8, t);
+      camScale = lerp(0.92, 1.0, t);
     } else if (progress < 0.35) {
       const t = smoothstep(0.24, 0.35, progress);
       camX = lerp(0, 17, t);
