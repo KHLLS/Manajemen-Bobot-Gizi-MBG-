@@ -489,13 +489,7 @@ export function MosslineHero() {
             transform: `translate3d(0, ${-progress * 90}px, 0)`,
           }}
         >
-          <div className="text-center max-w-4xl mx-auto">
-            <div className="overflow-hidden inline-block mb-3">
-              <span className="mbg-hero-rise inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 backdrop-blur-md border border-[#CFE0D4] text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
-                Manajemen Bobot &amp; Gizi
-              </span>
-            </div>
+          <div className="text-center max-w-4xl mx-auto pt-2 sm:pt-4">
             <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[66px] font-normal tracking-[-0.03em] leading-[1.03] text-[#112219]">
               <span className="block overflow-hidden">
                 <span className="block mbg-hero-rise">
