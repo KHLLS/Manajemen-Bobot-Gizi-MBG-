@@ -335,128 +335,40 @@ export function MosslineHero() {
       ref={containerRef}
       className="relative h-[620vh] scroll-mt-24"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-gradient-to-b from-[#F4FAF5] via-[#EBF5ED] to-[#DFEDE2]">
-        {/* SCHOOL CLASSROOM DAYLIGHT ARCHITECTURE (Far Parallax Layer) */}
+      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#EBF4EC]">
+        {/* REAL COLORFUL SUNLIT INDONESIAN CLASSROOM BACKGROUND (Parallax Depth-of-Field) */}
         <div
-          className="absolute inset-0 pointer-events-none will-change-transform opacity-75"
+          className="absolute inset-0 pointer-events-none will-change-transform"
           style={{
-            transform: `translate3d(${-progress * 42}px, ${-progress * 18}px, 0)`,
+            transform: `translate3d(${(0.5 - progress) * 28}px, ${-progress * 24}px, 0) scale(${1.06 + progress * 0.07})`,
           }}
         >
-          <svg
-            viewBox="0 0 1440 900"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="w-full h-full object-cover"
-            preserveAspectRatio="xMidYMid slice"
+          <img
+            src="/images/mbg-classroom-bg.jpg"
+            alt=""
             aria-hidden="true"
-          >
-            {/* Subtle warm morning sunbeams streaming through classroom windows */}
-            <polygon points="110,0 440,0 760,900 320,900" fill="url(#mbg-sunbeam)" />
-            <polygon points="560,0 880,0 1220,900 800,900" fill="url(#mbg-sunbeam)" opacity="0.65" />
-
-            {/* Soft architectural classroom window mullions on left & right */}
-            <g stroke="#BBD4C2" strokeOpacity="0.42" strokeWidth="2">
-              <rect x="76" y="70" width="380" height="440" rx="10" fill="#FFFFFF" fillOpacity="0.22" />
-              <line x1="266" y1="70" x2="266" y2="510" />
-              <line x1="76" y1="290" x2="456" y2="290" />
-
-              <rect x="984" y="70" width="380" height="440" rx="10" fill="#FFFFFF" fillOpacity="0.22" />
-              <line x1="1174" y1="70" x2="1174" y2="510" />
-              <line x1="984" y1="290" x2="1364" y2="290" />
-            </g>
-
-            {/* Soft distant classroom chalkboard / wall panel silhouette */}
-            <rect
-              x="510"
-              y="128"
-              width="420"
-              height="220"
-              rx="14"
-              fill="#15803D"
-              fillOpacity="0.045"
-              stroke="#15803D"
-              strokeOpacity="0.09"
-              strokeWidth="1.5"
-            />
-            <line x1="510" y1="358" x2="930" y2="358" stroke="#15803D" strokeOpacity="0.12" strokeWidth="4" strokeLinecap="round" />
-
-            {/* Subtle school wall wainscot horizon line */}
-            <line x1="0" y1="560" x2="1440" y2="560" stroke="#C5DCCB" strokeOpacity="0.45" strokeWidth="1.5" />
-
-            <defs>
-              <linearGradient id="mbg-sunbeam" x1="0" y1="0" x2="0.4" y2="1">
-                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.58" />
-                <stop offset="65%" stopColor="#F5FAF6" stopOpacity="0.18" />
-                <stop offset="100%" stopColor="#E2EFE5" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-          </svg>
+            draggable={false}
+            className="w-full h-full object-cover object-center blur-[2px] saturate-[1.06] select-none"
+          />
         </div>
 
-        {/* SCHOOLYARD SKY CLOUDS & TREE FOLIAGE OUTSIDE WINDOW (Mid Parallax Layer) */}
+        {/* Soft Sage-Cream Daylight Veil (keeps classroom vivid & warm while preserving MBG palette + sharp text contrast) */}
         <div
-          className="absolute inset-x-0 top-0 h-[55vh] pointer-events-none will-change-transform"
+          className="absolute inset-0 pointer-events-none"
           style={{
-            transform: `translate3d(${-progress * 85}px, ${-progress * 28}px, 0)`,
+            background:
+              "linear-gradient(180deg, rgba(244,250,245,0.68) 0%, rgba(238,247,240,0.34) 44%, rgba(229,242,232,0.52) 100%)",
           }}
-        >
-          <div className="relative w-full h-full mbg-cloud-slow opacity-75">
-            <svg
-              viewBox="0 0 1440 360"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="w-full h-full object-cover"
-              aria-hidden="true"
-            >
-              {/* Soft clouds drifting outside classroom window */}
-              <g filter="url(#mbg-school-blur)">
-                <ellipse cx="220" cy="140" rx="165" ry="44" fill="#FFFFFF" fillOpacity="0.82" />
-                <ellipse cx="1180" cy="126" rx="190" ry="48" fill="#FFFFFF" fillOpacity="0.80" />
-                <ellipse cx="720" cy="76" rx="220" ry="40" fill="#FFFFFF" fillOpacity="0.48" />
-                {/* Soft sage schoolyard tree canopy silhouettes at upper corners */}
-                <circle cx="95" cy="210" r="78" fill="#15803D" fillOpacity="0.065" />
-                <circle cx="165" cy="245" r="62" fill="#16A34A" fillOpacity="0.055" />
-                <circle cx="1340" cy="195" r="84" fill="#15803D" fillOpacity="0.065" />
-                <circle cx="1270" cy="240" r="58" fill="#16A34A" fillOpacity="0.055" />
-              </g>
-              <defs>
-                <filter id="mbg-school-blur" x="-80" y="-40" width="1600" height="440" filterUnits="userSpaceOnUse">
-                  <feGaussianBlur stdDeviation="20" />
-                </filter>
-              </defs>
-            </svg>
-          </div>
-        </div>
+        />
 
-        {/* Lower Soft Daylight Floor Mist (Foreground Parallax) */}
+        {/* Warm Morning Sunlight Glow Streaming From Left Classroom Windows */}
         <div
-          className="absolute inset-x-0 bottom-0 h-[36vh] pointer-events-none will-change-transform"
+          className="absolute inset-0 pointer-events-none mbg-mist-drift opacity-75"
           style={{
-            transform: `translate3d(${progress * 90}px, ${progress * 14}px, 0)`,
+            background:
+              "radial-gradient(50% 45% at 14% 26%, rgba(255,252,235,0.45) 0%, transparent 70%), radial-gradient(45% 35% at 52% 16%, rgba(255,255,255,0.42) 0%, transparent 72%)",
           }}
-        >
-          <div className="relative w-full h-full mbg-cloud-fast opacity-70">
-            <svg
-              viewBox="0 0 1440 280"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              className="w-full h-full object-cover"
-              aria-hidden="true"
-            >
-              <g filter="url(#mbg-floor-blur)">
-                <ellipse cx="240" cy="215" rx="260" ry="58" fill="#FFFFFF" fillOpacity="0.65" />
-                <ellipse cx="760" cy="240" rx="340" ry="62" fill="#FFFFFF" fillOpacity="0.58" />
-                <ellipse cx="1260" cy="210" rx="260" ry="58" fill="#FFFFFF" fillOpacity="0.65" />
-              </g>
-              <defs>
-                <filter id="mbg-floor-blur" x="-120" y="60" width="1680" height="280" filterUnits="userSpaceOnUse">
-                  <feGaussianBlur stdDeviation="28" />
-                </filter>
-              </defs>
-            </svg>
-          </div>
-        </div>
+        />
 
         {/* Full-Bleed Interactive 3D Ompreng MBG Stage (Blender GLB + Scroll Hinged Lid + Orbit 360°) */}
         <div className="absolute inset-0 z-10 w-full h-full pointer-events-auto">
@@ -547,11 +459,11 @@ export function MosslineHero() {
             className="w-full max-w-md space-y-3"
             style={{ pointerEvents: stage3Op > 0.35 ? "auto" : "none" }}
           >
-            <div className="space-y-1.5 bg-white/85 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none rounded-2xl p-3.5 sm:p-4 lg:p-0 border border-[#DCE8DF]/80 lg:border-0">
+            <div className="space-y-1.5 bg-white/85 backdrop-blur-md rounded-2xl p-4 border border-white/90 shadow-sm">
               <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 [ 01 · Analisis Komposisi Ompreng ]
               </p>
-              <h2 className="font-editorial text-2xl sm:text-3xl lg:text-4xl text-[#112219] leading-tight">
+              <h2 className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight">
                 Kenali kalori, makro, dan sumber gizi di tiap sekat
               </h2>
               <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">

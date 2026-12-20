@@ -14,14 +14,14 @@ type CameraPreset = {
 };
 
 const POV_PRESETS: Record<BowlIngredientId | "idle" | "hero", CameraPreset> = {
-  hero: { pos: [0.18, 2.35, 4.35], target: [0.12, 0.18, 0.0] },
-  idle: { pos: [0.16, 3.05, 3.80], target: [0.05, 0.26, -0.06] },
-  ayam: { pos: [-2.20, 1.36, 1.56], target: [-0.75, 0.16, 0.33] },
-  nasi: { pos: [0.48, 1.48, 2.02], target: [0.22, 0.20, 0.33] },
-  tempe_telur: { pos: [-1.82, 1.92, 0.86], target: [-0.82, 0.16, -0.37] },
-  sayur: { pos: [-0.08, 2.12, 1.08], target: [-0.18, 0.18, -0.37] },
-  buah: { pos: [1.62, 1.90, 0.88], target: [0.46, 0.16, -0.37] },
-  susu: { pos: [2.62, 1.24, 1.38], target: [1.24, 0.42, -0.16] },
+  hero: { pos: [0.16, 2.55, 4.15], target: [0.10, 0.16, 0.0] },
+  idle: { pos: [0.14, 3.75, 3.15], target: [0.02, 0.14, -0.02] },
+  ayam: { pos: [-2.10, 1.82, 1.48], target: [-0.75, 0.16, 0.33] },
+  nasi: { pos: [0.46, 1.88, 1.92], target: [0.22, 0.20, 0.33] },
+  tempe_telur: { pos: [-1.72, 2.15, 0.86], target: [-0.82, 0.16, -0.37] },
+  sayur: { pos: [-0.08, 2.28, 1.05], target: [-0.18, 0.18, -0.37] },
+  buah: { pos: [1.56, 2.12, 0.88], target: [0.46, 0.16, -0.37] },
+  susu: { pos: [2.58, 1.38, 1.42], target: [1.24, 0.42, -0.16] },
 };
 
 function mapMeshToIngredient(name: string): BowlIngredientId | null {
