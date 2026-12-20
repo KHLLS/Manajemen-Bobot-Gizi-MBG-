@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-export type BowlIngredientId = "ayam" | "alpukat" | "telur" | "tomat";
+export type BowlIngredientId = "ayam" | "nasi" | "tempe_telur" | "sayur" | "buah" | "susu";
 
 type CameraPreset = {
   pos: [number, number, number];
@@ -14,20 +14,24 @@ type CameraPreset = {
 };
 
 const POV_PRESETS: Record<BowlIngredientId | "idle" | "hero", CameraPreset> = {
-  hero: { pos: [0.0, 2.55, 3.55], target: [0.0, 0.34, 0.0] },
-  idle: { pos: [0.22, 2.75, 3.25], target: [0.0, 0.42, 0.0] },
-  ayam: { pos: [-2.15, 1.68, 1.48], target: [-0.42, 0.78, -0.04] },
-  alpukat: { pos: [1.75, 2.52, -1.55], target: [0.35, 0.80, -0.28] },
-  telur: { pos: [0.45, 1.56, 2.18], target: [0.18, 0.74, 0.32] },
-  tomat: { pos: [1.95, 1.58, 1.42], target: [0.56, 0.72, 0.24] },
+  hero: { pos: [0.18, 2.35, 4.35], target: [0.12, 0.18, 0.0] },
+  idle: { pos: [0.16, 3.05, 3.80], target: [0.05, 0.26, -0.06] },
+  ayam: { pos: [-2.20, 1.36, 1.56], target: [-0.75, 0.16, 0.33] },
+  nasi: { pos: [0.48, 1.48, 2.02], target: [0.22, 0.20, 0.33] },
+  tempe_telur: { pos: [-1.82, 1.92, 0.86], target: [-0.82, 0.16, -0.37] },
+  sayur: { pos: [-0.08, 2.12, 1.08], target: [-0.18, 0.18, -0.37] },
+  buah: { pos: [1.62, 1.90, 0.88], target: [0.46, 0.16, -0.37] },
+  susu: { pos: [2.62, 1.24, 1.38], target: [1.24, 0.42, -0.16] },
 };
 
 function mapMeshToIngredient(name: string): BowlIngredientId | null {
   const n = name.toLowerCase();
   if (n.includes("ayam")) return "ayam";
-  if (n.includes("alpukat")) return "alpukat";
-  if (n.includes("telur") || n.includes("nasi")) return "telur";
-  if (n.includes("tomat")) return "tomat";
+  if (n.includes("nasi")) return "nasi";
+  if (n.includes("tempe")) return "tempe_telur";
+  if (n.includes("sayur")) return "sayur";
+  if (n.includes("buah")) return "buah";
+  if (n.includes("susu")) return "susu";
   return null;
 }
 
@@ -35,11 +39,13 @@ type BowlScene3DProps = {
   focusedSpot: BowlIngredientId | null;
   activeStage: number;
   interactive: boolean;
-  /** Fraction of viewport width to shift bowl center (-0.2 left, +0.2 right) */
+  /** 0 = lid closed at opening, 1 = lid hinged fully open (~98 deg) */
+  lidOpenAmount?: number;
+  /** Fraction of viewport width to shift scene center (-0.2 left, +0.2 right) */
   viewOffsetX?: number;
-  /** Fraction of viewport height to shift bowl center (-0.2 up, +0.2 down) */
+  /** Fraction of viewport height to shift scene center (-0.2 up, +0.2 down) */
   viewOffsetY?: number;
-  /** Camera distance multiplier (1 = default, >1 = slightly smaller) */
+  /** Scale multiplier per stage/viewport */
   zoomScale?: number;
   onSelectIngredient: (id: BowlIngredientId) => void;
   className?: string;
@@ -49,6 +55,7 @@ export function BowlScene3D({
   focusedSpot,
   activeStage,
   interactive,
+  lidOpenAmount = 0,
   viewOffsetX = 0,
   viewOffsetY = 0,
   zoomScale = 1,
@@ -59,11 +66,11 @@ export function BowlScene3D({
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  // Refs synced with React props so the animation loop never re-creates the WebGL context
   const focusedRef = useRef<BowlIngredientId | null>(focusedSpot);
   const stageRef = useRef<number>(activeStage);
   const interactiveRef = useRef<boolean>(interactive);
   const onSelectRef = useRef(onSelectIngredient);
+  const lidTargetRef = useRef(lidOpenAmount);
   const viewOffsetTargetRef = useRef({ x: viewOffsetX, y: viewOffsetY });
   const viewOffsetCurrentRef = useRef({ x: viewOffsetX, y: viewOffsetY });
   const zoomScaleRef = useRef(zoomScale);
@@ -82,6 +89,10 @@ export function BowlScene3D({
   }, [interactive]);
 
   useEffect(() => {
+    lidTargetRef.current = lidOpenAmount;
+  }, [lidOpenAmount]);
+
+  useEffect(() => {
     viewOffsetTargetRef.current.x = viewOffsetX;
     viewOffsetTargetRef.current.y = viewOffsetY;
     zoomScaleRef.current = zoomScale;
@@ -92,7 +103,7 @@ export function BowlScene3D({
     stageRef.current = activeStage;
     const nextKey: BowlIngredientId | "idle" | "hero" = focusedSpot
       ? focusedSpot
-      : activeStage === 2
+      : activeStage >= 2
       ? "idle"
       : "hero";
     if (nextKey !== presetKeyRef.current) {
@@ -123,24 +134,24 @@ export function BowlScene3D({
     renderer.setSize(container.clientWidth || 640, container.clientHeight || 420);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.88;
+    renderer.toneMappingExposure = 0.94;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
 
-    // Soft studio environment reflection (controlled intensity so colors stay rich)
+    // Crisp studio environment reflection for realistic brushed SUS 304 stainless steel
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.42;
+    scene.environmentIntensity = 0.72;
 
     const camera = new THREE.PerspectiveCamera(
       34,
       (container.clientWidth || 640) / Math.max(1, container.clientHeight || 420),
       0.1,
-      40
+      45
     );
     camera.position.set(...POV_PRESETS.hero.pos);
 
@@ -149,7 +160,7 @@ export function BowlScene3D({
     controls.dampingFactor = 0.065;
     controls.enablePan = false;
     controls.enableZoom = false;
-    controls.minPolarAngle = 0.25;
+    controls.minPolarAngle = 0.22;
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
     controls.target.set(...POV_PRESETS.hero.target);
     controls.update();
@@ -164,62 +175,67 @@ export function BowlScene3D({
     controls.addEventListener("start", onControlStart);
     controls.addEventListener("end", onControlEnd);
 
-    // Balanced daylight-sage lighting (prevents highlight blowout)
-    const hemiLight = new THREE.HemisphereLight(0xf6fbf7, 0x9ab09e, 0.55);
+    // Warm sunlit classroom lighting
+    const hemiLight = new THREE.HemisphereLight(0xfafdf8, 0xb8ccb9, 0.65);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.45);
-    keyLight.position.set(4.0, 6.5, 4.2);
+    const keyLight = new THREE.DirectionalLight(0xfff4de, 1.55);
+    keyLight.position.set(4.5, 6.8, 4.4);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.radius = 4;
     keyLight.shadow.bias = -0.0004;
     keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 16;
-    const d = 2.6;
+    keyLight.shadow.camera.far = 18;
+    const d = 3.2;
     keyLight.shadow.camera.left = -d;
     keyLight.shadow.camera.right = d;
     keyLight.shadow.camera.top = d;
     keyLight.shadow.camera.bottom = -d;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xcfead8, 0.48);
-    rimLight.position.set(-4.2, 3.0, -3.5);
+    const rimLight = new THREE.DirectionalLight(0xd6f0de, 0.55);
+    rimLight.position.set(-4.5, 3.4, -3.5);
     scene.add(rimLight);
 
-    // Soft floating shadow catcher underneath the sage stone
+    // Soft floating shadow catcher underneath the floating oak school desk
     const shadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(6, 6),
+      new THREE.PlaneGeometry(8, 8),
       new THREE.ShadowMaterial({ opacity: 0.14 })
     );
     shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = -0.62;
+    shadowPlane.position.y = -0.34;
     shadowPlane.receiveShadow = true;
     scene.add(shadowPlane);
 
     const ingredientMeshes: { mesh: THREE.Mesh; id: BowlIngredientId; baseY: number }[] = [];
     const clickableMeshes: THREE.Object3D[] = [];
     let rootGroup: THREE.Object3D | null = null;
+    let lidObject: THREE.Object3D | null = null;
     let disposed = false;
 
     const loader = new GLTFLoader();
     loader.load(
-      "/models/mbg-bowl.glb?v=4",
+      "/models/mbg-ompreng.glb?v=1",
       (gltf) => {
         if (disposed) return;
         const model = gltf.scene;
         model.traverse((child) => {
+          const cname = (child.name || "").toLowerCase();
+          if (cname === "ompreng_lid" || cname.startsWith("ompreng_lid")) {
+            if (!lidObject) lidObject = child;
+          }
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
             mesh.castShadow = true;
             mesh.receiveShadow = true;
-            // Clone materials per mesh so highlight emissive tweaks never bleed across objects
             if (Array.isArray(mesh.material)) {
               mesh.material = mesh.material.map((m) => m.clone());
             } else if (mesh.material) {
               mesh.material = mesh.material.clone();
             }
-            const ingId = mapMeshToIngredient(mesh.name) || mapMeshToIngredient(mesh.parent?.name || "");
+            const ingId =
+              mapMeshToIngredient(mesh.name) || mapMeshToIngredient(mesh.parent?.name || "");
             if (ingId) {
               ingredientMeshes.push({ mesh, id: ingId, baseY: mesh.position.y });
               clickableMeshes.push(mesh);
@@ -236,7 +252,6 @@ export function BowlScene3D({
       }
     );
 
-    // Pointer raycasting for clicking & hovering food directly on the 3D bowl
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let downX = 0;
@@ -297,17 +312,17 @@ export function BowlScene3D({
     const ro = new ResizeObserver(onResize);
     ro.observe(container);
 
-    // Smooth animation loop
     let rafId = 0;
     const clock = new THREE.Clock();
     const highlightColor = new THREE.Color(0x1f8a4c);
     const blackColor = new THREE.Color(0x000000);
+    let currentLidOpen = 0;
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
 
-      // Smoothly update full-bleed camera view offset so bowl glides without any box clipping
+      // Smoothly update full-bleed camera projection offset
       const curOff = viewOffsetCurrentRef.current;
       const tgtOff = viewOffsetTargetRef.current;
       curOff.x = THREE.MathUtils.lerp(curOff.x, tgtOff.x, 0.12);
@@ -321,15 +336,20 @@ export function BowlScene3D({
         canvasH
       );
 
-      // Gentle scale adjustment per stage/viewport without cropping
       if (rootGroup) {
         const s = THREE.MathUtils.lerp(rootGroup.scale.x, zoomScaleRef.current, 0.12);
         rootGroup.scale.setScalar(s);
       }
 
+      // Smooth scroll-driven stainless lid hinge animation (0 -> -98 deg upward)
+      if (lidObject) {
+        currentLidOpen = THREE.MathUtils.lerp(currentLidOpen, lidTargetRef.current, 0.10);
+        lidObject.rotation.x = -currentLidOpen * ((98 * Math.PI) / 180);
+      }
+
       if (needsTweenRef.current && !userDraggingRef.current) {
-        camera.position.lerp(goalPosRef.current, 0.08);
-        controls.target.lerp(goalTargetRef.current, 0.08);
+        camera.position.lerp(goalPosRef.current, 0.085);
+        controls.target.lerp(goalTargetRef.current, 0.085);
         if (
           camera.position.distanceTo(goalPosRef.current) < 0.015 &&
           controls.target.distanceTo(goalTargetRef.current) < 0.015
@@ -338,18 +358,18 @@ export function BowlScene3D({
         }
       }
 
-      // Gentle alive bob when idle
+      // Gentle floating diorama bob when idle
       if (rootGroup && !focusedRef.current) {
-        rootGroup.position.y = Math.sin(elapsed * 1.1) * 0.025;
+        rootGroup.position.y = Math.sin(elapsed * 1.05) * 0.022;
       } else if (rootGroup) {
         rootGroup.position.y = THREE.MathUtils.lerp(rootGroup.position.y, 0, 0.1);
       }
 
-      // Subtle tactile highlight: gentle lift + warm emerald sheen (zero hard outline circles)
+      // Subtle tactile highlight on the selected food compartment or milk carton
       const activeId = focusedRef.current;
       for (const item of ingredientMeshes) {
         const isSelected = activeId !== null && item.id === activeId;
-        const targetY = isSelected ? item.baseY + 0.05 : item.baseY;
+        const targetY = isSelected ? item.baseY + 0.055 : item.baseY;
         item.mesh.position.y = THREE.MathUtils.lerp(item.mesh.position.y, targetY, 0.12);
 
         const mats = Array.isArray(item.mesh.material)
@@ -362,7 +382,7 @@ export function BowlScene3D({
           std.emissive.lerp(targetEmissive, 0.12);
           std.emissiveIntensity = THREE.MathUtils.lerp(
             std.emissiveIntensity ?? 0,
-            isSelected ? 0.18 : 0.0,
+            isSelected ? 0.22 : 0.0,
             0.12
           );
         }
@@ -396,7 +416,7 @@ export function BowlScene3D({
     return (
       <img
         src="/images/mbg-hero-floating.jpg"
-        alt="Mangkuk gizi seimbang MBG"
+        alt="Ompreng gizi seimbang MBG"
         className={`w-full h-full object-contain select-none ${className}`}
         draggable={false}
       />
@@ -409,7 +429,7 @@ export function BowlScene3D({
       className={`relative w-full h-full touch-pan-y select-none transition-opacity duration-500 ${
         loaded ? "opacity-100" : "opacity-0"
       } ${className}`}
-      aria-label="Model 3D mangkuk gizi MBG interaktif. Geser untuk memutar 360 derajat atau klik bahan makanan."
+      aria-label="Model 3D ompreng gizi MBG di atas meja sekolah. Geser untuk memutar 360 derajat atau klik sekat makanan."
     />
   );
 }

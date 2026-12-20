@@ -22,137 +22,118 @@ const BowlScene3D = dynamic(
   { ssr: false }
 );
 
-type Hotspot = {
+type OmprengItem = {
   id: BowlIngredientId;
-  /** Percentage inside the 16:9 image frame */
-  xPct: number;
-  yPct: number;
-  /** Camera offset, zoom & 3D POV angle when this ingredient is clicked */
-  focusDx: number;
-  focusDy: number;
-  focusScale: number;
-  povRotateX: number;
-  povRotateY: number;
-  povRotateZ: number;
+  sekat: string;
   povLabel: string;
-  /** Clickable food region overlaid directly on the bowl image */
-  hitZone: { left: string; top: string; width: string; height: string };
-  spotlightRadius: string;
   title: string;
   portion: string;
   metric: string;
-  detail: string;
   note: string;
   macros: { label: string; value: string }[];
 };
 
-const BOWL_HOTSPOTS: Hotspot[] = [
+const OMPRENG_ITEMS: OmprengItem[] = [
   {
     id: "ayam",
-    xPct: 41.5,
-    yPct: 37.5,
-    focusDx: 6,
-    focusDy: 42,
-    focusScale: 1.5,
-    povRotateX: 12,
-    povRotateY: -18,
-    povRotateZ: -3,
+    sekat: "Sekat Lauk",
     povLabel: "POV Samping Kiri",
-    hitZone: { left: "34%", top: "23%", width: "16%", height: "30%" },
-    spotlightRadius: "15%",
-    title: "Dada Ayam Panggang",
-    portion: "100 g matang · TKPI & USDA",
-    metric: "165 kkal · 31 g protein",
-    detail: "Per 100 g · Referensi TKPI & USDA",
-    note: "Protein padat rendah lemak jenuh untuk menjaga massa otot saat defisit kalori.",
+    title: "Ayam Panggang Bumbu",
+    portion: "100 g paha/dada · TKPI & USDA",
+    metric: "195 kkal · 26 g protein",
+    note: "Protein hewani utama berlemak terkendali untuk mendukung pertumbuhan dan pemulihan otot.",
     macros: [
-      { label: "Energi", value: "165 kkal" },
-      { label: "Protein", value: "31.0 g" },
-      { label: "Lemak", value: "3.6 g" },
-      { label: "Karbo", value: "0.0 g" },
-      { label: "Gula", value: "0.0 g" },
-      { label: "Natrium", value: "74 mg" },
+      { label: "Energi", value: "195 kkal" },
+      { label: "Protein", value: "26.0 g" },
+      { label: "Lemak", value: "9.2 g" },
+      { label: "Karbo", value: "1.8 g" },
+      { label: "Gula", value: "0.8 g" },
+      { label: "Natrium", value: "215 mg" },
     ],
   },
   {
-    id: "alpukat",
-    xPct: 59.5,
-    yPct: 36,
-    focusDx: -5,
-    focusDy: 46,
-    focusScale: 1.52,
-    povRotateX: 20,
-    povRotateY: 16,
-    povRotateZ: 4,
-    povLabel: "POV Atas Kanan",
-    hitZone: { left: "49%", top: "18%", width: "21%", height: "28%" },
-    spotlightRadius: "14%",
-    title: "Alpukat & Edamame",
-    portion: "60 g alpukat + 40 g edamame",
-    metric: "145 kkal · Lemak sehat",
-    detail: "Lemak baik & serat tinggi · TKPI",
-    note: "Lemak tak jenuh tunggal dan serat tinggi membantu kenyang lebih lama tanpa lonjakan gula.",
-    macros: [
-      { label: "Energi", value: "145 kkal" },
-      { label: "Protein", value: "5.8 g" },
-      { label: "Lemak", value: "10.8 g" },
-      { label: "Karbo", value: "8.6 g" },
-      { label: "Serat", value: "6.1 g" },
-      { label: "Natrium", value: "12 mg" },
-    ],
-  },
-  {
-    id: "telur",
-    xPct: 53.5,
-    yPct: 50,
-    focusDx: -1,
-    focusDy: -8,
-    focusScale: 1.52,
-    povRotateX: -12,
-    povRotateY: 8,
-    povRotateZ: -1.5,
+    id: "nasi",
+    sekat: "Sekat Pokok",
     povLabel: "POV Depan Dekat",
-    hitZone: { left: "37%", top: "42%", width: "26%", height: "26%" },
-    spotlightRadius: "14%",
-    title: "Telur Rebus & Nasi Putih",
-    portion: "1 butir telur + 100 g nasi putih",
-    metric: "208 kkal · 9.0 g protein",
-    detail: "Sumber energi utama, natrium rendah",
-    note: "Protein lengkap 6-7 g per butir telur dipadukan karbohidrat dari nasi putih yang mudah dicerna.",
+    title: "Nasi Putih & Bawang Goreng",
+    portion: "150 g matang · TKPI Kemenkes",
+    metric: "195 kkal · 42.3 g karbo",
+    note: "Sumber energi utama untuk fokus belajar dan aktivitas harian tanpa tambahan natrium berlebih.",
     macros: [
-      { label: "Energi", value: "208 kkal" },
-      { label: "Protein", value: "9.0 g" },
-      { label: "Lemak", value: "5.6 g" },
-      { label: "Karbo", value: "28.8 g" },
-      { label: "Gula", value: "0.7 g" },
-      { label: "Natrium", value: "63 mg" },
+      { label: "Energi", value: "195 kkal" },
+      { label: "Protein", value: "4.1 g" },
+      { label: "Lemak", value: "0.7 g" },
+      { label: "Karbo", value: "42.3 g" },
+      { label: "Gula", value: "0.2 g" },
+      { label: "Natrium", value: "6 mg" },
     ],
   },
   {
-    id: "tomat",
-    xPct: 62,
-    yPct: 50,
-    focusDx: -8,
-    focusDy: 4,
-    focusScale: 1.52,
-    povRotateX: 10,
-    povRotateY: 18,
-    povRotateZ: 2,
-    povLabel: "POV Samping Kanan",
-    hitZone: { left: "58%", top: "40%", width: "16%", height: "22%" },
-    spotlightRadius: "13%",
-    title: "Tomat Ceri Segar",
-    portion: "50 g (4 belahan) · TKPI & USDA",
-    metric: "9 kkal · Kaya antioksidan",
-    detail: "Rendah kalori, sumber likopen & vit C",
-    note: "Menambah kesegaran, serat ringan, dan vitamin C dengan tambahan kalori serta natrium minimal.",
+    id: "tempe_telur",
+    sekat: "Sekat Pendamping",
+    povLabel: "POV Atas Kiri",
+    title: "Tempe Goreng & Telur Rebus",
+    portion: "50 g tempe + ½ telur · TKPI",
+    metric: "142 kkal · 10.6 g protein",
+    note: "Paduan protein nabati fermentasi dan protein telur lengkap dengan asam amino esensial.",
     macros: [
-      { label: "Energi", value: "9 kkal" },
-      { label: "Protein", value: "0.4 g" },
-      { label: "Lemak", value: "0.1 g" },
-      { label: "Karbo", value: "2.0 g" },
-      { label: "Gula", value: "1.3 g" },
-      { label: "Natrium", value: "3 mg" },
+      { label: "Energi", value: "142 kkal" },
+      { label: "Protein", value: "10.6 g" },
+      { label: "Lemak", value: "8.4 g" },
+      { label: "Karbo", value: "5.2 g" },
+      { label: "Serat", value: "2.1 g" },
+      { label: "Natrium", value: "118 mg" },
+    ],
+  },
+  {
+    id: "sayur",
+    sekat: "Sekat Sayur",
+    povLabel: "POV Atas Tengah",
+    title: "Tumis Brokoli & Wortel",
+    portion: "80 g matang · TKPI & USDA",
+    metric: "46 kkal · 2.4 g serat",
+    note: "Kaya vitamin A, vitamin C, dan serat pangan untuk pencernaan serta kestabilan gula darah.",
+    macros: [
+      { label: "Energi", value: "46 kkal" },
+      { label: "Protein", value: "2.1 g" },
+      { label: "Lemak", value: "1.5 g" },
+      { label: "Karbo", value: "6.4 g" },
+      { label: "Serat", value: "2.4 g" },
+      { label: "Natrium", value: "115 mg" },
+    ],
+  },
+  {
+    id: "buah",
+    sekat: "Sekat Buah",
+    povLabel: "POV Atas Kanan",
+    title: "Semangka & Jeruk Segar",
+    portion: "100 g potong · TKPI Kemenkes",
+    metric: "38 kkal · Kaya Vit C",
+    note: "Hidrasi alami dan antioksidan segar penutup makan siang dengan kalori sangat ringan.",
+    macros: [
+      { label: "Energi", value: "38 kkal" },
+      { label: "Protein", value: "0.7 g" },
+      { label: "Lemak", value: "0.2 g" },
+      { label: "Karbo", value: "9.1 g" },
+      { label: "Gula", value: "7.2 g" },
+      { label: "Natrium", value: "2 mg" },
+    ],
+  },
+  {
+    id: "susu",
+    sekat: "Minuman",
+    povLabel: "POV Samping Kanan",
+    title: "Susu UHT MBG",
+    portion: "200 ml tawar · TKPI & BPOM",
+    metric: "122 kkal · 6.4 g protein",
+    note: "Sumber kalsium dan vitamin D untuk kepadatan tulang, tercatat otomatis di neraca harian.",
+    macros: [
+      { label: "Energi", value: "122 kkal" },
+      { label: "Protein", value: "6.4 g" },
+      { label: "Lemak", value: "6.5 g" },
+      { label: "Karbo", value: "9.5 g" },
+      { label: "Gula", value: "4.6 g" },
+      { label: "Natrium", value: "84 mg" },
     ],
   },
 ];
@@ -195,7 +176,6 @@ function bandOpacity(
 export function MosslineHero() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState(0);
-  const [activeSpot, setActiveSpot] = useState<BowlIngredientId>("ayam");
   const [focusedSpot, setFocusedSpot] = useState<BowlIngredientId | null>(null);
   const [isCompact, setIsCompact] = useState(false);
 
@@ -244,12 +224,12 @@ export function MosslineHero() {
   };
 
   // 6 choreographed stages across 620vh:
-  // 1 (0.00-0.14): Clean opening (centered title above bowl, bottom polos + minimal scroll cue)
-  // 2 (0.14-0.30): Intro tagline + CTAs (bottom-left) & TKPI telemetry (bottom-right)
-  // 3 (0.30-0.50): Bowl pans RIGHT + zooms in; left column editorial + non-overlapping bowl hotspots
-  // 4 (0.50-0.68): Bowl pans LEFT; right column WHO sugar/sodium/hydration meters
-  // 5 (0.68-0.84): Bowl centers & pulls back; 3 orbiting ecosystem callout cards
-  // 6 (0.84-1.00): Bowl settles LEFT; right frosted Neraca Gizi Harian card
+  // 1 (0.00-0.14): Closed Ompreng MBG on floating oak school desk (clean polos opening)
+  // 2 (0.14-0.30): Stainless lid smoothly hinges OPEN -> reveals 5 Indonesian food compartments + telemetry
+  // 3 (0.30-0.50): Interactive 5-compartment + Milk inspection (360° orbit + click-to-POV)
+  // 4 (0.50-0.68): WHO Sugar, Sodium & Hydration Guard
+  // 5 (0.68-0.84): Ecosystem cards (Vision TKPI, WA/TG Bot, Google Calendar)
+  // 6 (0.84-1.00): Neraca Gizi Harian + final CTA buttons
   const stage1Op = progress < 0.1 ? 1 : 1 - smoothstep(0.1, 0.17, progress);
   const stage2Op = bandOpacity(progress, 0.13, 0.2, 0.27, 0.33);
   const stage3Op = bandOpacity(progress, 0.3, 0.37, 0.47, 0.53);
@@ -257,7 +237,9 @@ export function MosslineHero() {
   const stage5Op = bandOpacity(progress, 0.68, 0.75, 0.82, 0.87);
   const stage6Op = progress < 0.84 ? 0 : smoothstep(0.84, 0.91, progress);
 
-  // Auto-release ingredient zoom when user scrolls away from Stage 3
+  // Hinged lid opens smoothly as user scrolls past the opening hero!
+  const lidOpenAmount = smoothstep(0.03, 0.19, progress);
+
   useEffect(() => {
     if (stage3Op < 0.15 && focusedSpot !== null) {
       setFocusedSpot(null);
@@ -266,74 +248,71 @@ export function MosslineHero() {
 
   const focusedItem =
     focusedSpot && stage3Op > 0.25
-      ? BOWL_HOTSPOTS.find((s) => s.id === focusedSpot) ?? null
+      ? OMPRENG_ITEMS.find((s) => s.id === focusedSpot) ?? null
       : null;
 
   const toggleFocusSpot = (id: BowlIngredientId) => {
-    setActiveSpot(id);
     setFocusedSpot((prev) => (prev === id ? null : id));
   };
 
-  // Full-bleed 3D camera projection offset (fraction of viewport W/H -> zero rectangular clipping)
+  // Full-bleed 3D camera projection offset (zero rectangular clipping)
   let viewOffsetX = 0;
-  let viewOffsetY = 0.04;
+  let viewOffsetY = 0.05;
   let zoomScale = 1.0;
 
   if (isCompact) {
-    // Vertical stack choreography for mobile & tablet (< 1024px):
-    // Bowl stays cleanly in the upper zone while text/cards sit below with zero overlap.
     if (progress < 0.16) {
       const t = smoothstep(0.0, 0.16, progress);
       viewOffsetX = 0;
-      viewOffsetY = lerp(0.03, -0.05, t);
-      zoomScale = lerp(0.86, 0.84, t);
+      viewOffsetY = lerp(0.04, -0.04, t);
+      zoomScale = lerp(0.76, 0.74, t);
     } else if (progress < 0.35) {
       const t = smoothstep(0.24, 0.35, progress);
       viewOffsetX = 0;
-      viewOffsetY = lerp(-0.05, -0.21, t);
-      zoomScale = lerp(0.84, 0.78, t);
+      viewOffsetY = lerp(-0.04, -0.22, t);
+      zoomScale = lerp(0.74, 0.70, t);
     } else if (progress < 0.55) {
       const t = smoothstep(0.46, 0.55, progress);
       viewOffsetX = 0;
-      viewOffsetY = lerp(-0.21, -0.22, t);
-      zoomScale = lerp(0.78, 0.74, t);
+      viewOffsetY = lerp(-0.22, -0.22, t);
+      zoomScale = lerp(0.70, 0.68, t);
     } else if (progress < 0.73) {
       const t = smoothstep(0.64, 0.73, progress);
       viewOffsetX = 0;
       viewOffsetY = lerp(-0.22, -0.17, t);
-      zoomScale = lerp(0.74, 0.66, t);
+      zoomScale = lerp(0.68, 0.62, t);
     } else {
       const t = smoothstep(0.81, 0.9, progress);
       viewOffsetX = 0;
       viewOffsetY = lerp(-0.17, -0.22, t);
-      zoomScale = lerp(0.66, 0.74, t);
+      zoomScale = lerp(0.62, 0.68, t);
     }
   } else {
     if (progress < 0.16) {
       const t = smoothstep(0.0, 0.16, progress);
       viewOffsetX = 0;
-      viewOffsetY = lerp(0.04, 0.01, t);
-      zoomScale = lerp(0.95, 1.02, t);
+      viewOffsetY = lerp(0.05, 0.02, t);
+      zoomScale = lerp(0.92, 0.96, t);
     } else if (progress < 0.35) {
       const t = smoothstep(0.24, 0.35, progress);
       viewOffsetX = lerp(0, 0.17, t);
-      viewOffsetY = lerp(0.01, 0.01, t);
-      zoomScale = lerp(1.02, 1.04, t);
+      viewOffsetY = lerp(0.02, 0.02, t);
+      zoomScale = lerp(0.96, 0.98, t);
     } else if (progress < 0.55) {
       const t = smoothstep(0.46, 0.55, progress);
       viewOffsetX = lerp(0.17, -0.17, t);
-      viewOffsetY = lerp(0.01, 0.02, t);
-      zoomScale = lerp(1.04, 1.0, t);
+      viewOffsetY = lerp(0.02, 0.03, t);
+      zoomScale = lerp(0.98, 0.94, t);
     } else if (progress < 0.73) {
       const t = smoothstep(0.64, 0.73, progress);
       viewOffsetX = lerp(-0.17, 0, t);
-      viewOffsetY = lerp(0.02, -0.02, t);
-      zoomScale = lerp(1.0, 0.84, t);
+      viewOffsetY = lerp(0.03, -0.02, t);
+      zoomScale = lerp(0.94, 0.80, t);
     } else {
       const t = smoothstep(0.81, 0.9, progress);
       viewOffsetX = lerp(0, -0.16, t);
-      viewOffsetY = lerp(-0.02, 0.02, t);
-      zoomScale = lerp(0.84, 0.98, t);
+      viewOffsetY = lerp(-0.02, 0.03, t);
+      zoomScale = lerp(0.80, 0.92, t);
     }
   }
 
@@ -356,21 +335,70 @@ export function MosslineHero() {
       ref={containerRef}
       className="relative h-[620vh] scroll-mt-24"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-gradient-to-b from-[#F5FAF6] via-[#EDF5EE] to-[#E2EFE5]">
-        {/* Soft Sun Atmosphere Halo Behind Centerpiece */}
+      <div className="sticky top-0 h-screen w-full overflow-hidden bg-gradient-to-b from-[#F4FAF5] via-[#EBF5ED] to-[#DFEDE2]">
+        {/* SCHOOL CLASSROOM DAYLIGHT ARCHITECTURE (Far Parallax Layer) */}
         <div
-          className="absolute inset-0 pointer-events-none"
+          className="absolute inset-0 pointer-events-none will-change-transform opacity-75"
           style={{
-            background:
-              "radial-gradient(46% 38% at 50% 42%, rgba(255,255,255,0.88) 0%, rgba(236,247,239,0.35) 55%, transparent 100%)",
+            transform: `translate3d(${-progress * 42}px, ${-progress * 18}px, 0)`,
           }}
-        />
+        >
+          <svg
+            viewBox="0 0 1440 900"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="w-full h-full object-cover"
+            preserveAspectRatio="xMidYMid slice"
+            aria-hidden="true"
+          >
+            {/* Subtle warm morning sunbeams streaming through classroom windows */}
+            <polygon points="110,0 440,0 760,900 320,900" fill="url(#mbg-sunbeam)" />
+            <polygon points="560,0 880,0 1220,900 800,900" fill="url(#mbg-sunbeam)" opacity="0.65" />
 
-        {/* Parallax Cloud Layer 1 (Upper Sky, Slow Drift) */}
+            {/* Soft architectural classroom window mullions on left & right */}
+            <g stroke="#BBD4C2" strokeOpacity="0.42" strokeWidth="2">
+              <rect x="76" y="70" width="380" height="440" rx="10" fill="#FFFFFF" fillOpacity="0.22" />
+              <line x1="266" y1="70" x2="266" y2="510" />
+              <line x1="76" y1="290" x2="456" y2="290" />
+
+              <rect x="984" y="70" width="380" height="440" rx="10" fill="#FFFFFF" fillOpacity="0.22" />
+              <line x1="1174" y1="70" x2="1174" y2="510" />
+              <line x1="984" y1="290" x2="1364" y2="290" />
+            </g>
+
+            {/* Soft distant classroom chalkboard / wall panel silhouette */}
+            <rect
+              x="510"
+              y="128"
+              width="420"
+              height="220"
+              rx="14"
+              fill="#15803D"
+              fillOpacity="0.045"
+              stroke="#15803D"
+              strokeOpacity="0.09"
+              strokeWidth="1.5"
+            />
+            <line x1="510" y1="358" x2="930" y2="358" stroke="#15803D" strokeOpacity="0.12" strokeWidth="4" strokeLinecap="round" />
+
+            {/* Subtle school wall wainscot horizon line */}
+            <line x1="0" y1="560" x2="1440" y2="560" stroke="#C5DCCB" strokeOpacity="0.45" strokeWidth="1.5" />
+
+            <defs>
+              <linearGradient id="mbg-sunbeam" x1="0" y1="0" x2="0.4" y2="1">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.58" />
+                <stop offset="65%" stopColor="#F5FAF6" stopOpacity="0.18" />
+                <stop offset="100%" stopColor="#E2EFE5" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+
+        {/* SCHOOLYARD SKY CLOUDS & TREE FOLIAGE OUTSIDE WINDOW (Mid Parallax Layer) */}
         <div
           className="absolute inset-x-0 top-0 h-[55vh] pointer-events-none will-change-transform"
           style={{
-            transform: `translate3d(${-progress * 90}px, ${-progress * 32}px, 0)`,
+            transform: `translate3d(${-progress * 85}px, ${-progress * 28}px, 0)`,
           }}
         >
           <div className="relative w-full h-full mbg-cloud-slow opacity-75">
@@ -381,44 +409,48 @@ export function MosslineHero() {
               className="w-full h-full object-cover"
               aria-hidden="true"
             >
-              <g filter="url(#mbg-cloud-blur-lg)">
-                <ellipse cx="210" cy="130" rx="190" ry="52" fill="#FFFFFF" fillOpacity="0.82" />
-                <ellipse cx="330" cy="148" rx="140" ry="42" fill="#FFFFFF" fillOpacity="0.68" />
-                <ellipse cx="1180" cy="112" rx="220" ry="58" fill="#FFFFFF" fillOpacity="0.8" />
-                <ellipse cx="1020" cy="140" rx="150" ry="40" fill="#FFFFFF" fillOpacity="0.62" />
-                <ellipse cx="720" cy="78" rx="240" ry="44" fill="#FFFFFF" fillOpacity="0.52" />
+              {/* Soft clouds drifting outside classroom window */}
+              <g filter="url(#mbg-school-blur)">
+                <ellipse cx="220" cy="140" rx="165" ry="44" fill="#FFFFFF" fillOpacity="0.82" />
+                <ellipse cx="1180" cy="126" rx="190" ry="48" fill="#FFFFFF" fillOpacity="0.80" />
+                <ellipse cx="720" cy="76" rx="220" ry="40" fill="#FFFFFF" fillOpacity="0.48" />
+                {/* Soft sage schoolyard tree canopy silhouettes at upper corners */}
+                <circle cx="95" cy="210" r="78" fill="#15803D" fillOpacity="0.065" />
+                <circle cx="165" cy="245" r="62" fill="#16A34A" fillOpacity="0.055" />
+                <circle cx="1340" cy="195" r="84" fill="#15803D" fillOpacity="0.065" />
+                <circle cx="1270" cy="240" r="58" fill="#16A34A" fillOpacity="0.055" />
               </g>
               <defs>
-                <filter id="mbg-cloud-blur-lg" x="-80" y="-40" width="1600" height="440" filterUnits="userSpaceOnUse">
-                  <feGaussianBlur stdDeviation="24" />
+                <filter id="mbg-school-blur" x="-80" y="-40" width="1600" height="440" filterUnits="userSpaceOnUse">
+                  <feGaussianBlur stdDeviation="20" />
                 </filter>
               </defs>
             </svg>
           </div>
         </div>
 
-        {/* Parallax Cloud Layer 2 (Mid-Lower Mist, Faster Drift) */}
+        {/* Lower Soft Daylight Floor Mist (Foreground Parallax) */}
         <div
-          className="absolute inset-x-0 bottom-0 h-[44vh] pointer-events-none will-change-transform"
+          className="absolute inset-x-0 bottom-0 h-[36vh] pointer-events-none will-change-transform"
           style={{
-            transform: `translate3d(${progress * 110}px, ${progress * 18}px, 0)`,
+            transform: `translate3d(${progress * 90}px, ${progress * 14}px, 0)`,
           }}
         >
-          <div className="relative w-full h-full mbg-cloud-fast opacity-80">
+          <div className="relative w-full h-full mbg-cloud-fast opacity-70">
             <svg
-              viewBox="0 0 1440 320"
+              viewBox="0 0 1440 280"
               fill="none"
               xmlns="http://www.w3.org/2000/svg"
               className="w-full h-full object-cover"
               aria-hidden="true"
             >
-              <g filter="url(#mbg-cloud-blur-sm)">
-                <ellipse cx="160" cy="230" rx="240" ry="64" fill="#FFFFFF" fillOpacity="0.72" />
-                <ellipse cx="740" cy="265" rx="340" ry="70" fill="#FFFFFF" fillOpacity="0.68" />
-                <ellipse cx="1290" cy="220" rx="250" ry="66" fill="#FFFFFF" fillOpacity="0.75" />
+              <g filter="url(#mbg-floor-blur)">
+                <ellipse cx="240" cy="215" rx="260" ry="58" fill="#FFFFFF" fillOpacity="0.65" />
+                <ellipse cx="760" cy="240" rx="340" ry="62" fill="#FFFFFF" fillOpacity="0.58" />
+                <ellipse cx="1260" cy="210" rx="260" ry="58" fill="#FFFFFF" fillOpacity="0.65" />
               </g>
               <defs>
-                <filter id="mbg-cloud-blur-sm" x="-120" y="60" width="1680" height="320" filterUnits="userSpaceOnUse">
+                <filter id="mbg-floor-blur" x="-120" y="60" width="1680" height="280" filterUnits="userSpaceOnUse">
                   <feGaussianBlur stdDeviation="28" />
                 </filter>
               </defs>
@@ -426,57 +458,13 @@ export function MosslineHero() {
           </div>
         </div>
 
-        {/* Subtle Floating Botanical Leaf & Droplet Accents (Parallax Depth) */}
-        <div
-          className="hidden md:block absolute inset-0 pointer-events-none will-change-transform opacity-60"
-          style={{
-            transform: `translate3d(0, ${-progress * 65}px, 0)`,
-          }}
-        >
-          <svg
-            viewBox="0 0 1440 900"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="w-full h-full"
-            aria-hidden="true"
-          >
-            {/* Subtle sage botanical leaf silhouette left */}
-            <path
-              d="M148 310C172 288 205 292 214 316C190 338 158 334 148 310Z"
-              fill="#15803D"
-              fillOpacity="0.1"
-              stroke="#15803D"
-              strokeOpacity="0.22"
-              strokeWidth="1.2"
-            />
-            <path
-              d="M148 310C172 311 196 314 214 316"
-              stroke="#15803D"
-              strokeOpacity="0.24"
-              strokeWidth="1"
-            />
-            {/* Subtle sage leaf silhouette right */}
-            <path
-              d="M1262 276C1282 252 1314 252 1326 274C1306 298 1274 298 1262 276Z"
-              fill="#16A34A"
-              fillOpacity="0.09"
-              stroke="#15803D"
-              strokeOpacity="0.2"
-              strokeWidth="1.2"
-            />
-            {/* Subtle elevation horizon dots */}
-            <circle cx="240" cy="640" r="3" fill="#15803D" fillOpacity="0.22" />
-            <circle cx="1195" cy="590" r="2.5" fill="#15803D" fillOpacity="0.2" />
-            <circle cx="1110" cy="220" r="2" fill="#16A34A" fillOpacity="0.24" />
-          </svg>
-        </div>
-
-        {/* Full-Bleed Interactive 3D Floating Bowl Stage (zero rectangular clipping) */}
+        {/* Full-Bleed Interactive 3D Ompreng MBG Stage (Blender GLB + Scroll Hinged Lid + Orbit 360°) */}
         <div className="absolute inset-0 z-10 w-full h-full pointer-events-auto">
           <BowlScene3D
             focusedSpot={stage3Op > 0.25 ? focusedSpot : null}
             activeStage={activeChapterIdx}
             interactive={stage3Op > 0.3}
+            lidOpenAmount={lidOpenAmount}
             viewOffsetX={viewOffsetX}
             viewOffsetY={viewOffsetY}
             zoomScale={zoomScale}
@@ -484,14 +472,14 @@ export function MosslineHero() {
           />
           {stage3Op > 0.4 && (
             <div className="hidden lg:flex absolute bottom-6 left-1/2 -translate-x-1/2 pointer-events-none z-20">
-              <span className="px-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm whitespace-nowrap">
-                Geser mangkuk untuk putar 360° · Klik langsung bahan
+              <span className="px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm whitespace-nowrap">
+                Geser ompreng untuk putar 360° · Klik langsung sekat makanan atau susu
               </span>
             </div>
           )}
         </div>
 
-        {/* STAGE 1: Clean Airy Opening (Title cleanly above bowl, bottom polos + minimal scroll cue) */}
+        {/* STAGE 1: Clean Airy Opening (Closed Ompreng MBG on Floating School Desk, bottom polos) */}
         <div
           className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between pt-20 sm:pt-24 pb-8 px-5 sm:px-10 max-w-7xl mx-auto"
           style={{
@@ -510,14 +498,14 @@ export function MosslineHero() {
           </div>
 
           <div className="flex justify-center">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/65 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono font-semibold uppercase tracking-widest text-[#47554B]">
-              <span>Scroll untuk jelajahi</span>
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono font-semibold uppercase tracking-widest text-[#47554B]">
+              <span>Scroll untuk buka ompreng</span>
               <ArrowDown size={12} className="text-[#15803D]" />
             </span>
           </div>
         </div>
 
-        {/* STAGE 2: Intro Tagline & Live Telemetry HUD (storytelling only, CTAs live at final stage) */}
+        {/* STAGE 2: Intro Tagline & Live Ompreng Telemetry HUD (Lid smoothly opens!) */}
         <div
           className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-end pb-10 sm:pb-12 px-5 sm:px-10 max-w-7xl mx-auto"
           style={{
@@ -527,7 +515,7 @@ export function MosslineHero() {
         >
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-md">
-              <div className="border-l-2 border-[#15803D] pl-3.5 bg-white/65 backdrop-blur-md rounded-r-2xl py-2.5 pr-4 border border-l-0 border-[#DCE8DF]/80">
+              <div className="border-l-2 border-[#15803D] pl-3.5 bg-white/72 backdrop-blur-md rounded-r-2xl py-2.5 pr-4 border border-l-0 border-[#DCE8DF]/80">
                 <p className="text-xs sm:text-sm text-[#314036] leading-relaxed">
                   Hitung target kalori Mifflin-St Jeor, catat makan dari teks atau foto via TKPI
                   Kemenkes, dan pantau batas gula serta garam WHO secara otomatis.
@@ -536,124 +524,113 @@ export function MosslineHero() {
             </div>
 
             <div className="hidden md:flex flex-col items-end gap-2 text-right">
-              <div className="px-4 py-3 rounded-2xl bg-white/78 backdrop-blur-md border border-[#DCE8DF] font-mono text-[10px] text-[#47554B] space-y-1 tabular-nums shadow-sm">
+              <div className="px-4 py-3 rounded-2xl bg-white/82 backdrop-blur-md border border-[#DCE8DF] font-mono text-[10px] text-[#47554B] space-y-1 tabular-nums shadow-sm">
                 <p className="font-semibold text-[#15803D] uppercase tracking-wider">
-                  PIRING SEIMBANG · TKPI
+                  OMPRENG MBG · TKPI
                 </p>
-                <p>ENERGI 442 KKAL · PROTEIN 38 G</p>
-                <p>GULA 2.1 G · NATRIUM 310 MG</p>
+                <p>ENERGI 738 KKAL · PROTEIN 50 G</p>
+                <p>GULA 12.8 G · NATRIUM 540 MG</p>
               </div>
             </div>
           </div>
         </div>
 
-        {/* STAGE 3: Editorial + Interactive Ingredient Selector (outer stays pointer-events-none so 3D bowl drags freely!) */}
+        {/* STAGE 3: Interactive 5-Compartment + Milk Selector (outer stays pointer-events-none so 3D drags freely!) */}
         <div
-          className="absolute inset-0 z-20 pointer-events-none flex items-end lg:items-center justify-center lg:justify-start pb-6 sm:pb-10 lg:pb-0 px-4 sm:px-8 lg:px-10 max-w-7xl mx-auto"
+          className="absolute inset-0 z-20 pointer-events-none flex items-end lg:items-center justify-center lg:justify-start pb-5 sm:pb-8 lg:pb-0 px-4 sm:px-8 lg:px-10 max-w-7xl mx-auto"
           style={{
             opacity: stage3Op,
             transform: `translate3d(0, ${(1 - stage3Op) * 22}px, 0)`,
           }}
         >
           <div
-            className="w-full max-w-md space-y-3 sm:space-y-4"
+            className="w-full max-w-md space-y-3"
             style={{ pointerEvents: stage3Op > 0.35 ? "auto" : "none" }}
           >
-            <div className="space-y-1.5 sm:space-y-2 bg-white/82 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none rounded-2xl p-3.5 sm:p-4 lg:p-0 border border-[#DCE8DF]/80 lg:border-0">
+            <div className="space-y-1.5 bg-white/85 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none rounded-2xl p-3.5 sm:p-4 lg:p-0 border border-[#DCE8DF]/80 lg:border-0">
               <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
-                [ 01 · Analisis Komposisi Piring ]
+                [ 01 · Analisis Komposisi Ompreng ]
               </p>
               <h2 className="font-editorial text-2xl sm:text-3xl lg:text-4xl text-[#112219] leading-tight">
-                Kenali kalori, makro, dan sumber gizi dari setiap bahan
+                Kenali kalori, makro, dan sumber gizi di tiap sekat
               </h2>
               <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">
-                Geser mangkuk 3D untuk memutar 360°, lalu klik langsung bahan atau pilih di bawah
-                untuk pindah sudut POV &amp; melihat rincian gizi TKPI Kemenkes.
+                Geser ompreng 3D untuk memutar 360°, lalu klik langsung sekat makanan atau pilih di
+                bawah untuk pindah sudut POV &amp; rincian gizi TKPI.
               </p>
             </div>
 
-            <div className="space-y-2 pointer-events-auto">
-              {BOWL_HOTSPOTS.map((spot) => {
-                const isFocused = focusedSpot === spot.id;
-                const selected = isFocused || (!focusedSpot && activeSpot === spot.id);
+            {/* Compact 2-column selector grid for all 5 compartments + UHT milk */}
+            <div className="grid grid-cols-2 gap-2">
+              {OMPRENG_ITEMS.map((item) => {
+                const isFocused = focusedSpot === item.id;
                 return (
-                  <div
-                    key={spot.id}
-                    className={`rounded-2xl border transition-all overflow-hidden ${
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => toggleFocusSpot(item.id)}
+                    aria-pressed={isFocused}
+                    className={`text-left px-3 py-2 rounded-2xl border transition-all cursor-pointer ${
                       isFocused
-                        ? "bg-white/98 border-[#15803D] shadow-lg ring-1 ring-[#15803D]/25"
-                        : selected
-                        ? "bg-white/92 border-[#15803D]/40 shadow-sm"
-                        : "bg-white/65 border-[#DCE8DF] hover:bg-white/85"
+                        ? "bg-white/98 border-[#15803D] shadow-md ring-1 ring-[#15803D]/25"
+                        : "bg-white/75 border-[#DCE8DF] hover:bg-white/95"
                     }`}
                   >
-                    <button
-                      type="button"
-                      onMouseEnter={() => {
-                        if (!focusedSpot) setActiveSpot(spot.id);
-                      }}
-                      onClick={() => toggleFocusSpot(spot.id)}
-                      aria-expanded={isFocused}
-                      className="w-full text-left px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`w-2.5 h-2.5 rounded-full shrink-0 transition-transform ${
-                            isFocused
-                              ? "bg-[#15803D] scale-125 ring-4 ring-[#15803D]/20"
-                              : selected
-                              ? "bg-[#112219]"
-                              : "bg-[#15803D]"
-                          }`}
-                        />
-                        <span className="text-xs font-semibold text-[#112219] leading-snug">
-                          {spot.title}
-                        </span>
-                      </div>
-                      <span className="text-[11px] font-mono font-semibold text-[#15803D] shrink-0 tabular-nums">
-                        {spot.metric}
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          isFocused ? "bg-[#112219]" : "bg-[#15803D]"
+                        }`}
+                      />
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-[#5C6B60] truncate">
+                        {item.sekat}
                       </span>
-                    </button>
-
-                    {isFocused && (
-                      <div className="px-4 pb-3.5 pt-1 border-t border-[#E6F0E8] space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#5C6B60]">
-                          <span>
-                            {spot.povLabel} · {spot.portion}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setFocusedSpot(null)}
-                            className="inline-flex items-center gap-1 text-[#15803D] font-semibold hover:underline cursor-pointer"
-                          >
-                            <RotateCcw size={11} />
-                            <span>Reset zoom</span>
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {spot.macros.map((m) => (
-                            <div
-                              key={m.label}
-                              className="rounded-xl bg-[#F4FAF5] border border-[#E1ECE3] px-2.5 py-1.5"
-                            >
-                              <p className="text-[10px] text-[#5C6B60]">{m.label}</p>
-                              <p className="text-xs font-bold text-[#112219] tabular-nums">
-                                {m.value}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                        <p className="text-[11px] text-[#47554B] leading-relaxed">{spot.note}</p>
-                      </div>
-                    )}
-                  </div>
+                    </div>
+                    <p className="text-xs font-semibold text-[#112219] leading-snug mt-0.5 truncate">
+                      {item.title}
+                    </p>
+                    <p className="text-[10px] font-mono font-semibold text-[#15803D] tabular-nums mt-0.5 truncate">
+                      {item.metric}
+                    </p>
+                  </button>
                 );
               })}
             </div>
+
+            {/* Expanded Detail Drawer when a compartment is selected */}
+            {focusedItem && (
+              <div className="rounded-2xl bg-white/96 backdrop-blur-md border border-[#15803D]/45 shadow-lg p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#5C6B60]">
+                  <span className="truncate">
+                    {focusedItem.povLabel} · {focusedItem.portion}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setFocusedSpot(null)}
+                    className="inline-flex items-center gap-1 text-[#15803D] font-semibold hover:underline cursor-pointer shrink-0"
+                  >
+                    <RotateCcw size={11} />
+                    <span>Reset POV</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {focusedItem.macros.map((m) => (
+                    <div
+                      key={m.label}
+                      className="rounded-xl bg-[#F4FAF5] border border-[#E1ECE3] px-2.5 py-1.5"
+                    >
+                      <p className="text-[10px] text-[#5C6B60]">{m.label}</p>
+                      <p className="text-xs font-bold text-[#112219] tabular-nums">{m.value}</p>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#47554B] leading-relaxed">{focusedItem.note}</p>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* STAGE 4: WHO Sugar, Sodium & Hydration Guard (bottom stack on mobile/tablet, right on desktop) */}
+        {/* STAGE 4: WHO Sugar, Sodium & Hydration Guard */}
         <div
           className="absolute inset-0 z-20 pointer-events-none flex items-end lg:items-center justify-center lg:justify-end pb-7 sm:pb-10 lg:pb-0 px-4 sm:px-8 lg:px-10 max-w-7xl mx-auto"
           style={{
@@ -680,15 +657,15 @@ export function MosslineHero() {
                 {
                   icon: ShieldCheck,
                   label: "Gula Tambahan (WHO)",
-                  val: "2.1 / 50 g",
-                  pct: 12,
+                  val: "12.8 / 50 g",
+                  pct: 26,
                   bar: "bg-[#16A34A]",
                 },
                 {
                   icon: ShieldCheck,
                   label: "Natrium / Garam",
-                  val: "310 / 2.000 mg",
-                  pct: 18,
+                  val: "540 / 2.000 mg",
+                  pct: 27,
                   bar: "bg-[#0D9488]",
                 },
                 {
@@ -724,7 +701,7 @@ export function MosslineHero() {
           </div>
         </div>
 
-        {/* STAGE 5: Orbiting Technical Ecosystem Modules Around Center Bowl */}
+        {/* STAGE 5: Orbiting Technical Ecosystem Modules */}
         <div
           className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between pt-20 sm:pt-24 pb-6 sm:pb-10 px-4 sm:px-8 lg:px-10 max-w-7xl mx-auto"
           style={{
@@ -737,7 +714,7 @@ export function MosslineHero() {
               [ 03 · Ekosistem Pencatatan Otomatis ]
             </p>
             <h2 className="font-editorial text-2xl sm:text-4xl text-[#112219] leading-tight">
-              Satu piring, terhubung ke Web, WhatsApp, Telegram &amp; Kalender
+              Satu ompreng, terhubung ke Web, WhatsApp, Telegram &amp; Kalender
             </h2>
           </div>
 
@@ -747,7 +724,7 @@ export function MosslineHero() {
                 icon: Camera,
                 code: "VISION · TKPI",
                 title: "Analisis Foto Makanan",
-                desc: "Kirim foto piring dari Web, WhatsApp, atau Telegram untuk ekstraksi kalori & makro.",
+                desc: "Kirim foto ompreng atau piring dari Web, WhatsApp, atau Telegram untuk ekstraksi kalori & makro.",
               },
               {
                 icon: MessageSquareText,
@@ -784,7 +761,7 @@ export function MosslineHero() {
           </div>
         </div>
 
-        {/* STAGE 6: Frosted Neraca Gizi Harian Card (outer stays pointer-events-none so 3D bowl drags freely!) */}
+        {/* STAGE 6: Frosted Neraca Gizi Harian Card + Final CTAs */}
         <div
           className="absolute inset-0 z-20 pointer-events-none flex items-end lg:items-center justify-center lg:justify-end pb-7 sm:pb-10 lg:pb-0 px-4 sm:px-8 lg:px-10 max-w-7xl mx-auto"
           style={{
