@@ -264,55 +264,55 @@ export function MosslineHero() {
     if (progress < 0.16) {
       const t = smoothstep(0.0, 0.16, progress);
       viewOffsetX = 0;
-      viewOffsetY = lerp(0.14, 0.02, t);
-      zoomScale = lerp(0.80, 0.76, t);
+      viewOffsetY = lerp(0.14, 0.04, t);
+      zoomScale = lerp(0.76, 0.68, t);
     } else if (progress < 0.35) {
       const t = smoothstep(0.24, 0.35, progress);
       viewOffsetX = 0;
-      viewOffsetY = lerp(0.02, -0.20, t);
-      zoomScale = lerp(0.76, 0.72, t);
+      viewOffsetY = lerp(0.04, -0.15, t);
+      zoomScale = lerp(0.68, 0.60, t);
     } else if (progress < 0.55) {
       const t = smoothstep(0.46, 0.55, progress);
       viewOffsetX = 0;
-      viewOffsetY = lerp(-0.20, -0.20, t);
-      zoomScale = lerp(0.72, 0.70, t);
+      viewOffsetY = lerp(-0.15, -0.15, t);
+      zoomScale = lerp(0.60, 0.58, t);
     } else if (progress < 0.73) {
       const t = smoothstep(0.64, 0.73, progress);
       viewOffsetX = 0;
-      viewOffsetY = lerp(-0.20, -0.16, t);
-      zoomScale = lerp(0.70, 0.64, t);
+      viewOffsetY = lerp(-0.15, -0.12, t);
+      zoomScale = lerp(0.58, 0.54, t);
     } else {
       const t = smoothstep(0.81, 0.9, progress);
       viewOffsetX = 0;
-      viewOffsetY = lerp(-0.16, -0.20, t);
-      zoomScale = lerp(0.64, 0.70, t);
+      viewOffsetY = lerp(-0.12, -0.15, t);
+      zoomScale = lerp(0.54, 0.58, t);
     }
   } else {
     if (progress < 0.16) {
       const t = smoothstep(0.0, 0.16, progress);
       viewOffsetX = 0;
-      viewOffsetY = lerp(0.18, 0.10, t);
-      zoomScale = lerp(1.04, 1.0, t);
+      viewOffsetY = lerp(0.18, 0.14, t);
+      zoomScale = lerp(0.96, 0.84, t);
     } else if (progress < 0.35) {
       const t = smoothstep(0.24, 0.35, progress);
       viewOffsetX = lerp(0, 0.18, t);
-      viewOffsetY = lerp(0.10, 0.08, t);
-      zoomScale = lerp(1.0, 0.98, t);
+      viewOffsetY = lerp(0.14, 0.15, t);
+      zoomScale = lerp(0.84, 0.78, t);
     } else if (progress < 0.55) {
       const t = smoothstep(0.46, 0.55, progress);
       viewOffsetX = lerp(0.18, -0.18, t);
-      viewOffsetY = lerp(0.08, 0.09, t);
-      zoomScale = lerp(0.98, 0.95, t);
+      viewOffsetY = lerp(0.15, 0.15, t);
+      zoomScale = lerp(0.78, 0.76, t);
     } else if (progress < 0.73) {
       const t = smoothstep(0.64, 0.73, progress);
       viewOffsetX = lerp(-0.18, 0, t);
-      viewOffsetY = lerp(0.09, 0.04, t);
-      zoomScale = lerp(0.95, 0.84, t);
+      viewOffsetY = lerp(0.15, 0.11, t);
+      zoomScale = lerp(0.76, 0.68, t);
     } else {
       const t = smoothstep(0.81, 0.9, progress);
       viewOffsetX = lerp(0, -0.17, t);
-      viewOffsetY = lerp(0.04, 0.09, t);
-      zoomScale = lerp(0.84, 0.94, t);
+      viewOffsetY = lerp(0.11, 0.15, t);
+      zoomScale = lerp(0.68, 0.76, t);
     }
   }
 
