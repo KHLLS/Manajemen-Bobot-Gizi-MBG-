@@ -333,8 +333,8 @@ export default function LandingPage() {
 
             <div className="space-y-3 pt-1">
               {[
-                { initials: "KS", name: "Kahlil Sakha", role: "AI & Full-Stack · KHLLS" },
-                { initials: "MF", name: "Muhammad Nabil Fauzan", role: "AI & Full-Stack · Project Gen AI" },
+                { initials: "KS", name: "Kahlil Sakha", role: "KHLLS" },
+                { initials: "MF", name: "Muhammad Nabil Fauzan", role: "Project Gen AI" },
               ].map((dev) => (
                 <div
                   key={dev.name}
