@@ -521,41 +521,25 @@ export function MosslineHero() {
           </div>
         </div>
 
-        {/* STAGE 2: Intro Tagline, CTAs & Live Telemetry HUD (revealed after user starts scrolling) */}
+        {/* STAGE 2: Intro Tagline & Live Telemetry HUD (storytelling only, CTAs live at final stage) */}
         <div
           className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-end pb-10 sm:pb-12 px-5 sm:px-10 max-w-7xl mx-auto"
           style={{
             opacity: stage2Op,
             transform: `translate3d(0, ${(1 - stage2Op) * 26}px, 0)`,
-            pointerEvents: stage2Op > 0.35 ? "auto" : "none",
           }}
         >
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div className="max-w-md space-y-4 pointer-events-auto">
+            <div className="max-w-md">
               <div className="border-l-2 border-[#15803D] pl-3.5 bg-white/65 backdrop-blur-md rounded-r-2xl py-2.5 pr-4 border border-l-0 border-[#DCE8DF]/80">
                 <p className="text-xs sm:text-sm text-[#314036] leading-relaxed">
                   Hitung target kalori Mifflin-St Jeor, catat makan dari teks atau foto via TKPI
                   Kemenkes, dan pantau batas gula serta garam WHO secara otomatis.
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Link
-                  href="/login?next=/onboarding"
-                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-[#15803D] text-white text-xs sm:text-sm font-semibold hover:bg-[#166534] transition-colors shadow-[0_8px_22px_rgba(21,128,61,0.28)] inline-flex items-center gap-2"
-                >
-                  <span>Daftar Sekarang</span>
-                  <ArrowRight size={15} />
-                </Link>
-                <Link
-                  href="/app"
-                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-white/88 backdrop-blur-md border border-[#CFE0D4] text-[#112219] text-xs sm:text-sm font-semibold hover:bg-white transition-colors inline-flex items-center gap-2"
-                >
-                  <span>Buka Dashboard</span>
-                </Link>
-              </div>
             </div>
 
-            <div className="hidden md:flex flex-col items-end gap-2 text-right pointer-events-none">
+            <div className="hidden md:flex flex-col items-end gap-2 text-right">
               <div className="px-4 py-3 rounded-2xl bg-white/78 backdrop-blur-md border border-[#DCE8DF] font-mono text-[10px] text-[#47554B] space-y-1 tabular-nums shadow-sm">
                 <p className="font-semibold text-[#15803D] uppercase tracking-wider">
                   PIRING SEIMBANG · TKPI
@@ -841,13 +825,21 @@ export function MosslineHero() {
                 </div>
               ))}
             </div>
-            <Link
-              href="/login?next=/onboarding"
-              className="w-full min-h-[42px] px-4 rounded-xl bg-[#112219] text-white text-xs font-semibold hover:bg-[#15803D] transition-colors inline-flex items-center justify-center gap-2"
-            >
-              <span>Hitung Target Gizi Saya</span>
-              <ArrowRight size={14} />
-            </Link>
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <Link
+                href="/login?next=/onboarding"
+                className="flex-1 min-h-[44px] px-4 rounded-full bg-[#15803D] text-white text-xs sm:text-sm font-semibold hover:bg-[#166534] transition-colors shadow-[0_8px_22px_rgba(21,128,61,0.28)] inline-flex items-center justify-center gap-2"
+              >
+                <span>Daftar Sekarang</span>
+                <ArrowRight size={14} />
+              </Link>
+              <Link
+                href="/app"
+                className="min-h-[44px] px-4 rounded-full bg-white/90 border border-[#CFE0D4] text-[#112219] text-xs sm:text-sm font-semibold hover:bg-white transition-colors inline-flex items-center justify-center"
+              >
+                <span>Buka Dashboard</span>
+              </Link>
+            </div>
           </div>
         </div>
 
