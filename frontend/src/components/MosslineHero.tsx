@@ -84,18 +84,18 @@ const BOWL_HOTSPOTS: Hotspot[] = [
     focusDy: -10,
     focusScale: 1.56,
     spotlightRadius: "14%",
-    title: "Telur Rebus & Nasi Merah",
-    portion: "1 butir telur + 100 g nasi merah",
-    metric: "188 kkal · 9.1 g protein",
-    detail: "Karbohidrat kompleks, natrium rendah",
-    note: "Protein lengkap 6-7 g per butir telur dipadukan karbohidrat kompleks berenergi stabil.",
+    title: "Telur Rebus & Nasi Putih",
+    portion: "1 butir telur + 100 g nasi putih",
+    metric: "208 kkal · 9.0 g protein",
+    detail: "Sumber energi utama, natrium rendah",
+    note: "Protein lengkap 6-7 g per butir telur dipadukan karbohidrat dari nasi putih yang mudah dicerna.",
     macros: [
-      { label: "Energi", value: "188 kkal" },
-      { label: "Protein", value: "9.1 g" },
-      { label: "Lemak", value: "5.9 g" },
-      { label: "Karbo", value: "23.5 g" },
-      { label: "Gula", value: "0.6 g" },
-      { label: "Natrium", value: "71 mg" },
+      { label: "Energi", value: "208 kkal" },
+      { label: "Protein", value: "9.0 g" },
+      { label: "Lemak", value: "5.6 g" },
+      { label: "Karbo", value: "28.8 g" },
+      { label: "Gula", value: "0.7 g" },
+      { label: "Natrium", value: "63 mg" },
     ],
   },
 ];
@@ -396,7 +396,7 @@ export function MosslineHero() {
             <div className={`relative w-full h-full ${focusedItem ? "" : "mbg-hero-bob"}`}>
               <img
                 src="/images/mbg-hero-floating.jpg"
-                alt="Mangkuk gizi seimbang MBG dengan dada ayam panggang, nasi merah, alpukat, edamame, dan telur rebus"
+                alt="Mangkuk gizi seimbang MBG dengan dada ayam panggang, nasi putih, alpukat, edamame, dan telur rebus"
                 className="w-full h-full object-contain select-none pointer-events-none"
                 style={{
                   maskImage:
