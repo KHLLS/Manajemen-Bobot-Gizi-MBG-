@@ -8,10 +8,12 @@ import {
   CalendarClock,
   Camera,
   Droplets,
+  Globe,
   MessageSquareText,
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
+import { ICONS } from "./MbgStackDiagram";
 
 type Hotspot = {
   id: string;
@@ -784,9 +786,30 @@ export function MosslineHero() {
               <span className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 04 · Neraca Gizi Harian
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold tabular-nums">
-                Web · WA · Telegram
-              </span>
+              <div
+                className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#EBF2EC]"
+                aria-label="Tersedia di Web, WhatsApp, dan Telegram"
+              >
+                <span title="Web" className="inline-flex items-center justify-center text-[#15803D]">
+                  <Globe size={15} strokeWidth={2} aria-hidden="true" />
+                </span>
+                <img
+                  src={ICONS.whatsapp}
+                  alt="WhatsApp"
+                  title="WhatsApp"
+                  width={15}
+                  height={15}
+                  className="w-[15px] h-[15px] object-contain"
+                />
+                <img
+                  src={ICONS.telegram}
+                  alt="Telegram"
+                  title="Telegram"
+                  width={15}
+                  height={15}
+                  className="w-[15px] h-[15px] object-contain"
+                />
+              </div>
             </div>
             <div>
               <p className="font-editorial text-3xl text-[#112219] tabular-nums">
