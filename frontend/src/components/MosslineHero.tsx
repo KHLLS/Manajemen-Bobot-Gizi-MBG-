@@ -9,6 +9,7 @@ import {
   Camera,
   Droplets,
   MessageSquareText,
+  RotateCcw,
   ShieldCheck,
 } from "lucide-react";
 
@@ -17,9 +18,17 @@ type Hotspot = {
   /** Percentage inside the 16:9 image frame */
   xPct: number;
   yPct: number;
+  /** Camera offset & zoom when this ingredient is clicked */
+  focusDx: number;
+  focusDy: number;
+  focusScale: number;
+  spotlightRadius: string;
   title: string;
+  portion: string;
   metric: string;
   detail: string;
+  note: string;
+  macros: { label: string; value: string }[];
 };
 
 const BOWL_HOTSPOTS: Hotspot[] = [
@@ -27,25 +36,67 @@ const BOWL_HOTSPOTS: Hotspot[] = [
     id: "ayam",
     xPct: 41.5,
     yPct: 37.5,
+    focusDx: 7,
+    focusDy: 46,
+    focusScale: 1.54,
+    spotlightRadius: "15%",
     title: "Dada Ayam Panggang",
+    portion: "100 g matang · TKPI & USDA",
     metric: "165 kkal · 31 g protein",
     detail: "Per 100 g · Referensi TKPI & USDA",
+    note: "Protein padat rendah lemak jenuh untuk menjaga massa otot saat defisit kalori.",
+    macros: [
+      { label: "Energi", value: "165 kkal" },
+      { label: "Protein", value: "31.0 g" },
+      { label: "Lemak", value: "3.6 g" },
+      { label: "Karbo", value: "0.0 g" },
+      { label: "Gula", value: "0.0 g" },
+      { label: "Natrium", value: "74 mg" },
+    ],
   },
   {
     id: "alpukat",
     xPct: 59.5,
     yPct: 36,
+    focusDx: -5,
+    focusDy: 52,
+    focusScale: 1.56,
+    spotlightRadius: "14%",
     title: "Alpukat & Edamame",
-    metric: "Lemak sehat · Serat tinggi",
-    detail: "Bantu kenyang lebih lama saat defisit",
+    portion: "60 g alpukat + 40 g edamame",
+    metric: "145 kkal · Lemak sehat",
+    detail: "Lemak baik & serat tinggi · TKPI",
+    note: "Lemak tak jenuh tunggal dan serat tinggi membantu kenyang lebih lama tanpa lonjakan gula.",
+    macros: [
+      { label: "Energi", value: "145 kkal" },
+      { label: "Protein", value: "5.8 g" },
+      { label: "Lemak", value: "10.8 g" },
+      { label: "Karbo", value: "8.6 g" },
+      { label: "Serat", value: "6.1 g" },
+      { label: "Natrium", value: "12 mg" },
+    ],
   },
   {
     id: "telur",
     xPct: 53.5,
     yPct: 50,
+    focusDx: -1,
+    focusDy: -10,
+    focusScale: 1.56,
+    spotlightRadius: "14%",
     title: "Telur Rebus & Nasi Merah",
-    metric: "6-7 g protein / butir",
-    detail: "Karbohidrat kompleks, natrium terkendali",
+    portion: "1 butir telur + 100 g nasi merah",
+    metric: "188 kkal · 9.1 g protein",
+    detail: "Karbohidrat kompleks, natrium rendah",
+    note: "Protein lengkap 6-7 g per butir telur dipadukan karbohidrat kompleks berenergi stabil.",
+    macros: [
+      { label: "Energi", value: "188 kkal" },
+      { label: "Protein", value: "9.1 g" },
+      { label: "Lemak", value: "5.9 g" },
+      { label: "Karbo", value: "23.5 g" },
+      { label: "Gula", value: "0.6 g" },
+      { label: "Natrium", value: "71 mg" },
+    ],
   },
 ];
 
@@ -88,6 +139,7 @@ export function MosslineHero() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState(0);
   const [activeSpot, setActiveSpot] = useState<string>("ayam");
+  const [focusedSpot, setFocusedSpot] = useState<string | null>(null);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -139,6 +191,23 @@ export function MosslineHero() {
   const stage5Op = bandOpacity(progress, 0.68, 0.75, 0.82, 0.87);
   const stage6Op = progress < 0.84 ? 0 : smoothstep(0.84, 0.91, progress);
 
+  // Auto-release ingredient zoom when user scrolls away from Stage 3
+  useEffect(() => {
+    if (stage3Op < 0.15 && focusedSpot !== null) {
+      setFocusedSpot(null);
+    }
+  }, [stage3Op, focusedSpot]);
+
+  const focusedItem =
+    focusedSpot && stage3Op > 0.25
+      ? BOWL_HOTSPOTS.find((s) => s.id === focusedSpot) ?? null
+      : null;
+
+  const toggleFocusSpot = (id: string) => {
+    setActiveSpot(id);
+    setFocusedSpot((prev) => (prev === id ? null : id));
+  };
+
   // Smooth piecewise camera choreography for the floating bowl centerpiece
   let camX = 0;
   let camY = 58;
@@ -169,6 +238,13 @@ export function MosslineHero() {
     camX = lerp(0, -15, t);
     camY = lerp(18, 12, t);
     camScale = lerp(0.88, 1.04, t);
+  }
+
+  // Apply click-to-zoom ingredient focus camera override while in Stage 3
+  if (focusedItem) {
+    camX += focusedItem.focusDx;
+    camY += focusedItem.focusDy;
+    camScale = focusedItem.focusScale;
   }
 
   const activeChapterIdx =
@@ -308,12 +384,16 @@ export function MosslineHero() {
         {/* Centered 16:9 Floating Bowl Stage (feathered radial mask -> zero rectangular seam) */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div
-            className="relative w-[min(92vw,1060px)] aspect-video will-change-transform transition-transform duration-150 ease-out"
+            className={`relative w-[min(92vw,1060px)] aspect-video will-change-transform transition-transform ${
+              focusedItem
+                ? "duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                : "duration-300 ease-out"
+            }`}
             style={{
               transform: `translate3d(${camX}%, ${camY}px, 0) scale(${camScale})`,
             }}
           >
-            <div className="relative w-full h-full mbg-hero-bob">
+            <div className={`relative w-full h-full ${focusedItem ? "" : "mbg-hero-bob"}`}>
               <img
                 src="/images/mbg-hero-floating.jpg"
                 alt="Mangkuk gizi seimbang MBG dengan dada ayam panggang, nasi merah, alpukat, edamame, dan telur rebus"
@@ -327,6 +407,24 @@ export function MosslineHero() {
                 draggable={false}
               />
 
+              {/* Spotlight Focus Highlight Ring when an ingredient is clicked */}
+              {focusedItem && (
+                <div
+                  className="hidden md:block absolute inset-0 pointer-events-none transition-opacity duration-500"
+                  style={{
+                    background: `radial-gradient(circle at ${focusedItem.xPct}% ${focusedItem.yPct}%, transparent 0%, transparent ${focusedItem.spotlightRadius}, rgba(17, 34, 25, 0.32) 32%, transparent 56%)`,
+                  }}
+                >
+                  <div
+                    className="absolute -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full border-2 border-[#4ADE80]/90 shadow-[0_0_28px_rgba(74,222,128,0.45)]"
+                    style={{
+                      left: `${focusedItem.xPct}%`,
+                      top: `${focusedItem.yPct}%`,
+                    }}
+                  />
+                </div>
+              )}
+
               {/* STAGE 3 Interactive Hotspots (locked to 16:9 bowl, tooltips open ABOVE pins -> zero collision) */}
               <div
                 className="hidden md:block absolute inset-0 transition-opacity duration-300"
@@ -336,19 +434,27 @@ export function MosslineHero() {
                 }}
               >
                 {BOWL_HOTSPOTS.map((spot) => {
-                  const isOpen = activeSpot === spot.id;
+                  const isFocused = focusedSpot === spot.id;
+                  const isOpen = isFocused || (!focusedSpot && activeSpot === spot.id);
                   return (
                     <div
                       key={spot.id}
-                      className="absolute -translate-x-1/2 -translate-y-1/2 z-30"
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 z-30 transition-opacity duration-300 ${
+                        focusedSpot && !isFocused ? "opacity-35 hover:opacity-100" : "opacity-100"
+                      }`}
                       style={{ left: `${spot.xPct}%`, top: `${spot.yPct}%` }}
                     >
                       <button
                         type="button"
-                        onMouseEnter={() => setActiveSpot(spot.id)}
-                        onFocus={() => setActiveSpot(spot.id)}
-                        onClick={() => setActiveSpot(spot.id)}
+                        onMouseEnter={() => {
+                          if (!focusedSpot) setActiveSpot(spot.id);
+                        }}
+                        onFocus={() => {
+                          if (!focusedSpot) setActiveSpot(spot.id);
+                        }}
+                        onClick={() => toggleFocusSpot(spot.id)}
                         aria-label={`${spot.title}: ${spot.metric}`}
+                        aria-pressed={isFocused}
                         className="relative w-8 h-8 flex items-center justify-center rounded-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
                       >
                         <span
@@ -356,8 +462,8 @@ export function MosslineHero() {
                           aria-hidden="true"
                         />
                         <span
-                          className={`relative w-3.5 h-3.5 rounded-full border-2 border-white shadow-md transition-colors ${
-                            isOpen ? "bg-[#112219] scale-110" : "bg-[#15803D]"
+                          className={`relative w-3.5 h-3.5 rounded-full border-2 border-white shadow-md transition-transform ${
+                            isOpen ? "bg-[#112219] scale-115" : "bg-[#15803D]"
                           }`}
                         />
                       </button>
@@ -371,7 +477,7 @@ export function MosslineHero() {
                             {spot.metric}
                           </p>
                           <p className="text-[10px] text-[#5C6B60] mt-0.5 leading-snug">
-                            {spot.detail}
+                            {isFocused ? spot.portion : spot.detail}
                           </p>
                         </div>
                       )}
@@ -486,33 +592,77 @@ export function MosslineHero() {
 
             <div className="space-y-2 pointer-events-auto">
               {BOWL_HOTSPOTS.map((spot) => {
-                const selected = activeSpot === spot.id;
+                const isFocused = focusedSpot === spot.id;
+                const selected = isFocused || (!focusedSpot && activeSpot === spot.id);
                 return (
-                  <button
+                  <div
                     key={spot.id}
-                    type="button"
-                    onMouseEnter={() => setActiveSpot(spot.id)}
-                    onClick={() => setActiveSpot(spot.id)}
-                    className={`w-full text-left px-4 py-2.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
-                      selected
-                        ? "bg-white/95 border-[#15803D]/45 shadow-md"
+                    className={`rounded-2xl border transition-all overflow-hidden ${
+                      isFocused
+                        ? "bg-white/98 border-[#15803D] shadow-lg ring-1 ring-[#15803D]/25"
+                        : selected
+                        ? "bg-white/92 border-[#15803D]/40 shadow-sm"
                         : "bg-white/65 border-[#DCE8DF] hover:bg-white/85"
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span
-                        className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                          selected ? "bg-[#112219]" : "bg-[#15803D]"
-                        }`}
-                      />
-                      <span className="text-xs font-semibold text-[#112219] truncate">
-                        {spot.title}
+                    <button
+                      type="button"
+                      onMouseEnter={() => {
+                        if (!focusedSpot) setActiveSpot(spot.id);
+                      }}
+                      onClick={() => toggleFocusSpot(spot.id)}
+                      aria-expanded={isFocused}
+                      className="w-full text-left px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-2.5 h-2.5 rounded-full shrink-0 transition-transform ${
+                            isFocused
+                              ? "bg-[#15803D] scale-125 ring-4 ring-[#15803D]/20"
+                              : selected
+                              ? "bg-[#112219]"
+                              : "bg-[#15803D]"
+                          }`}
+                        />
+                        <span className="text-xs font-semibold text-[#112219] truncate">
+                          {spot.title}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono font-semibold text-[#15803D] shrink-0 tabular-nums">
+                        {spot.metric}
                       </span>
-                    </div>
-                    <span className="text-[11px] font-mono font-semibold text-[#15803D] shrink-0 tabular-nums">
-                      {spot.metric}
-                    </span>
-                  </button>
+                    </button>
+
+                    {isFocused && (
+                      <div className="px-4 pb-3.5 pt-1 border-t border-[#E6F0E8] space-y-2.5">
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#5C6B60]">
+                          <span>{spot.portion}</span>
+                          <button
+                            type="button"
+                            onClick={() => setFocusedSpot(null)}
+                            className="inline-flex items-center gap-1 text-[#15803D] font-semibold hover:underline cursor-pointer"
+                          >
+                            <RotateCcw size={11} />
+                            <span>Reset zoom</span>
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {spot.macros.map((m) => (
+                            <div
+                              key={m.label}
+                              className="rounded-xl bg-[#F4FAF5] border border-[#E1ECE3] px-2.5 py-1.5"
+                            >
+                              <p className="text-[10px] text-[#5C6B60]">{m.label}</p>
+                              <p className="text-xs font-bold text-[#112219] tabular-nums">
+                                {m.value}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                        <p className="text-[11px] text-[#47554B] leading-relaxed">{spot.note}</p>
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
