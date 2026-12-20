@@ -335,38 +335,13 @@ export function MosslineHero() {
       ref={containerRef}
       className="relative h-[620vh] scroll-mt-24"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#EBF4EC]">
-        {/* REAL COLORFUL SUNLIT INDONESIAN CLASSROOM BACKGROUND (Parallax Depth-of-Field) */}
-        <div
-          className="absolute inset-0 pointer-events-none will-change-transform"
-          style={{
-            transform: `translate3d(${(0.5 - progress) * 28}px, ${-progress * 24}px, 0) scale(${1.06 + progress * 0.07})`,
-          }}
-        >
-          <img
-            src="/images/mbg-classroom-bg.jpg"
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            className="w-full h-full object-cover object-center blur-[2px] saturate-[1.06] select-none"
-          />
-        </div>
-
-        {/* Soft Sage-Cream Daylight Veil (keeps classroom vivid & warm while preserving MBG palette + sharp text contrast) */}
+      <div className="sticky top-0 h-screen w-full overflow-hidden bg-gradient-to-b from-[#F5FAF6] via-[#EDF5EE] to-[#E2EFE5]">
+        {/* Soft Daylight Atmosphere Halo Behind Ompreng & Desk */}
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              "linear-gradient(180deg, rgba(244,250,245,0.68) 0%, rgba(238,247,240,0.34) 44%, rgba(229,242,232,0.52) 100%)",
-          }}
-        />
-
-        {/* Warm Morning Sunlight Glow Streaming From Left Classroom Windows */}
-        <div
-          className="absolute inset-0 pointer-events-none mbg-mist-drift opacity-75"
-          style={{
-            background:
-              "radial-gradient(50% 45% at 14% 26%, rgba(255,252,235,0.45) 0%, transparent 70%), radial-gradient(45% 35% at 52% 16%, rgba(255,255,255,0.42) 0%, transparent 72%)",
+              "radial-gradient(50% 42% at 50% 40%, rgba(255,255,255,0.88) 0%, rgba(236,247,239,0.35) 55%, transparent 100%)",
           }}
         />
 
@@ -459,7 +434,7 @@ export function MosslineHero() {
             className="w-full max-w-md space-y-3"
             style={{ pointerEvents: stage3Op > 0.35 ? "auto" : "none" }}
           >
-            <div className="space-y-1.5 bg-white/85 backdrop-blur-md rounded-2xl p-4 border border-white/90 shadow-sm">
+            <div className="space-y-1.5 bg-white/82 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none rounded-2xl p-3.5 sm:p-4 lg:p-0 border border-[#DCE8DF]/80 lg:border-0">
               <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 [ 01 · Analisis Komposisi Ompreng ]
               </p>
