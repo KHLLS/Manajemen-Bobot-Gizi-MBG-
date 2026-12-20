@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, Calculator, CalendarCheck, Database, MessageCircle, MessageSquareText, Pause, Play } from "lucide-react";
+import { ArrowRight, CalendarCheck, MessageSquareText, Pause, Play } from "lucide-react";
 import { PrismNav } from "@/components/PrismNav";
 import { MbgStackDiagram } from "@/components/MbgStackDiagram";
-import { HeroAmbientCanvas } from "@/components/HeroAmbientCanvas";
-import { HeroMobileScene } from "@/components/HeroMobileScene";
+import { MosslineHero } from "@/components/MosslineHero";
+import { AnimatedMetricsBar } from "@/components/AnimatedMetricsBar";
 import { StackedBars } from "@/components/bencho/stacked-bars/StackedBars";
 import { ContextMeter } from "@/components/bencho/context-meter/ContextMeter";
 import { Seek } from "@/components/bencho/seek/Seek";
@@ -59,63 +59,8 @@ export default function LandingPage() {
     <div className="min-h-screen text-[#112219]">
       <PrismNav activeHref="/" />
 
-      {/* Hero Section (OpenWA 2-Column 3D Mobile Scene + Grid/Bezier Canvas, MBG Light Botanical Glass) */}
-      <section id="beranda" className="relative pt-24 sm:pt-28 pb-10 px-5 sm:px-8 lg:px-10 overflow-hidden scroll-mt-24">
-        <HeroAmbientCanvas />
-
-        <div className="relative z-10 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center">
-          {/* Left Column: Editorial Headline + CTA + Trust Indicators */}
-          <div className="lg:col-span-6 text-left">
-            <h1 className="font-editorial text-4xl sm:text-5xl xl:text-[58px] font-normal tracking-[-0.03em] leading-[1.06] text-[#112219]">
-              <span className="block">Manajemen</span>
-              <span className="block text-[#15803D]">Bobot &amp; Gizi</span>
-              <span className="block text-[#15803D] sm:whitespace-nowrap">dalam Genggaman</span>
-            </h1>
-
-            <p className="mt-5 text-base sm:text-lg text-[#47554B] max-w-lg leading-relaxed">
-              Hitung kebutuhan kalori harian dengan formula Mifflin-St Jeor, catat
-              porsi makan dari basis data TKPI Kemenkes, dan sinkronkan jadwal
-              ke WhatsApp, Telegram, serta Google Calendar.
-            </p>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Link
-                href="/login?next=/onboarding"
-                className="min-h-[48px] px-5 sm:px-6 py-3 rounded-full bg-[#15803D] text-white text-sm sm:text-base font-medium hover:bg-[#166534] transition-colors shadow-[0_8px_24px_rgba(21,128,61,0.28)] inline-flex items-center gap-2 whitespace-nowrap"
-              >
-                <span>Daftar Sekarang</span>
-                <ArrowRight size={17} />
-              </Link>
-              <Link
-                href="/app"
-                className="min-h-[48px] px-5 sm:px-6 py-3 rounded-full glass-card text-[#112219] text-sm sm:text-base font-medium hover:bg-white/90 transition-colors inline-flex items-center gap-2 whitespace-nowrap"
-              >
-                <span>Buka Dashboard App</span>
-              </Link>
-            </div>
-
-            <ul className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs font-medium text-[#47554B]">
-              <li className="inline-flex items-center gap-1.5">
-                <Calculator size={14} className="text-[#15803D]" aria-hidden="true" />
-                <span>Mifflin-St Jeor</span>
-              </li>
-              <li className="inline-flex items-center gap-1.5">
-                <Database size={14} className="text-[#15803D]" aria-hidden="true" />
-                <span>Basis Data TKPI</span>
-              </li>
-              <li className="inline-flex items-center gap-1.5">
-                <MessageCircle size={14} className="text-[#15803D]" aria-hidden="true" />
-                <span>WA, Telegram &amp; Calendar</span>
-              </li>
-            </ul>
-          </div>
-
-          {/* Right Column: Interactive 3D Mobile Scene */}
-          <div className="lg:col-span-6">
-            <HeroMobileScene />
-          </div>
-        </div>
-      </section>
+      {/* Hero Section (Mossline-inspired 2.5D Parallax Floating Nutrition Bowl) */}
+      <MosslineHero />
 
       {/* Hero Bottom Feature Marquee Ticker */}
       <div className="relative border-y border-white/80 bg-white/55 backdrop-blur-xl overflow-hidden">
@@ -151,6 +96,9 @@ export default function LandingPage() {
           </button>
         </div>
       </div>
+
+      {/* Animated Nutrition & Platform Counters */}
+      <AnimatedMetricsBar />
 
       {/* Section 01: 2x2 Feature Bento */}
       <section id="fitur" className="py-16 sm:py-24 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
