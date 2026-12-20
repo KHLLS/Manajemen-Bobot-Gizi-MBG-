@@ -247,66 +247,66 @@ export function MosslineHero() {
     setFocusedSpot((prev) => (prev === id ? null : id));
   };
 
-  // Smooth container positioning (3D camera inside BowlScene3D handles real zoom & POV orbits)
-  let camX = 0;
-  let camY = 48;
-  let camScale = 1.0;
+  // Full-bleed 3D camera projection offset (fraction of viewport W/H -> zero rectangular clipping)
+  let viewOffsetX = 0;
+  let viewOffsetY = 0.04;
+  let zoomScale = 1.0;
 
   if (isCompact) {
     // Vertical stack choreography for mobile & tablet (< 1024px):
     // Bowl stays cleanly in the upper zone while text/cards sit below with zero overlap.
     if (progress < 0.16) {
       const t = smoothstep(0.0, 0.16, progress);
-      camX = 0;
-      camY = lerp(24, -40, t);
-      camScale = lerp(0.96, 0.94, t);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(0.03, -0.05, t);
+      zoomScale = lerp(0.86, 0.84, t);
     } else if (progress < 0.35) {
       const t = smoothstep(0.24, 0.35, progress);
-      camX = 0;
-      camY = lerp(-40, -175, t);
-      camScale = lerp(0.94, 0.92, t);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(-0.05, -0.21, t);
+      zoomScale = lerp(0.84, 0.78, t);
     } else if (progress < 0.55) {
       const t = smoothstep(0.46, 0.55, progress);
-      camX = 0;
-      camY = lerp(-175, -185, t);
-      camScale = lerp(0.92, 0.86, t);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(-0.21, -0.22, t);
+      zoomScale = lerp(0.78, 0.74, t);
     } else if (progress < 0.73) {
       const t = smoothstep(0.64, 0.73, progress);
-      camX = 0;
-      camY = lerp(-185, -140, t);
-      camScale = lerp(0.86, 0.76, t);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(-0.22, -0.17, t);
+      zoomScale = lerp(0.74, 0.66, t);
     } else {
       const t = smoothstep(0.81, 0.9, progress);
-      camX = 0;
-      camY = lerp(-140, -185, t);
-      camScale = lerp(0.76, 0.88, t);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(-0.17, -0.22, t);
+      zoomScale = lerp(0.66, 0.74, t);
     }
   } else {
     if (progress < 0.16) {
       const t = smoothstep(0.0, 0.16, progress);
-      camX = 0;
-      camY = lerp(22, 8, t);
-      camScale = lerp(0.92, 1.0, t);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(0.04, 0.01, t);
+      zoomScale = lerp(0.95, 1.02, t);
     } else if (progress < 0.35) {
       const t = smoothstep(0.24, 0.35, progress);
-      camX = lerp(0, 17, t);
-      camY = lerp(16, 4, t);
-      camScale = lerp(1.0, 1.02, t);
+      viewOffsetX = lerp(0, 0.17, t);
+      viewOffsetY = lerp(0.01, 0.01, t);
+      zoomScale = lerp(1.02, 1.04, t);
     } else if (progress < 0.55) {
       const t = smoothstep(0.46, 0.55, progress);
-      camX = lerp(17, -17, t);
-      camY = lerp(4, 8, t);
-      camScale = lerp(1.02, 1.0, t);
+      viewOffsetX = lerp(0.17, -0.17, t);
+      viewOffsetY = lerp(0.01, 0.02, t);
+      zoomScale = lerp(1.04, 1.0, t);
     } else if (progress < 0.73) {
       const t = smoothstep(0.64, 0.73, progress);
-      camX = lerp(-17, 0, t);
-      camY = lerp(8, 12, t);
-      camScale = lerp(1.0, 0.86, t);
+      viewOffsetX = lerp(-0.17, 0, t);
+      viewOffsetY = lerp(0.02, -0.02, t);
+      zoomScale = lerp(1.0, 0.84, t);
     } else {
       const t = smoothstep(0.81, 0.9, progress);
-      camX = lerp(0, -16, t);
-      camY = lerp(12, 8, t);
-      camScale = lerp(0.86, 0.98, t);
+      viewOffsetX = lerp(0, -0.16, t);
+      viewOffsetY = lerp(-0.02, 0.02, t);
+      zoomScale = lerp(0.84, 0.98, t);
     }
   }
 
@@ -444,28 +444,24 @@ export function MosslineHero() {
           </svg>
         </div>
 
-        {/* Interactive 3D Floating Bowl Stage (Blender GLB + Three.js Orbit 360°) */}
-        <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
-          <div
-            className="relative w-[min(94vw,860px)] h-[min(64vh,580px)] will-change-transform transition-transform duration-300 ease-out pointer-events-auto"
-            style={{
-              transform: `translate3d(${camX}%, ${camY}px, 0) scale(${camScale})`,
-            }}
-          >
-            <BowlScene3D
-              focusedSpot={stage3Op > 0.25 ? focusedSpot : null}
-              activeStage={activeChapterIdx}
-              interactive={stage3Op > 0.3}
-              onSelectIngredient={(id) => toggleFocusSpot(id)}
-            />
-            {stage3Op > 0.4 && (
-              <div className="hidden lg:flex justify-center pointer-events-none -mt-6">
-                <span className="px-3 py-1 rounded-full bg-white/75 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm">
-                  Geser mangkuk untuk putar 360° · Klik langsung bahan
-                </span>
-              </div>
-            )}
-          </div>
+        {/* Full-Bleed Interactive 3D Floating Bowl Stage (zero rectangular clipping) */}
+        <div className="absolute inset-0 z-10 w-full h-full pointer-events-auto">
+          <BowlScene3D
+            focusedSpot={stage3Op > 0.25 ? focusedSpot : null}
+            activeStage={activeChapterIdx}
+            interactive={stage3Op > 0.3}
+            viewOffsetX={viewOffsetX}
+            viewOffsetY={viewOffsetY}
+            zoomScale={zoomScale}
+            onSelectIngredient={(id) => toggleFocusSpot(id)}
+          />
+          {stage3Op > 0.4 && (
+            <div className="hidden lg:flex absolute bottom-7 right-12 pointer-events-none z-20">
+              <span className="px-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm">
+                Geser mangkuk untuk putar 360° · Klik langsung bahan
+              </span>
+            </div>
+          )}
         </div>
 
         {/* STAGE 1: Clean Airy Opening (Title cleanly above bowl, bottom polos + minimal scroll cue) */}
@@ -524,16 +520,18 @@ export function MosslineHero() {
           </div>
         </div>
 
-        {/* STAGE 3: Editorial + Interactive Ingredient Selector (bottom stack on mobile/tablet, left on desktop) */}
+        {/* STAGE 3: Editorial + Interactive Ingredient Selector (outer stays pointer-events-none so 3D bowl drags freely!) */}
         <div
           className="absolute inset-0 z-20 pointer-events-none flex items-end lg:items-center justify-center lg:justify-start pb-6 sm:pb-10 lg:pb-0 px-4 sm:px-8 lg:px-10 max-w-7xl mx-auto"
           style={{
             opacity: stage3Op,
             transform: `translate3d(0, ${(1 - stage3Op) * 22}px, 0)`,
-            pointerEvents: stage3Op > 0.35 ? "auto" : "none",
           }}
         >
-          <div className="w-full max-w-md space-y-3 sm:space-y-4">
+          <div
+            className="w-full max-w-md space-y-3 sm:space-y-4"
+            style={{ pointerEvents: stage3Op > 0.35 ? "auto" : "none" }}
+          >
             <div className="space-y-1.5 sm:space-y-2 bg-white/82 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none rounded-2xl p-3.5 sm:p-4 lg:p-0 border border-[#DCE8DF]/80 lg:border-0">
               <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 [ 01 · Analisis Komposisi Piring ]
@@ -759,16 +757,18 @@ export function MosslineHero() {
           </div>
         </div>
 
-        {/* STAGE 6: Frosted Neraca Gizi Harian Card (bottom stack on mobile/tablet, right on desktop) */}
+        {/* STAGE 6: Frosted Neraca Gizi Harian Card (outer stays pointer-events-none so 3D bowl drags freely!) */}
         <div
           className="absolute inset-0 z-20 pointer-events-none flex items-end lg:items-center justify-center lg:justify-end pb-7 sm:pb-10 lg:pb-0 px-4 sm:px-8 lg:px-10 max-w-7xl mx-auto"
           style={{
             opacity: stage6Op,
             transform: `translate3d(0, ${(1 - stage6Op) * 24}px, 0)`,
-            pointerEvents: stage6Op > 0.35 ? "auto" : "none",
           }}
         >
-          <div className="w-full max-w-md glass-card bg-white/90 lg:bg-transparent rounded-[24px] p-5 sm:p-6 space-y-3.5 sm:space-y-4 shadow-xl">
+          <div
+            className="w-full max-w-md glass-card bg-white/90 lg:bg-transparent rounded-[24px] p-5 sm:p-6 space-y-3.5 sm:space-y-4 shadow-xl"
+            style={{ pointerEvents: stage6Op > 0.35 ? "auto" : "none" }}
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 04 · Neraca Gizi Harian

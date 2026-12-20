@@ -33,6 +33,12 @@ type BowlScene3DProps = {
   focusedSpot: BowlIngredientId | null;
   activeStage: number;
   interactive: boolean;
+  /** Fraction of viewport width to shift bowl center (-0.2 left, +0.2 right) */
+  viewOffsetX?: number;
+  /** Fraction of viewport height to shift bowl center (-0.2 up, +0.2 down) */
+  viewOffsetY?: number;
+  /** Camera distance multiplier (1 = default, >1 = slightly smaller) */
+  zoomScale?: number;
   onSelectIngredient: (id: BowlIngredientId) => void;
   className?: string;
 };
@@ -41,6 +47,9 @@ export function BowlScene3D({
   focusedSpot,
   activeStage,
   interactive,
+  viewOffsetX = 0,
+  viewOffsetY = 0,
+  zoomScale = 1,
   onSelectIngredient,
   className = "",
 }: BowlScene3DProps) {
@@ -53,6 +62,9 @@ export function BowlScene3D({
   const stageRef = useRef<number>(activeStage);
   const interactiveRef = useRef<boolean>(interactive);
   const onSelectRef = useRef(onSelectIngredient);
+  const viewOffsetTargetRef = useRef({ x: viewOffsetX, y: viewOffsetY });
+  const viewOffsetCurrentRef = useRef({ x: viewOffsetX, y: viewOffsetY });
+  const zoomScaleRef = useRef(zoomScale);
   const userDraggingRef = useRef(false);
   const needsTweenRef = useRef(true);
   const presetKeyRef = useRef<BowlIngredientId | "idle" | "hero">("hero");
@@ -66,6 +78,12 @@ export function BowlScene3D({
   useEffect(() => {
     interactiveRef.current = interactive;
   }, [interactive]);
+
+  useEffect(() => {
+    viewOffsetTargetRef.current.x = viewOffsetX;
+    viewOffsetTargetRef.current.y = viewOffsetY;
+    zoomScaleRef.current = zoomScale;
+  }, [viewOffsetX, viewOffsetY, zoomScale]);
 
   useEffect(() => {
     focusedRef.current = focusedSpot;
@@ -184,7 +202,7 @@ export function BowlScene3D({
 
     const loader = new GLTFLoader();
     loader.load(
-      "/models/mbg-bowl.glb?v=2",
+      "/models/mbg-bowl.glb?v=3",
       (gltf) => {
         if (disposed) return;
         const model = gltf.scene;
@@ -264,12 +282,15 @@ export function BowlScene3D({
     renderer.domElement.addEventListener("pointermove", onPointerMove);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
 
+    let canvasW = container.clientWidth || 640;
+    let canvasH = Math.max(1, container.clientHeight || 420);
+
     const onResize = () => {
-      const w = container.clientWidth || 640;
-      const h = Math.max(1, container.clientHeight || 420);
-      camera.aspect = w / h;
+      canvasW = container.clientWidth || 640;
+      canvasH = Math.max(1, container.clientHeight || 420);
+      camera.aspect = canvasW / canvasH;
       camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
+      renderer.setSize(canvasW, canvasH);
     };
     const ro = new ResizeObserver(onResize);
     ro.observe(container);
@@ -283,6 +304,26 @@ export function BowlScene3D({
     const animate = () => {
       rafId = requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
+
+      // Smoothly update full-bleed camera view offset so bowl glides without any box clipping
+      const curOff = viewOffsetCurrentRef.current;
+      const tgtOff = viewOffsetTargetRef.current;
+      curOff.x = THREE.MathUtils.lerp(curOff.x, tgtOff.x, 0.12);
+      curOff.y = THREE.MathUtils.lerp(curOff.y, tgtOff.y, 0.12);
+      camera.setViewOffset(
+        canvasW,
+        canvasH,
+        -curOff.x * canvasW,
+        -curOff.y * canvasH,
+        canvasW,
+        canvasH
+      );
+
+      // Gentle scale adjustment per stage/viewport without cropping
+      if (rootGroup) {
+        const s = THREE.MathUtils.lerp(rootGroup.scale.x, zoomScaleRef.current, 0.12);
+        rootGroup.scale.setScalar(s);
+      }
 
       if (needsTweenRef.current && !userDraggingRef.current) {
         camera.position.lerp(goalPosRef.current, 0.08);
