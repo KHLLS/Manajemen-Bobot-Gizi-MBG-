@@ -20,10 +20,16 @@ type Hotspot = {
   /** Percentage inside the 16:9 image frame */
   xPct: number;
   yPct: number;
-  /** Camera offset & zoom when this ingredient is clicked */
+  /** Camera offset, zoom & 3D POV angle when this ingredient is clicked */
   focusDx: number;
   focusDy: number;
   focusScale: number;
+  povRotateX: number;
+  povRotateY: number;
+  povRotateZ: number;
+  povLabel: string;
+  /** Clickable food region overlaid directly on the bowl image */
+  hitZone: { left: string; top: string; width: string; height: string };
   spotlightRadius: string;
   title: string;
   portion: string;
@@ -38,9 +44,14 @@ const BOWL_HOTSPOTS: Hotspot[] = [
     id: "ayam",
     xPct: 41.5,
     yPct: 37.5,
-    focusDx: 7,
-    focusDy: 46,
-    focusScale: 1.54,
+    focusDx: 6,
+    focusDy: 42,
+    focusScale: 1.5,
+    povRotateX: 12,
+    povRotateY: -18,
+    povRotateZ: -3,
+    povLabel: "POV Samping Kiri",
+    hitZone: { left: "34%", top: "23%", width: "16%", height: "30%" },
     spotlightRadius: "15%",
     title: "Dada Ayam Panggang",
     portion: "100 g matang · TKPI & USDA",
@@ -61,8 +72,13 @@ const BOWL_HOTSPOTS: Hotspot[] = [
     xPct: 59.5,
     yPct: 36,
     focusDx: -5,
-    focusDy: 52,
-    focusScale: 1.56,
+    focusDy: 46,
+    focusScale: 1.52,
+    povRotateX: 20,
+    povRotateY: 16,
+    povRotateZ: 4,
+    povLabel: "POV Atas Kanan",
+    hitZone: { left: "49%", top: "18%", width: "21%", height: "28%" },
     spotlightRadius: "14%",
     title: "Alpukat & Edamame",
     portion: "60 g alpukat + 40 g edamame",
@@ -83,8 +99,13 @@ const BOWL_HOTSPOTS: Hotspot[] = [
     xPct: 53.5,
     yPct: 50,
     focusDx: -1,
-    focusDy: -10,
-    focusScale: 1.56,
+    focusDy: -8,
+    focusScale: 1.52,
+    povRotateX: -12,
+    povRotateY: 8,
+    povRotateZ: -1.5,
+    povLabel: "POV Depan Dekat",
+    hitZone: { left: "37%", top: "42%", width: "26%", height: "26%" },
     spotlightRadius: "14%",
     title: "Telur Rebus & Nasi Putih",
     portion: "1 butir telur + 100 g nasi putih",
@@ -219,10 +240,13 @@ export function MosslineHero() {
     setFocusedSpot((prev) => (prev === id ? null : id));
   };
 
-  // Smooth piecewise camera choreography for the floating bowl centerpiece
+  // Smooth piecewise camera choreography + 3D POV angles
   let camX = 0;
   let camY = 58;
   let camScale = 0.92;
+  let camRotateX = 0;
+  let camRotateY = 0;
+  let camRotateZ = 0;
 
   if (isCompact) {
     // Vertical stack choreography for mobile & tablet (< 1024px):
@@ -264,32 +288,44 @@ export function MosslineHero() {
       camX = lerp(0, 15, t);
       camY = lerp(22, 6, t);
       camScale = lerp(1.0, 1.15, t);
+      camRotateY = lerp(0, -5, t);
     } else if (progress < 0.55) {
       const t = smoothstep(0.46, 0.55, progress);
       camX = lerp(15, -16, t);
       camY = lerp(6, 10, t);
       camScale = lerp(1.15, 1.1, t);
+      camRotateY = lerp(-5, 6, t);
     } else if (progress < 0.73) {
       const t = smoothstep(0.64, 0.73, progress);
       camX = lerp(-16, 0, t);
       camY = lerp(10, 18, t);
       camScale = lerp(1.1, 0.88, t);
+      camRotateX = lerp(0, 6, t);
+      camRotateY = lerp(6, 0, t);
     } else {
       const t = smoothstep(0.81, 0.9, progress);
       camX = lerp(0, -15, t);
       camY = lerp(18, 12, t);
       camScale = lerp(0.88, 1.04, t);
+      camRotateX = lerp(6, 0, t);
+      camRotateY = lerp(0, 5, t);
     }
   }
 
-  // Apply click-to-zoom ingredient focus camera override while in Stage 3 (desktop only)
+  // Apply click-to-zoom + 3D POV camera rotation when an ingredient is clicked
   if (focusedItem && !isCompact) {
     camX += focusedItem.focusDx;
     camY += focusedItem.focusDy;
     camScale = focusedItem.focusScale;
+    camRotateX = focusedItem.povRotateX;
+    camRotateY = focusedItem.povRotateY;
+    camRotateZ = focusedItem.povRotateZ;
   } else if (focusedItem && isCompact) {
     camScale = 1.08;
     camY = -195;
+    camRotateX = focusedItem.povRotateX * 0.65;
+    camRotateY = focusedItem.povRotateY * 0.65;
+    camRotateZ = focusedItem.povRotateZ * 0.65;
   }
 
   const activeChapterIdx =
@@ -435,7 +471,8 @@ export function MosslineHero() {
                 : "duration-300 ease-out"
             }`}
             style={{
-              transform: `translate3d(${camX}%, ${camY}px, 0) scale(${camScale})`,
+              transform: `perspective(1150px) translate3d(${camX}%, ${camY}px, 0) scale(${camScale}) rotateX(${camRotateX}deg) rotateY(${camRotateY}deg) rotateZ(${camRotateZ}deg)`,
+              transformStyle: "preserve-3d",
             }}
           >
             <div className={`relative w-full h-full ${focusedItem ? "" : "mbg-hero-bob"}`}>
@@ -452,10 +489,41 @@ export function MosslineHero() {
                 draggable={false}
               />
 
-              {/* Soft Spotlight Dimming when an ingredient is clicked (desktop, no hard green circle ring) */}
+              {/* Direct Clickable Food Regions on the Bowl (works on mobile, tablet & desktop) */}
+              <div
+                className="absolute inset-0 z-20"
+                style={{
+                  pointerEvents: stage3Op > 0.35 ? "auto" : "none",
+                }}
+              >
+                {BOWL_HOTSPOTS.map((spot) => {
+                  const isFocused = focusedSpot === spot.id;
+                  return (
+                    <button
+                      key={`zone-${spot.id}`}
+                      type="button"
+                      onMouseEnter={() => {
+                        if (!focusedSpot) setActiveSpot(spot.id);
+                      }}
+                      onClick={() => toggleFocusSpot(spot.id)}
+                      aria-label={`Sorot ${spot.title} (${spot.povLabel})`}
+                      aria-pressed={isFocused}
+                      className="absolute rounded-[40%] cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]/70"
+                      style={{
+                        left: spot.hitZone.left,
+                        top: spot.hitZone.top,
+                        width: spot.hitZone.width,
+                        height: spot.hitZone.height,
+                      }}
+                    />
+                  );
+                })}
+              </div>
+
+              {/* Soft Spotlight Dimming when an ingredient is clicked (no hard green circle ring) */}
               {focusedItem && (
                 <div
-                  className="hidden lg:block absolute inset-0 pointer-events-none transition-opacity duration-500"
+                  className="absolute inset-0 pointer-events-none transition-opacity duration-500"
                   style={{
                     background: `radial-gradient(circle at ${focusedItem.xPct}% ${focusedItem.yPct}%, transparent 0%, transparent ${focusedItem.spotlightRadius}, rgba(17, 34, 25, 0.28) 32%, transparent 56%)`,
                   }}
@@ -656,7 +724,9 @@ export function MosslineHero() {
                     {isFocused && (
                       <div className="px-4 pb-3.5 pt-1 border-t border-[#E6F0E8] space-y-2.5">
                         <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-[#5C6B60]">
-                          <span>{spot.portion}</span>
+                          <span>
+                            {spot.povLabel} · {spot.portion}
+                          </span>
                           <button
                             type="button"
                             onClick={() => setFocusedSpot(null)}
