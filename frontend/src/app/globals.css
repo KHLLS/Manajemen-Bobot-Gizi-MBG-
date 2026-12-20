@@ -291,6 +291,8 @@
   .mbg-hero-bob,
   .mbg-hero-bob-slow,
   .mbg-mist-drift,
+  .mbg-cloud-slow,
+  .mbg-cloud-fast,
   .mbg-spot-ping,
   .mbg-hero-rise {
     animation: none;
@@ -319,6 +321,14 @@
   animation: mbg-mist-drift 18s ease-in-out infinite alternate;
 }
 
+.mbg-cloud-slow {
+  animation: mbg-cloud-drift 34s ease-in-out infinite alternate;
+}
+
+.mbg-cloud-fast {
+  animation: mbg-cloud-drift 22s ease-in-out -7s infinite alternate-reverse;
+}
+
 .mbg-spot-ping {
   animation: mbg-spot-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
@@ -342,6 +352,15 @@
   }
   to {
     transform: translateX(2%) scale(1.06);
+  }
+}
+
+@keyframes mbg-cloud-drift {
+  from {
+    transform: translate3d(-3.5%, 0, 0);
+  }
+  to {
+    transform: translate3d(3.5%, -6px, 0);
   }
 }
 

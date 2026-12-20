@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowRight } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowRight,
+  CalendarClock,
+  Camera,
+  Droplets,
+  MessageSquareText,
+  ShieldCheck,
+} from "lucide-react";
 
 type Hotspot = {
   id: string;
@@ -12,7 +20,6 @@ type Hotspot = {
   title: string;
   metric: string;
   detail: string;
-  align?: "left" | "right";
 };
 
 const BOWL_HOTSPOTS: Hotspot[] = [
@@ -23,7 +30,6 @@ const BOWL_HOTSPOTS: Hotspot[] = [
     title: "Dada Ayam Panggang",
     metric: "165 kkal · 31 g protein",
     detail: "Per 100 g · Referensi TKPI & USDA",
-    align: "left",
   },
   {
     id: "alpukat",
@@ -32,7 +38,6 @@ const BOWL_HOTSPOTS: Hotspot[] = [
     title: "Alpukat & Edamame",
     metric: "Lemak sehat · Serat tinggi",
     detail: "Bantu kenyang lebih lama saat defisit",
-    align: "right",
   },
   {
     id: "telur",
@@ -41,18 +46,41 @@ const BOWL_HOTSPOTS: Hotspot[] = [
     title: "Telur Rebus & Nasi Merah",
     metric: "6-7 g protein / butir",
     detail: "Karbohidrat kompleks, natrium terkendali",
-    align: "right",
   },
+];
+
+const CHAPTERS = [
+  { id: "01", label: "Pembuka", target: 0.0 },
+  { id: "02", label: "Ringkasan", target: 0.21 },
+  { id: "03", label: "Komposisi", target: 0.4 },
+  { id: "04", label: "Batas WHO", target: 0.59 },
+  { id: "05", label: "Ekosistem", target: 0.76 },
+  { id: "06", label: "Neraca", target: 0.94 },
 ];
 
 function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));
 }
 
-function bandOpacity(p: number, fadeInStart: number, fadeInEnd: number, fadeOutStart: number, fadeOutEnd: number): number {
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * clamp01(t);
+}
+
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = clamp01((x - edge0) / Math.max(0.0001, edge1 - edge0));
+  return t * t * (3 - 2 * t);
+}
+
+function bandOpacity(
+  p: number,
+  fadeInStart: number,
+  fadeInEnd: number,
+  fadeOutStart: number,
+  fadeOutEnd: number
+): number {
   if (p <= fadeInStart || p >= fadeOutEnd) return 0;
-  if (p < fadeInEnd) return clamp01((p - fadeInStart) / Math.max(0.001, fadeInEnd - fadeInStart));
-  if (p > fadeOutStart) return clamp01((fadeOutEnd - p) / Math.max(0.001, fadeOutEnd - fadeOutStart));
+  if (p < fadeInEnd) return smoothstep(fadeInStart, fadeInEnd, p);
+  if (p > fadeOutStart) return 1 - smoothstep(fadeOutStart, fadeOutEnd, p);
   return 1;
 }
 
@@ -89,43 +117,200 @@ export function MosslineHero() {
     };
   }, []);
 
-  // 3 choreographed stages inspired by Mossline:
-  // Stage 1 (0.00 - 0.30): Centered editorial hero above floating bowl + bottom tagline & HUD
-  // Stage 2 (0.28 - 0.68): Zoomed bowl + top-left narrative + accurate ingredient hotspots
-  // Stage 3 (0.65 - 1.00): Bowl shifts slightly left + right glass balance summary card
-  const stage1Op = progress < 0.22 ? 1 : clamp01((0.33 - progress) / 0.11);
-  const stage2Op = bandOpacity(progress, 0.26, 0.36, 0.62, 0.72);
-  const stage3Op = progress < 0.66 ? 0 : clamp01((progress - 0.66) / 0.12);
+  const jumpToChapter = (target: number) => {
+    const el = containerRef.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
+    window.scrollTo({ top: top + scrollable * target, behavior: "smooth" });
+  };
 
-  // Camera motion on the floating bowl frame
-  const zoomIn = clamp01(progress / 0.55);
-  const shiftLeft = clamp01((progress - 0.62) / 0.25);
-  const camScale = 1 + zoomIn * 0.16 - shiftLeft * 0.06;
-  const camTranslateY = 38 - zoomIn * 34;
-  const camTranslateX = -shiftLeft * 12;
+  // 6 choreographed stages across 620vh:
+  // 1 (0.00-0.14): Clean opening (centered title above bowl, bottom polos + minimal scroll cue)
+  // 2 (0.14-0.30): Intro tagline + CTAs (bottom-left) & TKPI telemetry (bottom-right)
+  // 3 (0.30-0.50): Bowl pans RIGHT + zooms in; left column editorial + non-overlapping bowl hotspots
+  // 4 (0.50-0.68): Bowl pans LEFT; right column WHO sugar/sodium/hydration meters
+  // 5 (0.68-0.84): Bowl centers & pulls back; 3 orbiting ecosystem callout cards
+  // 6 (0.84-1.00): Bowl settles LEFT; right frosted Neraca Gizi Harian card
+  const stage1Op = progress < 0.1 ? 1 : 1 - smoothstep(0.1, 0.17, progress);
+  const stage2Op = bandOpacity(progress, 0.13, 0.2, 0.27, 0.33);
+  const stage3Op = bandOpacity(progress, 0.3, 0.37, 0.47, 0.53);
+  const stage4Op = bandOpacity(progress, 0.5, 0.57, 0.65, 0.71);
+  const stage5Op = bandOpacity(progress, 0.68, 0.75, 0.82, 0.87);
+  const stage6Op = progress < 0.84 ? 0 : smoothstep(0.84, 0.91, progress);
+
+  // Smooth piecewise camera choreography for the floating bowl centerpiece
+  let camX = 0;
+  let camY = 58;
+  let camScale = 0.92;
+
+  if (progress < 0.16) {
+    const t = smoothstep(0.0, 0.16, progress);
+    camX = 0;
+    camY = lerp(58, 22, t);
+    camScale = lerp(0.92, 1.0, t);
+  } else if (progress < 0.35) {
+    const t = smoothstep(0.24, 0.35, progress);
+    camX = lerp(0, 15, t);
+    camY = lerp(22, 6, t);
+    camScale = lerp(1.0, 1.15, t);
+  } else if (progress < 0.55) {
+    const t = smoothstep(0.46, 0.55, progress);
+    camX = lerp(15, -16, t);
+    camY = lerp(6, 10, t);
+    camScale = lerp(1.15, 1.1, t);
+  } else if (progress < 0.73) {
+    const t = smoothstep(0.64, 0.73, progress);
+    camX = lerp(-16, 0, t);
+    camY = lerp(10, 18, t);
+    camScale = lerp(1.1, 0.88, t);
+  } else {
+    const t = smoothstep(0.81, 0.9, progress);
+    camX = lerp(0, -15, t);
+    camY = lerp(18, 12, t);
+    camScale = lerp(0.88, 1.04, t);
+  }
+
+  const activeChapterIdx =
+    progress < 0.14
+      ? 0
+      : progress < 0.31
+      ? 1
+      : progress < 0.5
+      ? 2
+      : progress < 0.68
+      ? 3
+      : progress < 0.84
+      ? 4
+      : 5;
 
   return (
     <section
       id="beranda"
       ref={containerRef}
-      className="relative h-[320vh] scroll-mt-24"
+      className="relative h-[620vh] scroll-mt-24"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-gradient-to-b from-[#F5FAF6] via-[#EDF6EF] to-[#E3F0E6]">
-        {/* Ambient Drifting Mist Overlay */}
+      <div className="sticky top-0 h-screen w-full overflow-hidden bg-gradient-to-b from-[#F5FAF6] via-[#EDF5EE] to-[#E2EFE5]">
+        {/* Soft Sun Atmosphere Halo Behind Centerpiece */}
         <div
-          className="absolute inset-0 pointer-events-none mbg-mist-drift opacity-75"
+          className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              "radial-gradient(42% 30% at 50% 78%, rgba(255,255,255,0.75) 0%, transparent 72%), radial-gradient(36% 24% at 32% 62%, rgba(226,240,229,0.55) 0%, transparent 70%)",
+              "radial-gradient(46% 38% at 50% 42%, rgba(255,255,255,0.88) 0%, rgba(236,247,239,0.35) 55%, transparent 100%)",
           }}
         />
 
-        {/* Centered 16:9 Floating Bowl Stage (locked aspect box so hotspots never drift) */}
+        {/* Parallax Cloud Layer 1 (Upper Sky, Slow Drift) */}
+        <div
+          className="absolute inset-x-0 top-0 h-[55vh] pointer-events-none will-change-transform"
+          style={{
+            transform: `translate3d(${-progress * 90}px, ${-progress * 32}px, 0)`,
+          }}
+        >
+          <div className="relative w-full h-full mbg-cloud-slow opacity-75">
+            <svg
+              viewBox="0 0 1440 360"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="w-full h-full object-cover"
+              aria-hidden="true"
+            >
+              <g filter="url(#mbg-cloud-blur-lg)">
+                <ellipse cx="210" cy="130" rx="190" ry="52" fill="#FFFFFF" fillOpacity="0.82" />
+                <ellipse cx="330" cy="148" rx="140" ry="42" fill="#FFFFFF" fillOpacity="0.68" />
+                <ellipse cx="1180" cy="112" rx="220" ry="58" fill="#FFFFFF" fillOpacity="0.8" />
+                <ellipse cx="1020" cy="140" rx="150" ry="40" fill="#FFFFFF" fillOpacity="0.62" />
+                <ellipse cx="720" cy="78" rx="240" ry="44" fill="#FFFFFF" fillOpacity="0.52" />
+              </g>
+              <defs>
+                <filter id="mbg-cloud-blur-lg" x="-80" y="-40" width="1600" height="440" filterUnits="userSpaceOnUse">
+                  <feGaussianBlur stdDeviation="24" />
+                </filter>
+              </defs>
+            </svg>
+          </div>
+        </div>
+
+        {/* Parallax Cloud Layer 2 (Mid-Lower Mist, Faster Drift) */}
+        <div
+          className="absolute inset-x-0 bottom-0 h-[44vh] pointer-events-none will-change-transform"
+          style={{
+            transform: `translate3d(${progress * 110}px, ${progress * 18}px, 0)`,
+          }}
+        >
+          <div className="relative w-full h-full mbg-cloud-fast opacity-80">
+            <svg
+              viewBox="0 0 1440 320"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="w-full h-full object-cover"
+              aria-hidden="true"
+            >
+              <g filter="url(#mbg-cloud-blur-sm)">
+                <ellipse cx="160" cy="230" rx="240" ry="64" fill="#FFFFFF" fillOpacity="0.72" />
+                <ellipse cx="740" cy="265" rx="340" ry="70" fill="#FFFFFF" fillOpacity="0.68" />
+                <ellipse cx="1290" cy="220" rx="250" ry="66" fill="#FFFFFF" fillOpacity="0.75" />
+              </g>
+              <defs>
+                <filter id="mbg-cloud-blur-sm" x="-120" y="60" width="1680" height="320" filterUnits="userSpaceOnUse">
+                  <feGaussianBlur stdDeviation="28" />
+                </filter>
+              </defs>
+            </svg>
+          </div>
+        </div>
+
+        {/* Subtle Floating Botanical Leaf & Droplet Accents (Parallax Depth) */}
+        <div
+          className="hidden md:block absolute inset-0 pointer-events-none will-change-transform opacity-60"
+          style={{
+            transform: `translate3d(0, ${-progress * 65}px, 0)`,
+          }}
+        >
+          <svg
+            viewBox="0 0 1440 900"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="w-full h-full"
+            aria-hidden="true"
+          >
+            {/* Subtle sage botanical leaf silhouette left */}
+            <path
+              d="M148 310C172 288 205 292 214 316C190 338 158 334 148 310Z"
+              fill="#15803D"
+              fillOpacity="0.1"
+              stroke="#15803D"
+              strokeOpacity="0.22"
+              strokeWidth="1.2"
+            />
+            <path
+              d="M148 310C172 311 196 314 214 316"
+              stroke="#15803D"
+              strokeOpacity="0.24"
+              strokeWidth="1"
+            />
+            {/* Subtle sage leaf silhouette right */}
+            <path
+              d="M1262 276C1282 252 1314 252 1326 274C1306 298 1274 298 1262 276Z"
+              fill="#16A34A"
+              fillOpacity="0.09"
+              stroke="#15803D"
+              strokeOpacity="0.2"
+              strokeWidth="1.2"
+            />
+            {/* Subtle elevation horizon dots */}
+            <circle cx="240" cy="640" r="3" fill="#15803D" fillOpacity="0.22" />
+            <circle cx="1195" cy="590" r="2.5" fill="#15803D" fillOpacity="0.2" />
+            <circle cx="1110" cy="220" r="2" fill="#16A34A" fillOpacity="0.24" />
+          </svg>
+        </div>
+
+        {/* Centered 16:9 Floating Bowl Stage (feathered radial mask -> zero rectangular seam) */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div
-            className="relative w-[min(94vw,1120px)] aspect-video will-change-transform"
+            className="relative w-[min(92vw,1060px)] aspect-video will-change-transform transition-transform duration-150 ease-out"
             style={{
-              transform: `translate3d(${camTranslateX}%, ${camTranslateY}px, 0) scale(${camScale})`,
+              transform: `translate3d(${camX}%, ${camY}px, 0) scale(${camScale})`,
             }}
           >
             <div className="relative w-full h-full mbg-hero-bob">
@@ -135,19 +320,19 @@ export function MosslineHero() {
                 className="w-full h-full object-contain select-none pointer-events-none"
                 style={{
                   maskImage:
-                    "radial-gradient(ellipse 72% 76% at 50% 52%, #000 58%, transparent 100%)",
+                    "radial-gradient(ellipse 44% 46% at 50% 52%, #000 56%, rgba(0,0,0,0.68) 74%, transparent 96%)",
                   WebkitMaskImage:
-                    "radial-gradient(ellipse 72% 76% at 50% 52%, #000 58%, transparent 100%)",
+                    "radial-gradient(ellipse 44% 46% at 50% 52%, #000 56%, rgba(0,0,0,0.68) 74%, transparent 96%)",
                 }}
                 draggable={false}
               />
 
-              {/* Stage 2 Interactive Hotspots (inside locked 16:9 frame & clickable) */}
+              {/* STAGE 3 Interactive Hotspots (locked to 16:9 bowl, tooltips open ABOVE pins -> zero collision) */}
               <div
                 className="hidden md:block absolute inset-0 transition-opacity duration-300"
                 style={{
-                  opacity: stage2Op,
-                  pointerEvents: stage2Op > 0.35 ? "auto" : "none",
+                  opacity: stage3Op,
+                  pointerEvents: stage3Op > 0.35 ? "auto" : "none",
                 }}
               >
                 {BOWL_HOTSPOTS.map((spot) => {
@@ -172,17 +357,13 @@ export function MosslineHero() {
                         />
                         <span
                           className={`relative w-3.5 h-3.5 rounded-full border-2 border-white shadow-md transition-colors ${
-                            isOpen ? "bg-[#112219]" : "bg-[#15803D]"
+                            isOpen ? "bg-[#112219] scale-110" : "bg-[#15803D]"
                           }`}
                         />
                       </button>
 
                       {isOpen && (
-                        <div
-                          className={`absolute top-1/2 -translate-y-1/2 w-56 rounded-2xl bg-white/92 backdrop-blur-md border border-[#CFE0D4] shadow-xl px-3.5 py-2.5 pointer-events-none ${
-                            spot.align === "left" ? "right-10 text-right" : "left-10 text-left"
-                          }`}
-                        >
+                        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-56 rounded-2xl bg-white/95 backdrop-blur-md border border-[#CFE0D4] shadow-xl px-3.5 py-2.5 text-center pointer-events-none">
                           <p className="text-[11px] font-semibold text-[#112219] leading-tight">
                             {spot.title}
                           </p>
@@ -202,24 +383,22 @@ export function MosslineHero() {
           </div>
         </div>
 
-        {/* STAGE 1: Centered Headline in Open Sky + Bottom-Left Tagline/CTAs + Bottom-Right Telemetry */}
+        {/* STAGE 1: Clean Airy Opening (Title cleanly above bowl, bottom polos + minimal scroll cue) */}
         <div
-          className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between pt-20 sm:pt-24 pb-8 sm:pb-10 px-5 sm:px-10 max-w-7xl mx-auto"
+          className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between pt-20 sm:pt-24 pb-8 px-5 sm:px-10 max-w-7xl mx-auto"
           style={{
             opacity: stage1Op,
-            transform: `translate3d(0, ${-progress * 70}px, 0)`,
-            pointerEvents: stage1Op > 0.35 ? "auto" : "none",
+            transform: `translate3d(0, ${-progress * 90}px, 0)`,
           }}
         >
-          {/* Top Centered Editorial Title */}
-          <div className="text-center max-w-4xl mx-auto pointer-events-none">
+          <div className="text-center max-w-4xl mx-auto">
             <div className="overflow-hidden inline-block mb-3">
-              <span className="mbg-hero-rise inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EBF2EC] border border-[#CFE0D4] text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
+              <span className="mbg-hero-rise inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 backdrop-blur-md border border-[#CFE0D4] text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
                 Manajemen Bobot &amp; Gizi
               </span>
             </div>
-            <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[68px] font-normal tracking-[-0.03em] leading-[1.02] text-[#112219]">
+            <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[66px] font-normal tracking-[-0.03em] leading-[1.03] text-[#112219]">
               <span className="block overflow-hidden">
                 <span className="block mbg-hero-rise">
                   Kendali <span className="text-[#15803D]">Bobot &amp; Gizi</span> Harian
@@ -228,11 +407,27 @@ export function MosslineHero() {
             </h1>
           </div>
 
-          {/* Bottom Split Bar: Left Tagline & CTAs | Right Telemetry HUD & Scroll Cue */}
+          <div className="flex justify-center">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/65 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono font-semibold uppercase tracking-widest text-[#47554B]">
+              <span>Scroll untuk jelajahi</span>
+              <ArrowDown size={12} className="text-[#15803D]" />
+            </span>
+          </div>
+        </div>
+
+        {/* STAGE 2: Intro Tagline, CTAs & Live Telemetry HUD (revealed after user starts scrolling) */}
+        <div
+          className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-end pb-10 sm:pb-12 px-5 sm:px-10 max-w-7xl mx-auto"
+          style={{
+            opacity: stage2Op,
+            transform: `translate3d(0, ${(1 - stage2Op) * 26}px, 0)`,
+            pointerEvents: stage2Op > 0.35 ? "auto" : "none",
+          }}
+        >
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-md space-y-4 pointer-events-auto">
-              <div className="border-l-2 border-[#15803D] pl-3.5">
-                <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">
+              <div className="border-l-2 border-[#15803D] pl-3.5 bg-white/65 backdrop-blur-md rounded-r-2xl py-2.5 pr-4 border border-l-0 border-[#DCE8DF]/80">
+                <p className="text-xs sm:text-sm text-[#314036] leading-relaxed">
                   Hitung target kalori Mifflin-St Jeor, catat makan dari teks atau foto via TKPI
                   Kemenkes, dan pantau batas gula serta garam WHO secara otomatis.
                 </p>
@@ -247,63 +442,227 @@ export function MosslineHero() {
                 </Link>
                 <Link
                   href="/app"
-                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-white/85 backdrop-blur-md border border-[#CFE0D4] text-[#112219] text-xs sm:text-sm font-semibold hover:bg-white transition-colors inline-flex items-center gap-2"
+                  className="min-h-[44px] px-5 py-2.5 rounded-full bg-white/88 backdrop-blur-md border border-[#CFE0D4] text-[#112219] text-xs sm:text-sm font-semibold hover:bg-white transition-colors inline-flex items-center gap-2"
                 >
                   <span>Buka Dashboard</span>
                 </Link>
               </div>
             </div>
 
-            <div className="hidden md:flex flex-col items-end gap-3 text-right pointer-events-none">
-              <div className="px-3.5 py-2.5 rounded-2xl bg-white/75 backdrop-blur-md border border-[#DCE8DF] font-mono text-[10px] text-[#47554B] space-y-0.5 tabular-nums">
+            <div className="hidden md:flex flex-col items-end gap-2 text-right pointer-events-none">
+              <div className="px-4 py-3 rounded-2xl bg-white/78 backdrop-blur-md border border-[#DCE8DF] font-mono text-[10px] text-[#47554B] space-y-1 tabular-nums shadow-sm">
                 <p className="font-semibold text-[#15803D] uppercase tracking-wider">
                   PIRING SEIMBANG · TKPI
                 </p>
                 <p>ENERGI 442 KKAL · PROTEIN 38 G</p>
                 <p>GULA 2.1 G · NATRIUM 310 MG</p>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-widest text-[#5C6B60]">
-                <span>Scroll untuk jelajahi</span>
-                <ArrowDown size={12} className="text-[#15803D]" />
-              </span>
             </div>
           </div>
         </div>
 
-        {/* STAGE 2: Top-Left Narrative Callout Over Zoomed Bowl */}
+        {/* STAGE 3: Left Editorial + Interactive Ingredient Selector (Bowl is shifted RIGHT -> zero overlap) */}
         <div
-          className="absolute inset-x-0 top-20 sm:top-24 z-10 pointer-events-none px-5 sm:px-10 max-w-7xl mx-auto"
+          className="absolute inset-0 z-20 pointer-events-none flex items-center justify-start px-5 sm:px-10 max-w-7xl mx-auto"
           style={{
-            opacity: stage2Op,
-            transform: `translate3d(0, ${(1 - stage2Op) * 20}px, 0)`,
+            opacity: stage3Op,
+            transform: `translate3d(0, ${(1 - stage3Op) * 22}px, 0)`,
+            pointerEvents: stage3Op > 0.35 ? "auto" : "none",
           }}
         >
-          <div className="max-w-md space-y-2">
-            <p className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
-              [ Analisis Komposisi Piring ]
-            </p>
-            <h2 className="font-editorial text-2xl sm:text-4xl text-[#112219] leading-tight">
-              Kenali kalori, makro, dan batas WHO dari setiap bahan
-            </h2>
-            <p className="text-xs sm:text-sm text-[#47554B]">
-              Arahkan kursor ke titik hijau pada piring untuk melihat contoh rincian gizi per bahan.
-            </p>
+          <div className="w-full max-w-md space-y-4">
+            <div className="space-y-2">
+              <p className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
+                [ 01 · Analisis Komposisi Piring ]
+              </p>
+              <h2 className="font-editorial text-3xl sm:text-4xl text-[#112219] leading-tight">
+                Kenali kalori, makro, dan sumber gizi dari setiap bahan
+              </h2>
+              <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">
+                Pilih bahan di bawah atau klik titik hijau pada mangkuk di kanan untuk melihat
+                rincian nilai gizi berbasis TKPI Kemenkes &amp; USDA.
+              </p>
+            </div>
+
+            <div className="space-y-2 pointer-events-auto">
+              {BOWL_HOTSPOTS.map((spot) => {
+                const selected = activeSpot === spot.id;
+                return (
+                  <button
+                    key={spot.id}
+                    type="button"
+                    onMouseEnter={() => setActiveSpot(spot.id)}
+                    onClick={() => setActiveSpot(spot.id)}
+                    className={`w-full text-left px-4 py-2.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                      selected
+                        ? "bg-white/95 border-[#15803D]/45 shadow-md"
+                        : "bg-white/65 border-[#DCE8DF] hover:bg-white/85"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                          selected ? "bg-[#112219]" : "bg-[#15803D]"
+                        }`}
+                      />
+                      <span className="text-xs font-semibold text-[#112219] truncate">
+                        {spot.title}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-mono font-semibold text-[#15803D] shrink-0 tabular-nums">
+                      {spot.metric}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        {/* STAGE 3: Right Frosted Nutrition Balance Summary Card */}
+        {/* STAGE 4: Right Panel WHO Sugar, Sodium & Hydration Guard (Bowl is shifted LEFT) */}
         <div
           className="absolute inset-0 z-20 pointer-events-none flex items-center justify-end px-5 sm:px-10 max-w-7xl mx-auto"
           style={{
-            opacity: stage3Op,
-            transform: `translate3d(0, ${(1 - stage3Op) * 24}px, 0)`,
-            pointerEvents: stage3Op > 0.35 ? "auto" : "none",
+            opacity: stage4Op,
+            transform: `translate3d(0, ${(1 - stage4Op) * 24}px, 0)`,
+          }}
+        >
+          <div className="w-full max-w-md glass-card rounded-[24px] p-6 space-y-4 shadow-xl">
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
+                [ 02 · Pagar Batas Harian WHO ]
+              </p>
+              <h2 className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight">
+                Gula, natrium, dan hidrasi terjaga otomatis
+              </h2>
+              <p className="text-xs text-[#47554B] leading-relaxed">
+                Sistem langsung memberi peringatan dini bila asupan harian mendekati ambang batas
+                WHO atau pantangan alergi Anda.
+              </p>
+            </div>
+
+            <div className="space-y-3 pt-1">
+              {[
+                {
+                  icon: ShieldCheck,
+                  label: "Gula Tambahan (WHO)",
+                  val: "2.1 / 50 g",
+                  pct: 12,
+                  bar: "bg-[#16A34A]",
+                },
+                {
+                  icon: ShieldCheck,
+                  label: "Natrium / Garam",
+                  val: "310 / 2.000 mg",
+                  pct: 18,
+                  bar: "bg-[#0D9488]",
+                },
+                {
+                  icon: Droplets,
+                  label: "Target Hidrasi Air Putih",
+                  val: "1.75 / 2.5 L",
+                  pct: 70,
+                  bar: "bg-[#0284C7]",
+                },
+              ].map((item) => {
+                const Icon = item.icon;
+                return (
+                  <div key={item.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-[#112219]">
+                        <Icon size={13} className="text-[#15803D]" />
+                        {item.label}
+                      </span>
+                      <span className="font-mono text-[11px] font-semibold text-[#47554B] tabular-nums">
+                        {item.val}
+                      </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-[#E3EEE6] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${item.bar}`}
+                        style={{ width: `${item.pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* STAGE 5: Orbiting Technical Ecosystem Modules Around Center Bowl */}
+        <div
+          className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between pt-20 sm:pt-24 pb-10 px-5 sm:px-10 max-w-7xl mx-auto"
+          style={{
+            opacity: stage5Op,
+            transform: `translate3d(0, ${(1 - stage5Op) * 20}px, 0)`,
+          }}
+        >
+          <div className="text-center max-w-2xl mx-auto space-y-1.5">
+            <p className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
+              [ 03 · Ekosistem Pencatatan Otomatis ]
+            </p>
+            <h2 className="font-editorial text-2xl sm:text-4xl text-[#112219] leading-tight">
+              Satu piring, terhubung ke Web, WhatsApp, Telegram &amp; Kalender
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 max-w-5xl mx-auto w-full">
+            {[
+              {
+                icon: Camera,
+                code: "VISION · TKPI",
+                title: "Analisis Foto Makanan",
+                desc: "Kirim foto piring dari Web, WhatsApp, atau Telegram untuk ekstraksi kalori & makro.",
+              },
+              {
+                icon: MessageSquareText,
+                code: "ASISTEN AI",
+                title: "Tanya Gizi & Catat Cepat",
+                desc: "Cek sisa kalori harian, batas gula, dan pantangan alergi lewat percakapan alami.",
+              },
+              {
+                icon: CalendarClock,
+                code: "GOOGLE CALENDAR",
+                title: "Pengingat Jadwal Makan",
+                desc: "Sinkronkan jam sarapan, makan siang, camilan, dan makan malam secara berulang.",
+              },
+            ].map((mod) => {
+              const Icon = mod.icon;
+              return (
+                <div
+                  key={mod.code}
+                  className="glass-card rounded-2xl p-4 space-y-1.5 shadow-lg border border-white/90"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#15803D]">
+                      {mod.code}
+                    </span>
+                    <span className="w-7 h-7 rounded-xl bg-[#EBF2EC] text-[#15803D] flex items-center justify-center">
+                      <Icon size={14} />
+                    </span>
+                  </div>
+                  <p className="text-sm font-semibold text-[#112219]">{mod.title}</p>
+                  <p className="text-[11px] text-[#47554B] leading-relaxed">{mod.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* STAGE 6: Right Frosted Neraca Gizi Harian Card (Bowl settles LEFT) */}
+        <div
+          className="absolute inset-0 z-20 pointer-events-none flex items-center justify-end px-5 sm:px-10 max-w-7xl mx-auto"
+          style={{
+            opacity: stage6Op,
+            transform: `translate3d(0, ${(1 - stage6Op) * 24}px, 0)`,
+            pointerEvents: stage6Op > 0.35 ? "auto" : "none",
           }}
         >
           <div className="w-full max-w-md glass-card rounded-[24px] p-6 space-y-4 shadow-xl">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
-                Neraca Gizi Harian
+                04 · Neraca Gizi Harian
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold tabular-nums">
                 Web · WA · Telegram
@@ -321,7 +680,7 @@ export function MosslineHero() {
               {[
                 { num: "01", label: "Mifflin-St Jeor & IMT Asia-Pasifik", val: "Akurat" },
                 { num: "02", label: "Katalog TKPI + Analisis Foto AI", val: "1.146 item" },
-                { num: "03", label: "Pantauan Gula & Natrium WHO", val: "Otomatis" },
+                { num: "03", label: "Proyeksi Tren Berat Badan", val: "4-12 Mgg" },
               ].map((row) => (
                 <div key={row.num} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
@@ -341,6 +700,42 @@ export function MosslineHero() {
             </Link>
           </div>
         </div>
+
+        {/* Right-Edge Chapter Navigation Rail (Desktop) */}
+        <nav
+          aria-label="Tahap jelajah hero"
+          className="hidden lg:flex fixed-chapter-rail absolute right-5 top-1/2 -translate-y-1/2 z-30 flex-col items-end gap-2.5"
+        >
+          {CHAPTERS.map((chap, idx) => {
+            const active = idx === activeChapterIdx;
+            return (
+              <button
+                key={chap.id}
+                type="button"
+                onClick={() => jumpToChapter(chap.target)}
+                aria-label={`Ke tahap ${chap.id}: ${chap.label}`}
+                className="group flex items-center gap-2 py-0.5 focus:outline-none"
+              >
+                <span
+                  className={`text-[10px] font-mono uppercase tracking-wider transition-opacity ${
+                    active
+                      ? "opacity-100 text-[#15803D] font-semibold"
+                      : "opacity-0 group-hover:opacity-80 text-[#5C6B60]"
+                  }`}
+                >
+                  {chap.label}
+                </span>
+                <span
+                  className={`block rounded-full transition-all ${
+                    active
+                      ? "w-2.5 h-6 bg-[#15803D]"
+                      : "w-2 h-2 bg-[#15803D]/30 group-hover:bg-[#15803D]/65"
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </nav>
 
         {/* Bottom Scroll Progress Bar */}
         <div className="absolute inset-x-0 bottom-0 h-[3px] bg-[#DCE8DF]/70 z-30">
