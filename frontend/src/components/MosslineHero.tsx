@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -14,9 +15,15 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { ICONS } from "./MbgStackDiagram";
+import type { BowlIngredientId } from "./BowlScene3D";
+
+const BowlScene3D = dynamic(
+  () => import("./BowlScene3D").then((m) => m.BowlScene3D),
+  { ssr: false }
+);
 
 type Hotspot = {
-  id: string;
+  id: BowlIngredientId;
   /** Percentage inside the 16:9 image frame */
   xPct: number;
   yPct: number;
@@ -161,8 +168,8 @@ function bandOpacity(
 export function MosslineHero() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState(0);
-  const [activeSpot, setActiveSpot] = useState<string>("ayam");
-  const [focusedSpot, setFocusedSpot] = useState<string | null>(null);
+  const [activeSpot, setActiveSpot] = useState<BowlIngredientId>("ayam");
+  const [focusedSpot, setFocusedSpot] = useState<BowlIngredientId | null>(null);
   const [isCompact, setIsCompact] = useState(false);
 
   useEffect(() => {
@@ -235,18 +242,15 @@ export function MosslineHero() {
       ? BOWL_HOTSPOTS.find((s) => s.id === focusedSpot) ?? null
       : null;
 
-  const toggleFocusSpot = (id: string) => {
+  const toggleFocusSpot = (id: BowlIngredientId) => {
     setActiveSpot(id);
     setFocusedSpot((prev) => (prev === id ? null : id));
   };
 
-  // Smooth piecewise camera choreography + 3D POV angles
+  // Smooth container positioning (3D camera inside BowlScene3D handles real zoom & POV orbits)
   let camX = 0;
-  let camY = 58;
-  let camScale = 0.92;
-  let camRotateX = 0;
-  let camRotateY = 0;
-  let camRotateZ = 0;
+  let camY = 48;
+  let camScale = 1.0;
 
   if (isCompact) {
     // Vertical stack choreography for mobile & tablet (< 1024px):
@@ -270,62 +274,40 @@ export function MosslineHero() {
       const t = smoothstep(0.64, 0.73, progress);
       camX = 0;
       camY = lerp(-185, -140, t);
-      camScale = lerp(0.86, 0.72, t);
+      camScale = lerp(0.86, 0.76, t);
     } else {
       const t = smoothstep(0.81, 0.9, progress);
       camX = 0;
       camY = lerp(-140, -185, t);
-      camScale = lerp(0.72, 0.84, t);
+      camScale = lerp(0.76, 0.88, t);
     }
   } else {
     if (progress < 0.16) {
       const t = smoothstep(0.0, 0.16, progress);
       camX = 0;
-      camY = lerp(58, 22, t);
-      camScale = lerp(0.92, 1.0, t);
+      camY = lerp(48, 16, t);
+      camScale = lerp(0.96, 1.0, t);
     } else if (progress < 0.35) {
       const t = smoothstep(0.24, 0.35, progress);
-      camX = lerp(0, 15, t);
-      camY = lerp(22, 6, t);
-      camScale = lerp(1.0, 1.15, t);
-      camRotateY = lerp(0, -5, t);
+      camX = lerp(0, 17, t);
+      camY = lerp(16, 4, t);
+      camScale = lerp(1.0, 1.02, t);
     } else if (progress < 0.55) {
       const t = smoothstep(0.46, 0.55, progress);
-      camX = lerp(15, -16, t);
-      camY = lerp(6, 10, t);
-      camScale = lerp(1.15, 1.1, t);
-      camRotateY = lerp(-5, 6, t);
+      camX = lerp(17, -17, t);
+      camY = lerp(4, 8, t);
+      camScale = lerp(1.02, 1.0, t);
     } else if (progress < 0.73) {
       const t = smoothstep(0.64, 0.73, progress);
-      camX = lerp(-16, 0, t);
-      camY = lerp(10, 18, t);
-      camScale = lerp(1.1, 0.88, t);
-      camRotateX = lerp(0, 6, t);
-      camRotateY = lerp(6, 0, t);
+      camX = lerp(-17, 0, t);
+      camY = lerp(8, 12, t);
+      camScale = lerp(1.0, 0.86, t);
     } else {
       const t = smoothstep(0.81, 0.9, progress);
-      camX = lerp(0, -15, t);
-      camY = lerp(18, 12, t);
-      camScale = lerp(0.88, 1.04, t);
-      camRotateX = lerp(6, 0, t);
-      camRotateY = lerp(0, 5, t);
+      camX = lerp(0, -16, t);
+      camY = lerp(12, 8, t);
+      camScale = lerp(0.86, 0.98, t);
     }
-  }
-
-  // Apply click-to-zoom + 3D POV camera rotation when an ingredient is clicked
-  if (focusedItem && !isCompact) {
-    camX += focusedItem.focusDx;
-    camY += focusedItem.focusDy;
-    camScale = focusedItem.focusScale;
-    camRotateX = focusedItem.povRotateX;
-    camRotateY = focusedItem.povRotateY;
-    camRotateZ = focusedItem.povRotateZ;
-  } else if (focusedItem && isCompact) {
-    camScale = 1.08;
-    camY = -195;
-    camRotateX = focusedItem.povRotateX * 0.65;
-    camRotateY = focusedItem.povRotateY * 0.65;
-    camRotateZ = focusedItem.povRotateZ * 0.65;
   }
 
   const activeChapterIdx =
@@ -462,135 +444,27 @@ export function MosslineHero() {
           </svg>
         </div>
 
-        {/* Centered 16:9 Floating Bowl Stage (feathered radial mask -> zero rectangular seam) */}
-        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        {/* Interactive 3D Floating Bowl Stage (Blender GLB + Three.js Orbit 360°) */}
+        <div className="absolute inset-0 z-10 flex items-center justify-center pointer-events-none">
           <div
-            className={`relative w-[min(92vw,1060px)] aspect-video will-change-transform transition-transform ${
-              focusedItem
-                ? "duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                : "duration-300 ease-out"
-            }`}
+            className="relative w-[min(94vw,860px)] h-[min(64vh,580px)] will-change-transform transition-transform duration-300 ease-out pointer-events-auto"
             style={{
-              transform: `perspective(1150px) translate3d(${camX}%, ${camY}px, 0) scale(${camScale}) rotateX(${camRotateX}deg) rotateY(${camRotateY}deg) rotateZ(${camRotateZ}deg)`,
-              transformStyle: "preserve-3d",
+              transform: `translate3d(${camX}%, ${camY}px, 0) scale(${camScale})`,
             }}
           >
-            <div className={`relative w-full h-full ${focusedItem ? "" : "mbg-hero-bob"}`}>
-              <img
-                src="/images/mbg-hero-floating.jpg"
-                alt="Mangkuk gizi seimbang MBG dengan dada ayam panggang, nasi putih, alpukat, edamame, dan telur rebus"
-                className="w-full h-full object-contain select-none pointer-events-none"
-                style={{
-                  maskImage:
-                    "radial-gradient(ellipse 44% 46% at 50% 52%, #000 56%, rgba(0,0,0,0.68) 74%, transparent 96%)",
-                  WebkitMaskImage:
-                    "radial-gradient(ellipse 44% 46% at 50% 52%, #000 56%, rgba(0,0,0,0.68) 74%, transparent 96%)",
-                }}
-                draggable={false}
-              />
-
-              {/* Direct Clickable Food Regions on the Bowl (works on mobile, tablet & desktop) */}
-              <div
-                className="absolute inset-0 z-20"
-                style={{
-                  pointerEvents: stage3Op > 0.35 ? "auto" : "none",
-                }}
-              >
-                {BOWL_HOTSPOTS.map((spot) => {
-                  const isFocused = focusedSpot === spot.id;
-                  return (
-                    <button
-                      key={`zone-${spot.id}`}
-                      type="button"
-                      onMouseEnter={() => {
-                        if (!focusedSpot) setActiveSpot(spot.id);
-                      }}
-                      onClick={() => toggleFocusSpot(spot.id)}
-                      aria-label={`Sorot ${spot.title} (${spot.povLabel})`}
-                      aria-pressed={isFocused}
-                      className="absolute rounded-[40%] cursor-pointer bg-transparent focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]/70"
-                      style={{
-                        left: spot.hitZone.left,
-                        top: spot.hitZone.top,
-                        width: spot.hitZone.width,
-                        height: spot.hitZone.height,
-                      }}
-                    />
-                  );
-                })}
+            <BowlScene3D
+              focusedSpot={stage3Op > 0.25 ? focusedSpot : null}
+              activeStage={activeChapterIdx}
+              interactive={stage3Op > 0.3}
+              onSelectIngredient={(id) => toggleFocusSpot(id)}
+            />
+            {stage3Op > 0.4 && (
+              <div className="hidden lg:flex justify-center pointer-events-none -mt-6">
+                <span className="px-3 py-1 rounded-full bg-white/75 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm">
+                  Geser mangkuk untuk putar 360° · Klik langsung bahan
+                </span>
               </div>
-
-              {/* Soft Spotlight Dimming when an ingredient is clicked (no hard green circle ring) */}
-              {focusedItem && (
-                <div
-                  className="absolute inset-0 pointer-events-none transition-opacity duration-500"
-                  style={{
-                    background: `radial-gradient(circle at ${focusedItem.xPct}% ${focusedItem.yPct}%, transparent 0%, transparent ${focusedItem.spotlightRadius}, rgba(17, 34, 25, 0.28) 32%, transparent 56%)`,
-                  }}
-                />
-              )}
-
-              {/* STAGE 3 Interactive Hotspots (desktop >= 1024px so mobile/tablet stay unobstructed) */}
-              <div
-                className="hidden lg:block absolute inset-0 transition-opacity duration-300"
-                style={{
-                  opacity: stage3Op,
-                  pointerEvents: stage3Op > 0.35 ? "auto" : "none",
-                }}
-              >
-                {BOWL_HOTSPOTS.map((spot) => {
-                  const isFocused = focusedSpot === spot.id;
-                  const isOpen = isFocused || (!focusedSpot && activeSpot === spot.id);
-                  return (
-                    <div
-                      key={spot.id}
-                      className={`absolute -translate-x-1/2 -translate-y-1/2 z-30 transition-opacity duration-300 ${
-                        focusedSpot && !isFocused ? "opacity-35 hover:opacity-100" : "opacity-100"
-                      }`}
-                      style={{ left: `${spot.xPct}%`, top: `${spot.yPct}%` }}
-                    >
-                      <button
-                        type="button"
-                        onMouseEnter={() => {
-                          if (!focusedSpot) setActiveSpot(spot.id);
-                        }}
-                        onFocus={() => {
-                          if (!focusedSpot) setActiveSpot(spot.id);
-                        }}
-                        onClick={() => toggleFocusSpot(spot.id)}
-                        aria-label={`${spot.title}: ${spot.metric}`}
-                        aria-pressed={isFocused}
-                        className="relative w-8 h-8 flex items-center justify-center rounded-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
-                      >
-                        <span
-                          className="absolute inset-0 rounded-full bg-[#16A34A]/45 mbg-spot-ping"
-                          aria-hidden="true"
-                        />
-                        <span
-                          className={`relative w-3.5 h-3.5 rounded-full border-2 border-white shadow-md transition-transform ${
-                            isOpen ? "bg-[#112219] scale-115" : "bg-[#15803D]"
-                          }`}
-                        />
-                      </button>
-
-                      {isOpen && (
-                        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-56 rounded-2xl bg-white/95 backdrop-blur-md border border-[#CFE0D4] shadow-xl px-3.5 py-2.5 text-center pointer-events-none">
-                          <p className="text-[11px] font-semibold text-[#112219] leading-tight">
-                            {spot.title}
-                          </p>
-                          <p className="text-xs font-bold text-[#15803D] tabular-nums mt-0.5">
-                            {spot.metric}
-                          </p>
-                          <p className="text-[10px] text-[#5C6B60] mt-0.5 leading-snug">
-                            {isFocused ? spot.portion : spot.detail}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
@@ -668,13 +542,8 @@ export function MosslineHero() {
                 Kenali kalori, makro, dan sumber gizi dari setiap bahan
               </h2>
               <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">
-                <span className="lg:hidden">
-                  Pilih bahan di bawah untuk melihat rincian nilai gizi berbasis TKPI Kemenkes &amp; USDA.
-                </span>
-                <span className="hidden lg:inline">
-                  Pilih bahan di bawah atau klik titik hijau pada mangkuk di kanan untuk melihat
-                  rincian nilai gizi berbasis TKPI Kemenkes &amp; USDA.
-                </span>
+                Geser mangkuk 3D untuk memutar 360°, lalu klik langsung bahan atau pilih di bawah
+                untuk pindah sudut POV &amp; melihat rincian gizi TKPI Kemenkes.
               </p>
             </div>
 
