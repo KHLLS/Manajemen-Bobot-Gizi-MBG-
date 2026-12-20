@@ -128,6 +128,33 @@ const BOWL_HOTSPOTS: Hotspot[] = [
       { label: "Natrium", value: "63 mg" },
     ],
   },
+  {
+    id: "tomat",
+    xPct: 62,
+    yPct: 50,
+    focusDx: -8,
+    focusDy: 4,
+    focusScale: 1.52,
+    povRotateX: 10,
+    povRotateY: 18,
+    povRotateZ: 2,
+    povLabel: "POV Samping Kanan",
+    hitZone: { left: "58%", top: "40%", width: "16%", height: "22%" },
+    spotlightRadius: "13%",
+    title: "Tomat Ceri Segar",
+    portion: "50 g (4 belahan) · TKPI & USDA",
+    metric: "9 kkal · Kaya antioksidan",
+    detail: "Rendah kalori, sumber likopen & vit C",
+    note: "Menambah kesegaran, serat ringan, dan vitamin C dengan tambahan kalori serta natrium minimal.",
+    macros: [
+      { label: "Energi", value: "9 kkal" },
+      { label: "Protein", value: "0.4 g" },
+      { label: "Lemak", value: "0.1 g" },
+      { label: "Karbo", value: "2.0 g" },
+      { label: "Gula", value: "1.3 g" },
+      { label: "Natrium", value: "3 mg" },
+    ],
+  },
 ];
 
 const CHAPTERS = [
@@ -456,8 +483,8 @@ export function MosslineHero() {
             onSelectIngredient={(id) => toggleFocusSpot(id)}
           />
           {stage3Op > 0.4 && (
-            <div className="hidden lg:flex absolute bottom-7 right-12 pointer-events-none z-20">
-              <span className="px-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm">
+            <div className="hidden lg:flex absolute bottom-6 left-1/2 -translate-x-1/2 pointer-events-none z-20">
+              <span className="px-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm whitespace-nowrap">
                 Geser mangkuk untuk putar 360° · Klik langsung bahan
               </span>
             </div>

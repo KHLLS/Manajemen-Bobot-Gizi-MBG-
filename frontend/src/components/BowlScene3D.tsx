@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-export type BowlIngredientId = "ayam" | "alpukat" | "telur";
+export type BowlIngredientId = "ayam" | "alpukat" | "telur" | "tomat";
 
 type CameraPreset = {
   pos: [number, number, number];
@@ -19,6 +19,7 @@ const POV_PRESETS: Record<BowlIngredientId | "idle" | "hero", CameraPreset> = {
   ayam: { pos: [-2.15, 1.68, 1.48], target: [-0.42, 0.78, -0.04] },
   alpukat: { pos: [1.75, 2.52, -1.55], target: [0.35, 0.80, -0.28] },
   telur: { pos: [0.45, 1.56, 2.18], target: [0.18, 0.74, 0.32] },
+  tomat: { pos: [1.95, 1.58, 1.42], target: [0.56, 0.72, 0.24] },
 };
 
 function mapMeshToIngredient(name: string): BowlIngredientId | null {
@@ -26,6 +27,7 @@ function mapMeshToIngredient(name: string): BowlIngredientId | null {
   if (n.includes("ayam")) return "ayam";
   if (n.includes("alpukat")) return "alpukat";
   if (n.includes("telur") || n.includes("nasi")) return "telur";
+  if (n.includes("tomat")) return "tomat";
   return null;
 }
 
