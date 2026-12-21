@@ -358,8 +358,8 @@ export function MosslineHero() {
       ref={containerRef}
       className="relative h-[620vh] scroll-mt-24"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#0D2B1A]">
-        {/* Volumetric White Light Rays over MBG Primary Emerald Green Backdrop */}
+      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#EEF6F0]">
+        {/* Volumetric White Light Rays over MBG Light Sage-Mint Backdrop (#EEF6F0) */}
         <div className="absolute inset-0 z-0 pointer-events-none">
           <LightRays />
         </div>
@@ -395,10 +395,10 @@ export function MosslineHero() {
           }}
         >
           <div className="text-center max-w-4xl mx-auto pt-2 sm:pt-4">
-            <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[66px] font-normal tracking-[-0.03em] leading-[1.03] text-white drop-shadow-[0_2px_18px_rgba(11,37,23,0.45)]">
+            <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[66px] font-normal tracking-[-0.03em] leading-[1.03] text-[#112219]">
               <span className="block overflow-hidden">
                 <span className="block mbg-hero-rise">
-                  Kendali <span className="text-[#BBF7D0]">Bobot &amp; Gizi</span> Harian
+                  Kendali <span className="text-[#15803D]">Bobot &amp; Gizi</span> Harian
                 </span>
               </span>
             </h1>
@@ -454,14 +454,14 @@ export function MosslineHero() {
             className="w-full max-w-md space-y-3"
             style={{ pointerEvents: stage3Op > 0.35 ? "auto" : "none" }}
           >
-            <div className="space-y-1.5 bg-white/92 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none rounded-2xl p-3.5 sm:p-4 lg:p-0 border border-[#DCE8DF]/80 lg:border-0">
-              <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D] lg:text-[#BBF7D0]">
+            <div className="space-y-1.5 bg-white/85 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none rounded-2xl p-3.5 sm:p-4 lg:p-0 border border-[#DCE8DF]/80 lg:border-0">
+              <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 [ 01 · Analisis Komposisi Ompreng ]
               </p>
-              <h2 className="font-editorial text-2xl sm:text-3xl text-[#112219] lg:text-white leading-tight lg:drop-shadow-[0_2px_14px_rgba(11,37,23,0.38)]">
+              <h2 className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight">
                 Kenali kalori, makro, dan sumber gizi di tiap sekat
               </h2>
-              <p className="text-xs sm:text-sm text-[#47554B] lg:text-[#DCFCE7] leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">
                 Geser ompreng 3D untuk memutar 360°, lalu klik langsung sekat makanan atau pilih di
                 bawah untuk pindah sudut POV &amp; rincian gizi TKPI.
               </p>
@@ -617,10 +617,10 @@ export function MosslineHero() {
           }}
         >
           <div className="text-center max-w-2xl mx-auto space-y-1 sm:space-y-1.5">
-            <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#BBF7D0]">
+            <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
               [ 03 · Ekosistem Pencatatan Otomatis ]
             </p>
-            <h2 className="font-editorial text-2xl sm:text-4xl text-white leading-tight drop-shadow-[0_2px_14px_rgba(11,37,23,0.4)]">
+            <h2 className="font-editorial text-2xl sm:text-4xl text-[#112219] leading-tight">
               Satu ompreng, terhubung ke Web, WhatsApp, Telegram &amp; Kalender
             </h2>
           </div>
@@ -768,8 +768,8 @@ export function MosslineHero() {
                 <span
                   className={`text-[10px] font-mono uppercase tracking-wider transition-opacity ${
                     active
-                      ? "opacity-100 text-white font-semibold"
-                      : "opacity-0 group-hover:opacity-85 text-[#DCFCE7]"
+                      ? "opacity-100 text-[#15803D] font-semibold"
+                      : "opacity-0 group-hover:opacity-80 text-[#5C6B60]"
                   }`}
                 >
                   {chap.label}
@@ -777,8 +777,8 @@ export function MosslineHero() {
                 <span
                   className={`block rounded-full transition-all ${
                     active
-                      ? "w-2.5 h-6 bg-white shadow-sm"
-                      : "w-2 h-2 bg-white/35 group-hover:bg-white/75"
+                      ? "w-2.5 h-6 bg-[#15803D]"
+                      : "w-2 h-2 bg-[#15803D]/30 group-hover:bg-[#15803D]/65"
                   }`}
                 />
               </button>
@@ -787,9 +787,9 @@ export function MosslineHero() {
         </nav>
 
         {/* Bottom Scroll Progress Bar */}
-        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/20 z-30">
+        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-[#DCE8DF]/70 z-30">
           <div
-            className="h-full bg-[#86EFAC] transition-[width] duration-75"
+            className="h-full bg-[#15803D] transition-[width] duration-75"
             style={{ width: `${Math.round(progress * 100)}%` }}
           />
         </div>

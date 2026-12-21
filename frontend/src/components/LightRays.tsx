@@ -37,11 +37,13 @@ void main() {
   vec2 uv = vUv;
   float aspect = uResolution.x / max(1.0, uResolution.y);
 
-  // MBG primary emerald gradient backdrop (#15803D -> #14532D -> #0B2215)
-  vec3 bgTop = vec3(0.082, 0.502, 0.239);     // #15803D (MBG primary)
-  vec3 bgMid = vec3(0.068, 0.345, 0.176);     // #11582D
-  vec3 bgBot = vec3(0.043, 0.145, 0.090);     // #0B2517
-  vec3 bg = mix(bgBot, bgMid, smoothstep(0.0, 0.58, uv.y));
+  // Soft airy sage-mint backdrop matching MBG page background (#eef6f0)
+  // Slightly richer sage near top so pure white volumetric rays shine visibly,
+  // blending seamlessly into #eef6f0 at the bottom edge.
+  vec3 bgTop = vec3(0.755, 0.875, 0.790);     // #C1DFC9 soft sage sky
+  vec3 bgMid = vec3(0.855, 0.928, 0.875);     // #DAEDDF
+  vec3 bgBot = vec3(0.933, 0.965, 0.941);     // #EEF6F0 exact body bg
+  vec3 bg = mix(bgBot, bgMid, smoothstep(0.0, 0.55, uv.y));
   bg = mix(bg, bgTop, smoothstep(0.45, 1.0, uv.y));
 
   // Ray source slightly above top-center, subtly swayed by pointer X
@@ -57,20 +59,20 @@ void main() {
   float spreadMask = pow(cone, 1.35);
 
   // Vertical & radial attenuation matching volumetric top-down shafts
-  float verticalFade = smoothstep(0.08, 0.96, uv.y);
-  float radialFade = exp(-dist * 1.18);
+  float verticalFade = smoothstep(0.10, 0.96, uv.y);
+  float radialFade = exp(-dist * 1.10);
 
   float shaftsA = rayPattern(dir, uTime, 9.0, 15.0, 0.28, 0.21);
   float shaftsB = rayPattern(dir, uTime * 0.85 + 4.2, 6.0, 12.0, -0.19, 0.24);
   float rays = (shaftsA * 0.65 + shaftsB * 0.45) * spreadMask * radialFade * verticalFade;
 
   // Soft luminous white top-center source bloom
-  float sourceBloom = exp(-dist * 2.15) * 0.42 * smoothstep(0.35, 1.0, uv.y);
+  float sourceBloom = exp(-dist * 2.10) * 0.45 * smoothstep(0.35, 1.0, uv.y);
 
-  // Crisp pure white light composited over MBG primary emerald
-  float lightIntensity = clamp(rays * 1.35 + sourceBloom, 0.0, 0.92);
+  // Crisp pure white rays layered softly over MBG light sage-mint background
+  float lightIntensity = clamp(rays * 1.65 + sourceBloom, 0.0, 1.0);
   vec3 whiteLight = vec3(1.0, 1.0, 1.0);
-  vec3 color = mix(bg, whiteLight, lightIntensity * 0.86);
+  vec3 color = mix(bg, whiteLight, lightIntensity * 0.92);
 
   gl_FragColor = vec4(color, 1.0);
 }
@@ -194,7 +196,7 @@ export function LightRays({ className = "" }: LightRaysProps) {
       className={`w-full h-full block pointer-events-none ${className}`}
       style={{
         background:
-          "radial-gradient(60% 55% at 50% 0%, rgba(255,255,255,0.42) 0%, rgba(21,128,61,0.92) 45%, #0B2517 100%)",
+          "radial-gradient(60% 55% at 50% 0%, rgba(255,255,255,0.85) 0%, #D4E9DA 45%, #EEF6F0 100%)",
       }}
     />
   );
