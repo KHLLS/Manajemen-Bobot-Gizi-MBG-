@@ -138,6 +138,21 @@ const OMPRENG_ITEMS: OmprengItem[] = [
   },
 ];
 
+const FALLING_LEAVES = [
+  { left: "4%", size: 26, dur: "18s", delay: "-2s", op: 0.46, color: "#4D8B55", alt: false },
+  { left: "11%", size: 20, dur: "23s", delay: "-9s", op: 0.34, color: "#76A879", alt: true },
+  { left: "19%", size: 24, dur: "16s", delay: "-5s", op: 0.42, color: "#2E7D46", alt: false },
+  { left: "27%", size: 16, dur: "25s", delay: "-14s", op: 0.28, color: "#8DB88E", alt: true },
+  { left: "36%", size: 22, dur: "19s", delay: "-11s", op: 0.30, color: "#5F9C66", alt: false },
+  { left: "46%", size: 18, dur: "21s", delay: "-4s", op: 0.26, color: "#7FAF81", alt: true },
+  { left: "56%", size: 22, dur: "20s", delay: "-16s", op: 0.28, color: "#3C8752", alt: false },
+  { left: "65%", size: 17, dur: "24s", delay: "-7s", op: 0.32, color: "#82B084", alt: true },
+  { left: "73%", size: 28, dur: "17s", delay: "-12s", op: 0.44, color: "#2F7B47", alt: false },
+  { left: "81%", size: 20, dur: "22s", delay: "-3s", op: 0.36, color: "#679E6B", alt: true },
+  { left: "89%", size: 24, dur: "15s", delay: "-8s", op: 0.42, color: "#4C8E57", alt: false },
+  { left: "95%", size: 18, dur: "26s", delay: "-17s", op: 0.30, color: "#7AA97C", alt: true },
+];
+
 const CHAPTERS = [
   { id: "01", label: "Pembuka", target: 0.0 },
   { id: "02", label: "Ringkasan", target: 0.21 },
@@ -357,15 +372,82 @@ export function MosslineHero() {
       ref={containerRef}
       className="relative h-[620vh] scroll-mt-24"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-gradient-to-b from-[#F5FAF6] via-[#EDF5EE] to-[#E2EFE5]">
+      <div className="sticky top-0 h-screen w-full overflow-hidden bg-gradient-to-b from-[#EFF7F1] via-[#E5F2E8] to-[#D6E8DA]">
         {/* Soft Daylight Atmosphere Halo Behind Ompreng & Desk */}
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              "radial-gradient(50% 42% at 50% 40%, rgba(255,255,255,0.88) 0%, rgba(236,247,239,0.35) 55%, transparent 100%)",
+              "radial-gradient(52% 44% at 50% 38%, rgba(255,255,255,0.84) 0%, rgba(232,245,236,0.38) 56%, transparent 100%)",
           }}
         />
+
+        {/* Soft Parallax Sage Horizon Curves & Morning Mist */}
+        <div
+          className="absolute inset-0 pointer-events-none will-change-transform"
+          style={{
+            transform: `translate3d(${-progress * 36}px, ${-progress * 18}px, 0)`,
+          }}
+        >
+          <svg
+            viewBox="0 0 1440 900"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            className="w-full h-full object-cover"
+            preserveAspectRatio="xMidYMid slice"
+            aria-hidden="true"
+          >
+            <path
+              d="M0 640 C360 560, 720 710, 1080 610 C1240 565, 1360 585, 1440 605 L1440 900 L0 900 Z"
+              fill="#BFE0C7"
+              fillOpacity="0.32"
+            />
+            <path
+              d="M0 715 C340 640, 760 770, 1140 680 C1290 645, 1380 665, 1440 685 L1440 900 L0 900 Z"
+              fill="#A5D2B0"
+              fillOpacity="0.28"
+            />
+            <ellipse cx="260" cy="145" rx="210" ry="48" fill="#FFFFFF" fillOpacity="0.58" />
+            <ellipse cx="1180" cy="130" rx="230" ry="52" fill="#FFFFFF" fillOpacity="0.56" />
+          </svg>
+        </div>
+
+        {/* Falling Botanical Leaves Ambient Layer (pure CSS, GPU-friendly, pointer-events-none) */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
+          {FALLING_LEAVES.map((leaf, idx) => (
+            <span
+              key={idx}
+              className={`absolute top-0 will-change-transform ${
+                leaf.alt ? "mbg-leaf-fall-alt" : "mbg-leaf-fall"
+              }`}
+              style={
+                {
+                  left: leaf.left,
+                  width: `${leaf.size}px`,
+                  height: `${leaf.size}px`,
+                  "--leaf-dur": leaf.dur,
+                  "--leaf-delay": leaf.delay,
+                  "--leaf-op": String(leaf.op),
+                } as React.CSSProperties
+              }
+            >
+              <svg viewBox="0 0 32 32" fill="none" className="w-full h-full">
+                <path
+                  d="M6 26C8 13 15 6 26 5C25 16 18 24 6 26Z"
+                  fill={leaf.color}
+                  fillOpacity="0.88"
+                />
+                <path
+                  d="M6 26C12 20 18 14 25 6"
+                  stroke="#ECF7EE"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  strokeOpacity="0.72"
+                />
+              </svg>
+            </span>
+          ))}
+        </div>
 
         {/* Full-Bleed Interactive 3D Ompreng MBG Stage (Blender GLB + Scroll Hinged Lid + Orbit 360°) */}
         <div className="absolute inset-0 z-10 w-full h-full pointer-events-auto">
