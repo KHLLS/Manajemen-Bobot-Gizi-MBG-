@@ -431,18 +431,36 @@ export function MosslineHero() {
                 } as React.CSSProperties
               }
             >
-              <svg viewBox="0 0 32 32" fill="none" className="w-full h-full">
+              <svg viewBox="0 0 36 36" fill="none" className="w-full h-full">
+                {/* Tangkai daun */}
                 <path
-                  d="M6 26C8 13 15 6 26 5C25 16 18 24 6 26Z"
+                  d="M4 32C6.5 29 8.5 26.5 10.5 24"
+                  stroke={leaf.color}
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeOpacity="0.9"
+                />
+                {/* Helai daun asimetris berujung runcing */}
+                <path
+                  d="M10.5 24C9.5 14 17 7.5 29.5 5.5C27.5 18 20.5 25.5 10.5 24Z"
                   fill={leaf.color}
                   fillOpacity="0.88"
                 />
+                {/* Tulang daun tengah */}
                 <path
-                  d="M6 26C12 20 18 14 25 6"
+                  d="M10.5 24C16.5 18.5 22.5 12.5 28.5 6.5"
                   stroke="#ECF7EE"
-                  strokeWidth="1.2"
+                  strokeWidth="1.1"
                   strokeLinecap="round"
-                  strokeOpacity="0.72"
+                  strokeOpacity="0.8"
+                />
+                {/* Tulang daun samping */}
+                <path
+                  d="M15.5 19.3C15.2 16.5 15.8 14.5 16.8 13M19.5 15.5C22.2 16 24.2 15.4 25.4 14.2M19 16C18.8 13.8 19.2 12 20 10.6"
+                  stroke="#ECF7EE"
+                  strokeWidth="0.85"
+                  strokeLinecap="round"
+                  strokeOpacity="0.65"
                 />
               </svg>
             </span>
