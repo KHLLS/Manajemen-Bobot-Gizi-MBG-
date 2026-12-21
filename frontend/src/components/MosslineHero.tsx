@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { ICONS } from "./MbgStackDiagram";
 import { LightRays } from "./LightRays";
+import { WordsStagger } from "./WordsStagger";
 import type { BowlIngredientId } from "./BowlScene3D";
 
 const BowlScene3D = dynamic(
@@ -395,13 +396,16 @@ export function MosslineHero() {
           }}
         >
           <div className="text-center max-w-4xl mx-auto pt-2 sm:pt-4">
-            <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[66px] font-normal tracking-[-0.03em] leading-[1.03] text-[#112219]">
-              <span className="block overflow-hidden">
-                <span className="block mbg-hero-rise">
-                  Kendali <span className="text-[#15803D]">Bobot &amp; Gizi</span> Harian
-                </span>
-              </span>
-            </h1>
+            <WordsStagger
+              as="h1"
+              active={stage1Op > 0.2}
+              stagger={0.07}
+              speed={0.55}
+              accentWords={["Bobot", "&", "Gizi"]}
+              className="font-editorial text-4xl sm:text-6xl lg:text-[66px] font-normal tracking-[-0.03em] leading-[1.03] text-[#112219]"
+            >
+              Kendali Bobot & Gizi Harian
+            </WordsStagger>
           </div>
 
           <div className="flex justify-center">
@@ -423,10 +427,15 @@ export function MosslineHero() {
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-md">
               <div className="border-l-2 border-[#15803D] pl-3.5 bg-white/72 backdrop-blur-md rounded-r-2xl py-2.5 pr-4 border border-l-0 border-[#DCE8DF]/80">
-                <p className="text-xs sm:text-sm text-[#314036] leading-relaxed">
-                  Hitung target kalori Mifflin-St Jeor, catat makan dari teks atau foto via TKPI
-                  Kemenkes, dan pantau batas gula serta garam WHO secara otomatis.
-                </p>
+                <WordsStagger
+                  as="p"
+                  active={stage2Op > 0.2}
+                  stagger={0.03}
+                  speed={0.42}
+                  className="text-xs sm:text-sm text-[#314036] leading-relaxed"
+                >
+                  Hitung target kalori Mifflin-St Jeor, catat makan dari teks atau foto via TKPI Kemenkes, dan pantau batas gula serta garam WHO secara otomatis.
+                </WordsStagger>
               </div>
             </div>
 
@@ -458,13 +467,25 @@ export function MosslineHero() {
               <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 [ 01 · Analisis Komposisi Ompreng ]
               </p>
-              <h2 className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight">
+              <WordsStagger
+                as="h2"
+                active={stage3Op > 0.2}
+                stagger={0.045}
+                speed={0.45}
+                className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight"
+              >
                 Kenali kalori, makro, dan sumber gizi di tiap sekat
-              </h2>
-              <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">
-                Geser ompreng 3D untuk memutar 360°, lalu klik langsung sekat makanan atau pilih di
-                bawah untuk pindah sudut POV &amp; rincian gizi TKPI.
-              </p>
+              </WordsStagger>
+              <WordsStagger
+                as="p"
+                active={stage3Op > 0.2}
+                delay={0.14}
+                stagger={0.025}
+                speed={0.38}
+                className="text-xs sm:text-sm text-[#47554B] leading-relaxed"
+              >
+                Geser ompreng 3D untuk memutar 360°, lalu klik langsung sekat makanan atau pilih di bawah untuk pindah sudut POV & rincian gizi TKPI.
+              </WordsStagger>
             </div>
 
             {/* Compact 2-column selector grid for all 5 compartments + UHT milk */}
@@ -550,13 +571,25 @@ export function MosslineHero() {
               <p className="text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
                 [ 02 · Pagar Batas Harian WHO ]
               </p>
-              <h2 className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight">
+              <WordsStagger
+                as="h2"
+                active={stage4Op > 0.2}
+                stagger={0.05}
+                speed={0.45}
+                className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight"
+              >
                 Gula, natrium, dan hidrasi terjaga otomatis
-              </h2>
-              <p className="text-xs text-[#47554B] leading-relaxed">
-                Sistem langsung memberi peringatan dini bila asupan harian mendekati ambang batas
-                WHO atau pantangan alergi Anda.
-              </p>
+              </WordsStagger>
+              <WordsStagger
+                as="p"
+                active={stage4Op > 0.2}
+                delay={0.14}
+                stagger={0.028}
+                speed={0.38}
+                className="text-xs text-[#47554B] leading-relaxed"
+              >
+                Sistem langsung memberi peringatan dini bila asupan harian mendekati ambang batas WHO atau pantangan alergi Anda.
+              </WordsStagger>
             </div>
 
             <div className="space-y-3 pt-1">
@@ -620,9 +653,15 @@ export function MosslineHero() {
             <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
               [ 03 · Ekosistem Pencatatan Otomatis ]
             </p>
-            <h2 className="font-editorial text-2xl sm:text-4xl text-[#112219] leading-tight">
-              Satu ompreng, terhubung ke Web, WhatsApp, Telegram &amp; Kalender
-            </h2>
+            <WordsStagger
+              as="h2"
+              active={stage5Op > 0.2}
+              stagger={0.045}
+              speed={0.45}
+              className="font-editorial text-2xl sm:text-4xl text-[#112219] leading-tight"
+            >
+              Satu ompreng, terhubung ke Web, WhatsApp, Telegram & Kalender
+            </WordsStagger>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3.5 max-w-5xl mx-auto w-full">
@@ -710,12 +749,25 @@ export function MosslineHero() {
               </div>
             </div>
             <div>
-              <p className="font-editorial text-3xl text-[#112219] tabular-nums">
+              <WordsStagger
+                as="p"
+                active={stage6Op > 0.2}
+                stagger={0.06}
+                speed={0.45}
+                className="font-editorial text-3xl text-[#112219] tabular-nums"
+              >
                 2.116 kkal / hari
-              </p>
-              <p className="text-xs text-[#5C6B60] mt-0.5">
+              </WordsStagger>
+              <WordsStagger
+                as="p"
+                active={stage6Op > 0.2}
+                delay={0.12}
+                stagger={0.03}
+                speed={0.38}
+                className="text-xs text-[#5C6B60] mt-0.5"
+              >
                 Dihitung deterministik dari profil tubuh dan tujuan diet Anda.
-              </p>
+              </WordsStagger>
             </div>
             <div className="divide-y divide-[#DCE8DF] text-xs">
               {[
