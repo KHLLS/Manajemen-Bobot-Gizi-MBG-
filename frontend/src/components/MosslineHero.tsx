@@ -15,6 +15,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { ICONS } from "./MbgStackDiagram";
+import { LightRays } from "./LightRays";
 import type { BowlIngredientId } from "./BowlScene3D";
 
 const BowlScene3D = dynamic(
@@ -136,21 +137,6 @@ const OMPRENG_ITEMS: OmprengItem[] = [
       { label: "Natrium", value: "84 mg" },
     ],
   },
-];
-
-const FALLING_LEAVES = [
-  { left: "4%", size: 26, dur: "18s", delay: "-2s", op: 0.46, color: "#4D8B55", alt: false },
-  { left: "11%", size: 20, dur: "23s", delay: "-9s", op: 0.34, color: "#76A879", alt: true },
-  { left: "19%", size: 24, dur: "16s", delay: "-5s", op: 0.42, color: "#2E7D46", alt: false },
-  { left: "27%", size: 16, dur: "25s", delay: "-14s", op: 0.28, color: "#8DB88E", alt: true },
-  { left: "36%", size: 22, dur: "19s", delay: "-11s", op: 0.30, color: "#5F9C66", alt: false },
-  { left: "46%", size: 18, dur: "21s", delay: "-4s", op: 0.26, color: "#7FAF81", alt: true },
-  { left: "56%", size: 22, dur: "20s", delay: "-16s", op: 0.28, color: "#3C8752", alt: false },
-  { left: "65%", size: 17, dur: "24s", delay: "-7s", op: 0.32, color: "#82B084", alt: true },
-  { left: "73%", size: 28, dur: "17s", delay: "-12s", op: 0.44, color: "#2F7B47", alt: false },
-  { left: "81%", size: 20, dur: "22s", delay: "-3s", op: 0.36, color: "#679E6B", alt: true },
-  { left: "89%", size: 24, dur: "15s", delay: "-8s", op: 0.42, color: "#4C8E57", alt: false },
-  { left: "95%", size: 18, dur: "26s", delay: "-17s", op: 0.30, color: "#7AA97C", alt: true },
 ];
 
 const CHAPTERS = [
@@ -372,99 +358,10 @@ export function MosslineHero() {
       ref={containerRef}
       className="relative h-[620vh] scroll-mt-24"
     >
-      <div className="sticky top-0 h-screen w-full overflow-hidden bg-gradient-to-b from-[#EFF7F1] via-[#E5F2E8] to-[#D6E8DA]">
-        {/* Soft Daylight Atmosphere Halo Behind Ompreng & Desk */}
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              "radial-gradient(52% 44% at 50% 38%, rgba(255,255,255,0.84) 0%, rgba(232,245,236,0.38) 56%, transparent 100%)",
-          }}
-        />
-
-        {/* Soft Parallax Sage Horizon Curves & Morning Mist */}
-        <div
-          className="absolute inset-0 pointer-events-none will-change-transform"
-          style={{
-            transform: `translate3d(${-progress * 36}px, ${-progress * 18}px, 0)`,
-          }}
-        >
-          <svg
-            viewBox="0 0 1440 900"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            className="w-full h-full object-cover"
-            preserveAspectRatio="xMidYMid slice"
-            aria-hidden="true"
-          >
-            <path
-              d="M0 640 C360 560, 720 710, 1080 610 C1240 565, 1360 585, 1440 605 L1440 900 L0 900 Z"
-              fill="#BFE0C7"
-              fillOpacity="0.32"
-            />
-            <path
-              d="M0 715 C340 640, 760 770, 1140 680 C1290 645, 1380 665, 1440 685 L1440 900 L0 900 Z"
-              fill="#A5D2B0"
-              fillOpacity="0.28"
-            />
-            <ellipse cx="260" cy="145" rx="210" ry="48" fill="#FFFFFF" fillOpacity="0.58" />
-            <ellipse cx="1180" cy="130" rx="230" ry="52" fill="#FFFFFF" fillOpacity="0.56" />
-          </svg>
-        </div>
-
-        {/* Falling Botanical Leaves Ambient Layer (pure CSS, GPU-friendly, pointer-events-none) */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden" aria-hidden="true">
-          {FALLING_LEAVES.map((leaf, idx) => (
-            <span
-              key={idx}
-              className={`absolute top-0 will-change-transform ${
-                leaf.alt ? "mbg-leaf-fall-alt" : "mbg-leaf-fall"
-              }`}
-              style={
-                {
-                  left: leaf.left,
-                  width: `${leaf.size}px`,
-                  height: `${leaf.size}px`,
-                  "--leaf-dur": leaf.dur,
-                  "--leaf-delay": leaf.delay,
-                  "--leaf-op": String(leaf.op),
-                } as React.CSSProperties
-              }
-            >
-              <svg viewBox="0 0 36 36" fill="none" className="w-full h-full">
-                {/* Tangkai daun */}
-                <path
-                  d="M4 32C6.5 29 8.5 26.5 10.5 24"
-                  stroke={leaf.color}
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeOpacity="0.9"
-                />
-                {/* Helai daun asimetris berujung runcing */}
-                <path
-                  d="M10.5 24C9.5 14 17 7.5 29.5 5.5C27.5 18 20.5 25.5 10.5 24Z"
-                  fill={leaf.color}
-                  fillOpacity="0.88"
-                />
-                {/* Tulang daun tengah */}
-                <path
-                  d="M10.5 24C16.5 18.5 22.5 12.5 28.5 6.5"
-                  stroke="#ECF7EE"
-                  strokeWidth="1.1"
-                  strokeLinecap="round"
-                  strokeOpacity="0.8"
-                />
-                {/* Tulang daun samping */}
-                <path
-                  d="M15.5 19.3C15.2 16.5 15.8 14.5 16.8 13M19.5 15.5C22.2 16 24.2 15.4 25.4 14.2M19 16C18.8 13.8 19.2 12 20 10.6"
-                  stroke="#ECF7EE"
-                  strokeWidth="0.85"
-                  strokeLinecap="round"
-                  strokeOpacity="0.65"
-                />
-              </svg>
-            </span>
-          ))}
+      <div className="sticky top-0 h-screen w-full overflow-hidden bg-[#0D2B1A]">
+        {/* Volumetric White Light Rays over MBG Primary Emerald Green Backdrop */}
+        <div className="absolute inset-0 z-0 pointer-events-none">
+          <LightRays />
         </div>
 
         {/* Full-Bleed Interactive 3D Ompreng MBG Stage (Blender GLB + Scroll Hinged Lid + Orbit 360°) */}
@@ -498,10 +395,10 @@ export function MosslineHero() {
           }}
         >
           <div className="text-center max-w-4xl mx-auto pt-2 sm:pt-4">
-            <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[66px] font-normal tracking-[-0.03em] leading-[1.03] text-[#112219]">
+            <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[66px] font-normal tracking-[-0.03em] leading-[1.03] text-white drop-shadow-[0_2px_18px_rgba(11,37,23,0.45)]">
               <span className="block overflow-hidden">
                 <span className="block mbg-hero-rise">
-                  Kendali <span className="text-[#15803D]">Bobot &amp; Gizi</span> Harian
+                  Kendali <span className="text-[#BBF7D0]">Bobot &amp; Gizi</span> Harian
                 </span>
               </span>
             </h1>
@@ -557,14 +454,14 @@ export function MosslineHero() {
             className="w-full max-w-md space-y-3"
             style={{ pointerEvents: stage3Op > 0.35 ? "auto" : "none" }}
           >
-            <div className="space-y-1.5 bg-white/82 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none rounded-2xl p-3.5 sm:p-4 lg:p-0 border border-[#DCE8DF]/80 lg:border-0">
-              <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
+            <div className="space-y-1.5 bg-white/92 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none rounded-2xl p-3.5 sm:p-4 lg:p-0 border border-[#DCE8DF]/80 lg:border-0">
+              <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D] lg:text-[#BBF7D0]">
                 [ 01 · Analisis Komposisi Ompreng ]
               </p>
-              <h2 className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight">
+              <h2 className="font-editorial text-2xl sm:text-3xl text-[#112219] lg:text-white leading-tight lg:drop-shadow-[0_2px_14px_rgba(11,37,23,0.38)]">
                 Kenali kalori, makro, dan sumber gizi di tiap sekat
               </h2>
-              <p className="text-xs sm:text-sm text-[#47554B] leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#47554B] lg:text-[#DCFCE7] leading-relaxed">
                 Geser ompreng 3D untuk memutar 360°, lalu klik langsung sekat makanan atau pilih di
                 bawah untuk pindah sudut POV &amp; rincian gizi TKPI.
               </p>
@@ -720,10 +617,10 @@ export function MosslineHero() {
           }}
         >
           <div className="text-center max-w-2xl mx-auto space-y-1 sm:space-y-1.5">
-            <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
+            <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#BBF7D0]">
               [ 03 · Ekosistem Pencatatan Otomatis ]
             </p>
-            <h2 className="font-editorial text-2xl sm:text-4xl text-[#112219] leading-tight">
+            <h2 className="font-editorial text-2xl sm:text-4xl text-white leading-tight drop-shadow-[0_2px_14px_rgba(11,37,23,0.4)]">
               Satu ompreng, terhubung ke Web, WhatsApp, Telegram &amp; Kalender
             </h2>
           </div>
@@ -871,8 +768,8 @@ export function MosslineHero() {
                 <span
                   className={`text-[10px] font-mono uppercase tracking-wider transition-opacity ${
                     active
-                      ? "opacity-100 text-[#15803D] font-semibold"
-                      : "opacity-0 group-hover:opacity-80 text-[#5C6B60]"
+                      ? "opacity-100 text-white font-semibold"
+                      : "opacity-0 group-hover:opacity-85 text-[#DCFCE7]"
                   }`}
                 >
                   {chap.label}
@@ -880,8 +777,8 @@ export function MosslineHero() {
                 <span
                   className={`block rounded-full transition-all ${
                     active
-                      ? "w-2.5 h-6 bg-[#15803D]"
-                      : "w-2 h-2 bg-[#15803D]/30 group-hover:bg-[#15803D]/65"
+                      ? "w-2.5 h-6 bg-white shadow-sm"
+                      : "w-2 h-2 bg-white/35 group-hover:bg-white/75"
                   }`}
                 />
               </button>
@@ -890,9 +787,9 @@ export function MosslineHero() {
         </nav>
 
         {/* Bottom Scroll Progress Bar */}
-        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-[#DCE8DF]/70 z-30">
+        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/20 z-30">
           <div
-            className="h-full bg-[#15803D] transition-[width] duration-75"
+            className="h-full bg-[#86EFAC] transition-[width] duration-75"
             style={{ width: `${Math.round(progress * 100)}%` }}
           />
         </div>

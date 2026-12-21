@@ -293,8 +293,6 @@
   .mbg-mist-drift,
   .mbg-cloud-slow,
   .mbg-cloud-fast,
-  .mbg-leaf-fall,
-  .mbg-leaf-fall-alt,
   .mbg-spot-ping,
   .mbg-hero-rise {
     animation: none;
@@ -331,14 +329,6 @@
   animation: mbg-cloud-drift 22s ease-in-out -7s infinite alternate-reverse;
 }
 
-.mbg-leaf-fall {
-  animation: mbg-leaf-fall var(--leaf-dur, 18s) linear var(--leaf-delay, 0s) infinite;
-}
-
-.mbg-leaf-fall-alt {
-  animation: mbg-leaf-fall-alt var(--leaf-dur, 20s) linear var(--leaf-delay, 0s) infinite;
-}
-
 .mbg-spot-ping {
   animation: mbg-spot-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
@@ -371,52 +361,6 @@
   }
   to {
     transform: translate3d(3.5%, -6px, 0);
-  }
-}
-
-@keyframes mbg-leaf-fall {
-  0% {
-    transform: translate3d(0, -12vh, 0) rotate(0deg);
-    opacity: 0;
-  }
-  10% {
-    opacity: var(--leaf-op, 0.45);
-  }
-  30% {
-    transform: translate3d(34px, 28vh, 0) rotate(68deg);
-  }
-  60% {
-    transform: translate3d(-26px, 64vh, 0) rotate(148deg);
-  }
-  88% {
-    opacity: var(--leaf-op, 0.45);
-  }
-  100% {
-    transform: translate3d(22px, 108vh, 0) rotate(225deg);
-    opacity: 0;
-  }
-}
-
-@keyframes mbg-leaf-fall-alt {
-  0% {
-    transform: translate3d(0, -12vh, 0) rotate(20deg);
-    opacity: 0;
-  }
-  10% {
-    opacity: var(--leaf-op, 0.4);
-  }
-  35% {
-    transform: translate3d(-38px, 32vh, 0) rotate(-52deg);
-  }
-  65% {
-    transform: translate3d(30px, 68vh, 0) rotate(-136deg);
-  }
-  88% {
-    opacity: var(--leaf-op, 0.4);
-  }
-  100% {
-    transform: translate3d(-24px, 108vh, 0) rotate(-210deg);
-    opacity: 0;
   }
 }
 
