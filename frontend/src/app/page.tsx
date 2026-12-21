@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ArrowRight, CalendarCheck, MessageSquareText, Pause, Play } from "lucide-react";
+import { ArrowRight, CalendarCheck, MessageSquareText } from "lucide-react";
 import { PrismNav } from "@/components/PrismNav";
-import { MbgStackDiagram } from "@/components/MbgStackDiagram";
+import { ICONS, MbgStackDiagram, STACK_ITEMS } from "@/components/MbgStackDiagram";
+import { Marquee } from "@/components/Marquee";
 import { MosslineHero } from "@/components/MosslineHero";
 import { AnimatedMetricsBar } from "@/components/AnimatedMetricsBar";
 import { StackedBars } from "@/components/bencho/stacked-bars/StackedBars";
@@ -13,23 +14,11 @@ import { Seek } from "@/components/bencho/seek/Seek";
 import { Scrub } from "@/components/bencho/time-scrubber/Scrub";
 import { FOOD_CATALOG } from "@/lib/nutrition";
 
-const HERO_TICKER_ITEMS = [
-  "Formula Mifflin-St Jeor",
-  "Basis Data TKPI Kemenkes",
-  "USDA & OpenFoodFacts",
-  "Integrasi WhatsApp",
-  "Bot Telegram Cepat",
-  "Google Calendar MCP",
-  "Memori Semantik pgvector",
-  "Kalkulasi Makro Deterministik",
-];
-
 export default function LandingPage() {
   const [tkpiQuery, setTkpiQuery] = useState("");
   const [mealTimeMin, setMealTimeMin] = useState(750);
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
-  const [marqueePaused, setMarqueePaused] = useState(false);
 
   const filteredFoods = useMemo(() => {
     const q = tkpiQuery.trim().toLowerCase();
@@ -62,38 +51,28 @@ export default function LandingPage() {
       {/* Hero Section (Mossline-inspired 2.5D Parallax Floating Nutrition Bowl) */}
       <MosslineHero />
 
-      {/* Hero Bottom Feature Marquee Ticker */}
-      <div className="relative border-y border-white/80 bg-white/55 backdrop-blur-xl overflow-hidden">
-        <div className="max-w-7xl mx-auto flex items-center">
-          <div className="flex-1 overflow-hidden py-3">
-            <div
-              className="mbg-marquee-track"
-              data-paused={marqueePaused ? "true" : undefined}
-            >
-              {[0, 1].map((dup) => (
-                <div key={dup} className="flex items-center shrink-0" aria-hidden={dup === 1 || undefined}>
-                  {HERO_TICKER_ITEMS.map((item) => (
-                    <span
-                      key={`${dup}-${item}`}
-                      className="inline-flex items-center gap-4 px-4 text-xs font-mono font-medium text-[#47554B] whitespace-nowrap"
-                    >
-                      <span>{item}</span>
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" aria-hidden="true" />
-                    </span>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setMarqueePaused((p) => !p)}
-            aria-label={marqueePaused ? "Putar marquee fitur" : "Jeda marquee fitur"}
-            className="mr-3 sm:mr-6 w-9 h-9 rounded-full glass-card flex items-center justify-center text-[#112219] hover:text-[#15803D] shrink-0"
-          >
-            {marqueePaused ? <Play size={13} /> : <Pause size={13} />}
-          </button>
+      {/* Hero Bottom Logo Marquee (Spell UI style, MBG palette) */}
+      <div className="relative border-y border-[#15803D]/12 bg-[#F4FAF6]/80 backdrop-blur-xl">
+        <div className="max-w-7xl mx-auto">
+          <Marquee className="flex py-4" duration={40} fadeEdges pauseOnHover>
+            {STACK_ITEMS.map((item) => (
+              <div
+                key={item.label}
+                className="mx-7 sm:mx-9 inline-flex items-center gap-3 opacity-70 pointer-events-none select-none"
+              >
+                <img
+                  src={ICONS[item.icon]}
+                  alt={`${item.label} logo`}
+                  width={28}
+                  height={28}
+                  className="h-7 w-7 sm:h-8 sm:w-8 object-contain grayscale contrast-110"
+                />
+                <span className="text-sm sm:text-[15px] font-semibold tracking-tight text-[#112219] whitespace-nowrap">
+                  {item.label}
+                </span>
+              </div>
+            ))}
+          </Marquee>
         </div>
       </div>
 

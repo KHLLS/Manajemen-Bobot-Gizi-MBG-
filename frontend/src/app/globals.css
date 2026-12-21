@@ -241,6 +241,11 @@
   animation: mbg-marquee 32s linear infinite;
 }
 
+.mbg-spell-marquee {
+  animation: mbg-marquee var(--marquee-duration, 40s) linear infinite;
+  will-change: transform;
+}
+
 .mbg-marquee-track[data-paused="true"],
 .mbg-marquee-track:hover {
   animation-play-state: paused;
@@ -288,6 +293,7 @@
   .mbg-route-comet,
   .mbg-hub-pulse,
   .mbg-marquee-track,
+  .mbg-spell-marquee,
   .mbg-hero-bob,
   .mbg-hero-bob-slow,
   .mbg-mist-drift,

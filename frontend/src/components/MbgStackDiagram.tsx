@@ -24,7 +24,7 @@ export const ICONS = {
 type IconName = keyof typeof ICONS;
 
 
-const STACK_ITEMS: ReadonlyArray<{ icon: IconName; label: string }> = [
+export const STACK_ITEMS: ReadonlyArray<{ icon: IconName; label: string }> = [
   { icon: "nextjs", label: "Next.js" },
   { icon: "react", label: "React" },
   { icon: "typescript", label: "TypeScript" },
