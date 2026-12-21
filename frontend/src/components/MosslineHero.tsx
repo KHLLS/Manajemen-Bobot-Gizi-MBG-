@@ -330,13 +330,13 @@ export function MosslineHero() {
     } else if (progress < 0.73) {
       const t = smoothstep(0.64, 0.73, progress);
       viewOffsetX = lerp(-0.18, 0, t);
-      viewOffsetY = lerp(0.18, 0.14, t);
-      zoomScale = lerp(0.66, 0.60, t);
+      viewOffsetY = lerp(0.18, 0.25, t);
+      zoomScale = lerp(0.66, 0.56, t);
     } else {
       const t = smoothstep(0.81, 0.9, progress);
       viewOffsetX = lerp(0, -0.17, t);
-      viewOffsetY = lerp(0.14, 0.18, t);
-      zoomScale = lerp(0.60, 0.66, t);
+      viewOffsetY = lerp(0.25, 0.18, t);
+      zoomScale = lerp(0.56, 0.66, t);
     }
   }
 
@@ -649,7 +649,7 @@ export function MosslineHero() {
             transform: `translate3d(0, ${(1 - stage5Op) * 20}px, 0)`,
           }}
         >
-          <div className="text-center max-w-2xl mx-auto space-y-1 sm:space-y-1.5">
+          <div className="text-center max-w-2xl mx-auto px-5 py-3.5 sm:px-7 sm:py-4 rounded-2xl bg-white/78 backdrop-blur-md border border-[#DCE8DF]/85 shadow-sm space-y-1.5">
             <p className="text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-widest text-[#15803D]">
               [ 03 · Ekosistem Pencatatan Otomatis ]
             </p>
@@ -658,7 +658,9 @@ export function MosslineHero() {
               active={stage5Op > 0.2}
               stagger={0.045}
               speed={0.45}
-              className="font-editorial text-2xl sm:text-4xl text-[#112219] leading-tight"
+              accentWords={["Web,", "WhatsApp,", "Telegram", "&", "Kalender"]}
+              accentClassName="text-[#15803D]"
+              className="text-xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#112219] leading-snug"
             >
               Satu ompreng, terhubung ke Web, WhatsApp, Telegram & Kalender
             </WordsStagger>
