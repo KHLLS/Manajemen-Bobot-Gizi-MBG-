@@ -359,8 +359,14 @@ export function BowlScene3D({
       );
 
       if (rootGroup) {
-        const s = THREE.MathUtils.lerp(rootGroup.scale.x, zoomScaleRef.current, 0.12);
-        rootGroup.scale.setScalar(s);
+        const targetX = zoomScaleRef.current * 1.12;
+        const targetY = zoomScaleRef.current * 0.92;
+        const targetZ = zoomScaleRef.current;
+        rootGroup.scale.set(
+          THREE.MathUtils.lerp(rootGroup.scale.x, targetX, 0.12),
+          THREE.MathUtils.lerp(rootGroup.scale.y, targetY, 0.12),
+          THREE.MathUtils.lerp(rootGroup.scale.z, targetZ, 0.12)
+        );
       }
 
       // Smooth scroll-driven stainless lid hinge animation (0 -> -98 deg upward)
