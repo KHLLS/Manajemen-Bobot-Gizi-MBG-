@@ -15,7 +15,7 @@ const STAINLESS_REFLECTOR_SHADER = {
     color: { value: null },
     tDiffuse: { value: null },
     textureMatrix: { value: null },
-    uOpacity: { value: 0.64 },
+    uOpacity: { value: 0.52 },
   },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
@@ -53,13 +53,15 @@ const STAINLESS_REFLECTOR_SHADER = {
       vec4 c4 = texture2D(tDiffuse, projUv - vec2(0.0020, -0.0002));
       vec4 base = c0 * 0.48 + (c1 + c2) * 0.18 + (c3 + c4) * 0.08;
 
-      // Soft rounded-rectangle edge feathering inside the lid panel
+      // Soft rounded-rectangle edge feathering + smooth vertical falloff from hinge upward
+      // (eliminates any harsh horizontal cutoff line where the desk edge ends)
       vec2 edgeDist = min(vPlaneUv, 1.0 - vPlaneUv);
-      float maskX = smoothstep(0.0, 0.10, edgeDist.x);
-      float maskY = smoothstep(0.0, 0.11, edgeDist.y);
-      float edgeMask = maskX * maskY;
+      float maskX = smoothstep(0.0, 0.12, edgeDist.x);
+      float maskBottom = smoothstep(0.0, 0.08, vPlaneUv.y);
+      float maskTop = smoothstep(0.88, 0.22, vPlaneUv.y);
+      float edgeMask = maskX * maskBottom * maskTop;
 
-      // Subtle cool stainless steel tint + keep alpha proportional to reflected geometry (zero black sky!)
+      // Clean cool silver SUS 304 reflection tint + keep alpha proportional to reflected geometry
       vec3 steelRefl = base.rgb * color;
       float alpha = clamp(base.a, 0.0, 1.0) * edgeMask * uOpacity;
       if (alpha < 0.005) discard;
@@ -281,13 +283,14 @@ export function BowlScene3D({
     const clickableMeshes: THREE.Object3D[] = [];
     const lidMeshes: THREE.Object3D[] = [];
     const steelMeshes: THREE.Mesh[] = [];
+    const deskMeshes: THREE.Mesh[] = [];
     let lidMirror: Reflector | null = null;
     let rootGroup: THREE.Object3D | null = null;
     let lidObject: THREE.Object3D | null = null;
     let disposed = false;
 
-    // Real-time CubeCamera captures the actual 3D food + studio RoomEnvironment so curved
-    // stainless tray walls, dividers, rim, and cutlery reflect the food colors & shapes!
+    // Real-time CubeCamera captures the actual 3D food + neutral studio RoomEnvironment (excluding
+    // the warm orange wooden desk!) so stainless steel stays cool silver SUS 304 while reflecting food colors.
     const cubeRenderTarget = new THREE.WebGLCubeRenderTarget(256, {
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
@@ -299,15 +302,16 @@ export function BowlScene3D({
 
     const updateSteelCubeReflection = () => {
       if (steelMeshes.length === 0) return;
-      const prevVis = steelMeshes.map((m) => m.visible);
+      const hidden = [...steelMeshes, ...deskMeshes];
+      const prevVis = hidden.map((m) => m.visible);
       const prevMirrorVis = lidMirror ? lidMirror.visible : false;
-      for (const m of steelMeshes) m.visible = false;
+      for (const m of hidden) m.visible = false;
       if (lidMirror) lidMirror.visible = false;
       const prevBg = scene.background;
       scene.background = envTex;
       cubeCamera.update(renderer, scene);
       scene.background = prevBg;
-      for (let i = 0; i < steelMeshes.length; i++) steelMeshes[i].visible = prevVis[i];
+      for (let i = 0; i < hidden.length; i++) hidden[i].visible = prevVis[i];
       if (lidMirror) lidMirror.visible = prevMirrorVis;
     };
 
@@ -334,6 +338,10 @@ export function BowlScene3D({
               mesh.material = mesh.material.clone();
             }
             const parentName = (mesh.parent?.name || "").toLowerCase();
+            const isDeskPart = cname.includes("desk") || parentName.includes("desk");
+            if (isDeskPart) {
+              deskMeshes.push(mesh);
+            }
             const isSteelPart =
               isLid ||
               parentName.startsWith("ompreng_lid") ||
@@ -352,11 +360,18 @@ export function BowlScene3D({
               if (!std) continue;
               if (std.map) std.map.anisotropy = maxAniso;
               if (std.normalMap) std.normalMap.anisotropy = maxAniso;
-              if (isSteelPart || (std.metalness ?? 0) > 0.5) {
-                std.metalness = 0.94;
-                std.roughness = isLid || parentName.startsWith("ompreng_lid") ? 0.13 : 0.09;
+              if (isLid || parentName.startsWith("ompreng_lid")) {
+                // Keep lid pure cool brushed SUS 304 silver (food mirror is handled by planar Reflector)
+                std.metalness = 0.90;
+                std.roughness = 0.16;
+                std.envMap = envTex;
+                std.envMapIntensity = 1.15;
+                std.needsUpdate = true;
+              } else if (isSteelPart || (std.metalness ?? 0) > 0.5) {
+                std.metalness = 0.93;
+                std.roughness = 0.10;
                 std.envMap = cubeRenderTarget.texture;
-                std.envMapIntensity = 1.32;
+                std.envMapIntensity = 1.25;
                 std.needsUpdate = true;
               } else {
                 std.envMapIntensity = 0.62;
@@ -396,6 +411,21 @@ export function BowlScene3D({
           lidMirror.position.set(0, 0.068, 0.855);
           lidMirror.rotation.x = Math.PI / 2;
           lidMirror.renderOrder = 2;
+
+          // Hide the lid itself (and desk) during the planar mirror pass so "MBG / SUS 304" NEVER reflects onto itself
+          // and no orange desk edge cuts across the middle of the lid!
+          const origBeforeRender = lidMirror.onBeforeRender;
+          const targetLid = lidObject;
+          lidMirror.onBeforeRender = function (r, s, c, geo, mat, grp) {
+            const prevLidVis = targetLid.visible;
+            const prevDeskVis = deskMeshes.map((m) => m.visible);
+            targetLid.visible = false;
+            for (const dm of deskMeshes) dm.visible = false;
+            origBeforeRender.call(this, r, s, c, geo, mat, grp);
+            targetLid.visible = prevLidVis;
+            for (let i = 0; i < deskMeshes.length; i++) deskMeshes[i].visible = prevDeskVis[i];
+          };
+
           lidObject.add(lidMirror);
           lidMeshes.push(lidMirror);
         }
@@ -525,10 +555,10 @@ export function BowlScene3D({
         );
       }
 
-      // Smooth scroll-driven stainless lid hinge animation (0 -> -86 deg so inner steel mirrors the food below!)
+      // Smooth scroll-driven stainless lid hinge animation (0 -> -82 deg so inner steel mirrors all food below!)
       if (lidObject) {
         currentLidOpen = THREE.MathUtils.lerp(currentLidOpen, lidTargetRef.current, 0.10);
-        lidObject.rotation.x = -currentLidOpen * ((86 * Math.PI) / 180);
+        lidObject.rotation.x = -currentLidOpen * ((82 * Math.PI) / 180);
         if (lidMirror) {
           // Only render the planar food mirror while the lid is open enough to face the food
           lidMirror.visible = currentLidOpen > 0.12;
