@@ -192,6 +192,9 @@ export function MosslineHero() {
   }, []);
 
   useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (mq.matches) return;
+
     let rafId = 0;
     const update = () => {
       const el = containerRef.current;
@@ -368,7 +371,6 @@ export function MosslineHero() {
             focusedSpot={stage3Op > 0.25 ? focusedSpot : null}
             activeStage={activeChapterIdx}
             interactive={stage3Op > 0.3}
-            scrollProgress={progress}
             lidOpenAmount={lidOpenAmount}
             viewOffsetX={viewOffsetX}
             viewOffsetY={viewOffsetY}
@@ -379,7 +381,7 @@ export function MosslineHero() {
           {stage3Op > 0.4 && (
             <div className="hidden lg:flex absolute bottom-6 left-1/2 -translate-x-1/2 pointer-events-none z-20">
               <span className="px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm whitespace-nowrap">
-                Scroll untuk melanjutkan animasi · Klik tutup atau sekat makanan
+                Geser untuk putar 360° · Klik tutup untuk buka/tutup · Klik sekat makanan
               </span>
             </div>
           )}
@@ -482,7 +484,7 @@ export function MosslineHero() {
                 speed={0.38}
                 className="text-xs sm:text-sm text-[#47554B] leading-relaxed"
               >
-                Lanjutkan scroll untuk memutar sudut kamera otomatis seperti video, atau klik sekat makanan di bawah untuk melihat rincian gizi TKPI.
+                Geser ompreng 3D untuk memutar 360°, lalu klik langsung sekat makanan atau pilih di bawah untuk pindah sudut POV & rincian gizi TKPI.
               </WordsStagger>
             </div>
 

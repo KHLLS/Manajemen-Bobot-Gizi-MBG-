@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
 export type BowlIngredientId = "ayam" | "nasi" | "tempe_telur" | "sayur" | "buah" | "susu";
@@ -12,7 +13,11 @@ type CameraPreset = {
   target: [number, number, number];
 };
 
-const POV_PRESETS: Record<BowlIngredientId, CameraPreset> = {
+const POV_PRESETS: Record<BowlIngredientId | "idle" | "hero", CameraPreset> = {
+  // First-person seated-in-chair POV looking across your grounded school desk into the classroom
+  hero: { pos: [0.10, 1.85, 3.25], target: [0.08, 0.22, -0.15] },
+  // Leaning slightly over the desk once the stainless lid hinges open to see all 5 compartments clearly
+  idle: { pos: [0.12, 3.45, 2.75], target: [0.02, 0.16, -0.02] },
   ayam: { pos: [-2.05, 1.80, 1.48], target: [-0.75, 0.16, 0.33] },
   nasi: { pos: [0.46, 1.85, 1.92], target: [0.22, 0.20, 0.33] },
   tempe_telur: { pos: [-1.70, 2.12, 0.86], target: [-0.82, 0.16, -0.37] },
@@ -20,37 +25,6 @@ const POV_PRESETS: Record<BowlIngredientId, CameraPreset> = {
   buah: { pos: [1.54, 2.10, 0.88], target: [0.46, 0.16, -0.37] },
   susu: { pos: [2.52, 1.38, 1.42], target: [1.24, 0.42, -0.16] },
 };
-
-// Igloo.inc-style continuous scroll-scrubbed camera rail (smooth crane/dolly motion, no manual drag)
-const SCROLL_POS_CURVE = new THREE.CatmullRomCurve3(
-  [
-    new THREE.Vector3(0.08, 1.82, 3.30),   // 0.00 Opening hero (lid closed)
-    new THREE.Vector3(0.04, 2.48, 2.95),   // 0.16 Lid smoothly hinges open
-    new THREE.Vector3(0.62, 3.45, 2.75),   // 0.32 Reveal all 5 compartments
-    new THREE.Vector3(-1.45, 2.68, 2.38),  // 0.48 Glide around left side (Ayam/Tempe)
-    new THREE.Vector3(1.75, 2.45, 2.40),   // 0.64 Sweep across to right side (WHO/Susu)
-    new THREE.Vector3(0.00, 3.90, 3.22),   // 0.80 Elevated panoramic pullback (Ecosystem)
-    new THREE.Vector3(-1.05, 2.55, 2.92),  // 1.00 Calm closing hero angle (Final CTA)
-  ],
-  false,
-  "catmullrom",
-  0.5
-);
-
-const SCROLL_TARGET_CURVE = new THREE.CatmullRomCurve3(
-  [
-    new THREE.Vector3(0.06, 0.22, -0.15),
-    new THREE.Vector3(0.02, 0.20, -0.05),
-    new THREE.Vector3(-0.10, 0.16, -0.04),
-    new THREE.Vector3(0.06, 0.16, 0.02),
-    new THREE.Vector3(0.04, 0.18, -0.02),
-    new THREE.Vector3(0.00, 0.18, -0.08),
-    new THREE.Vector3(0.14, 0.20, -0.05),
-  ],
-  false,
-  "catmullrom",
-  0.5
-);
 
 function mapMeshToIngredient(name: string): BowlIngredientId | null {
   const n = name.toLowerCase();
@@ -67,8 +41,6 @@ type BowlScene3DProps = {
   focusedSpot: BowlIngredientId | null;
   activeStage: number;
   interactive: boolean;
-  /** 0..1 continuous scroll progress driving the cinematic camera rail */
-  scrollProgress?: number;
   /** 0 = lid closed at opening, 1 = lid hinged fully open (~98 deg) */
   lidOpenAmount?: number;
   /** Fraction of viewport width to shift scene center (-0.2 left, +0.2 right) */
@@ -86,7 +58,6 @@ export function BowlScene3D({
   focusedSpot,
   activeStage,
   interactive,
-  scrollProgress = 0,
   lidOpenAmount = 0,
   viewOffsetX = 0,
   viewOffsetY = 0,
@@ -104,14 +75,15 @@ export function BowlScene3D({
   const interactiveRef = useRef<boolean>(interactive);
   const onSelectRef = useRef(onSelectIngredient);
   const onToggleLidRef = useRef(onToggleLid);
-  const scrollTargetRef = useRef(scrollProgress);
-  const scrollCurrentRef = useRef(scrollProgress);
   const lidTargetRef = useRef(lidOpenAmount);
   const viewOffsetTargetRef = useRef({ x: viewOffsetX, y: viewOffsetY });
   const viewOffsetCurrentRef = useRef({ x: viewOffsetX, y: viewOffsetY });
   const zoomScaleRef = useRef(zoomScale);
-  const parallaxTargetRef = useRef({ x: 0, y: 0 });
-  const parallaxCurrentRef = useRef({ x: 0, y: 0 });
+  const userDraggingRef = useRef(false);
+  const needsTweenRef = useRef(true);
+  const presetKeyRef = useRef<BowlIngredientId | "idle" | "hero">("hero");
+  const goalPosRef = useRef(new THREE.Vector3(...POV_PRESETS.hero.pos));
+  const goalTargetRef = useRef(new THREE.Vector3(...POV_PRESETS.hero.target));
 
   useEffect(() => {
     onSelectRef.current = onSelectIngredient;
@@ -126,10 +98,6 @@ export function BowlScene3D({
   }, [interactive]);
 
   useEffect(() => {
-    scrollTargetRef.current = Math.min(1, Math.max(0, scrollProgress));
-  }, [scrollProgress]);
-
-  useEffect(() => {
     lidTargetRef.current = lidOpenAmount;
   }, [lidOpenAmount]);
 
@@ -142,6 +110,17 @@ export function BowlScene3D({
   useEffect(() => {
     focusedRef.current = focusedSpot;
     stageRef.current = activeStage;
+    const nextKey: BowlIngredientId | "idle" | "hero" = focusedSpot
+      ? focusedSpot
+      : activeStage >= 2
+      ? "idle"
+      : "hero";
+    if (nextKey !== presetKeyRef.current) {
+      presetKeyRef.current = nextKey;
+      goalPosRef.current.set(...POV_PRESETS[nextKey].pos);
+      goalTargetRef.current.set(...POV_PRESETS[nextKey].target);
+      needsTweenRef.current = true;
+    }
   }, [focusedSpot, activeStage]);
 
   useEffect(() => {
@@ -183,16 +162,29 @@ export function BowlScene3D({
       0.1,
       45
     );
-    const currentPos = new THREE.Vector3();
-    const currentTarget = new THREE.Vector3();
-    const desiredPos = new THREE.Vector3();
-    const desiredTarget = new THREE.Vector3();
-    SCROLL_POS_CURVE.getPointAt(0, currentPos);
-    SCROLL_TARGET_CURVE.getPointAt(0, currentTarget);
-    camera.position.copy(currentPos);
-    camera.lookAt(currentTarget);
+    camera.position.set(...POV_PRESETS.hero.pos);
 
-    // Warm sunlit lighting
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.enablePan = false;
+    controls.enableZoom = false;
+    controls.minPolarAngle = 0.22;
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
+    controls.target.set(...POV_PRESETS.hero.target);
+    controls.update();
+
+    const onControlStart = () => {
+      userDraggingRef.current = true;
+      needsTweenRef.current = false;
+    };
+    const onControlEnd = () => {
+      userDraggingRef.current = false;
+    };
+    controls.addEventListener("start", onControlStart);
+    controls.addEventListener("end", onControlEnd);
+
+    // Warm sunlit classroom lighting
     const hemiLight = new THREE.HemisphereLight(0xfafdf8, 0xb8ccb9, 0.65);
     scene.add(hemiLight);
 
@@ -277,17 +269,11 @@ export function BowlScene3D({
     };
 
     const getRaycastTargets = () => {
+      // Lid is always clickable to open/close; food compartments are clickable when lid is open & stage interactive
       if (interactiveRef.current && lidTargetRef.current > 0.35) {
         return [...clickableMeshes, ...lidMeshes];
       }
       return lidMeshes;
-    };
-
-    const onWindowPointerMove = (ev: PointerEvent) => {
-      const nx = (ev.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-      const ny = (ev.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
-      parallaxTargetRef.current.x = THREE.MathUtils.clamp(nx, -1, 1);
-      parallaxTargetRef.current.y = THREE.MathUtils.clamp(ny, -1, 1);
     };
 
     const onPointerDown = (ev: PointerEvent) => {
@@ -296,15 +282,19 @@ export function BowlScene3D({
     };
 
     const onPointerMove = (ev: PointerEvent) => {
+      if (userDraggingRef.current) {
+        renderer.domElement.style.cursor = "grabbing";
+        return;
+      }
       const targets = getRaycastTargets();
       if (targets.length === 0) {
-        renderer.domElement.style.cursor = "default";
+        renderer.domElement.style.cursor = "grab";
         return;
       }
       getPointerNDC(ev);
       raycaster.setFromCamera(pointer, camera);
       const hits = raycaster.intersectObjects(targets, false);
-      renderer.domElement.style.cursor = hits.length > 0 ? "pointer" : "default";
+      renderer.domElement.style.cursor = hits.length > 0 ? "pointer" : "grab";
     };
 
     const onPointerUp = (ev: PointerEvent) => {
@@ -329,7 +319,6 @@ export function BowlScene3D({
       }
     };
 
-    window.addEventListener("pointermove", onWindowPointerMove, { passive: true });
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointermove", onPointerMove);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
@@ -355,28 +344,11 @@ export function BowlScene3D({
     const animate = () => {
       rafId = requestAnimationFrame(animate);
 
-      // Silky scroll-scrubbed progress (feels like playing/scrubbing a video as you scroll)
-      scrollCurrentRef.current = THREE.MathUtils.lerp(
-        scrollCurrentRef.current,
-        scrollTargetRef.current,
-        0.075
-      );
-      parallaxCurrentRef.current.x = THREE.MathUtils.lerp(
-        parallaxCurrentRef.current.x,
-        parallaxTargetRef.current.x,
-        0.05
-      );
-      parallaxCurrentRef.current.y = THREE.MathUtils.lerp(
-        parallaxCurrentRef.current.y,
-        parallaxTargetRef.current.y,
-        0.05
-      );
-
       // Smoothly update full-bleed camera projection offset
       const curOff = viewOffsetCurrentRef.current;
       const tgtOff = viewOffsetTargetRef.current;
-      curOff.x = THREE.MathUtils.lerp(curOff.x, tgtOff.x, 0.1);
-      curOff.y = THREE.MathUtils.lerp(curOff.y, tgtOff.y, 0.1);
+      curOff.x = THREE.MathUtils.lerp(curOff.x, tgtOff.x, 0.12);
+      curOff.y = THREE.MathUtils.lerp(curOff.y, tgtOff.y, 0.12);
       camera.setViewOffset(
         canvasW,
         canvasH,
@@ -391,38 +363,36 @@ export function BowlScene3D({
         const targetY = zoomScaleRef.current * 0.92;
         const targetZ = zoomScaleRef.current;
         rootGroup.scale.set(
-          THREE.MathUtils.lerp(rootGroup.scale.x, targetX, 0.1),
-          THREE.MathUtils.lerp(rootGroup.scale.y, targetY, 0.1),
-          THREE.MathUtils.lerp(rootGroup.scale.z, targetZ, 0.1)
+          THREE.MathUtils.lerp(rootGroup.scale.x, targetX, 0.12),
+          THREE.MathUtils.lerp(rootGroup.scale.y, targetY, 0.12),
+          THREE.MathUtils.lerp(rootGroup.scale.z, targetZ, 0.12)
         );
-        rootGroup.position.y = 0;
       }
 
       // Smooth scroll-driven stainless lid hinge animation (0 -> -98 deg upward)
       if (lidObject) {
-        currentLidOpen = THREE.MathUtils.lerp(currentLidOpen, lidTargetRef.current, 0.1);
+        currentLidOpen = THREE.MathUtils.lerp(currentLidOpen, lidTargetRef.current, 0.10);
         lidObject.rotation.x = -currentLidOpen * ((98 * Math.PI) / 180);
       }
 
-      // Camera target: close-up compartment POV if clicked, otherwise continuous scroll film rail
-      const activeId = focusedRef.current;
-      if (activeId && POV_PRESETS[activeId]) {
-        desiredPos.set(...POV_PRESETS[activeId].pos);
-        desiredTarget.set(...POV_PRESETS[activeId].target);
-      } else {
-        SCROLL_POS_CURVE.getPointAt(scrollCurrentRef.current, desiredPos);
-        SCROLL_TARGET_CURVE.getPointAt(scrollCurrentRef.current, desiredTarget);
-        // Subtle Igloo.inc-style cursor sway when cruising the scroll timeline
-        desiredPos.x += parallaxCurrentRef.current.x * 0.14;
-        desiredPos.y -= parallaxCurrentRef.current.y * 0.08;
+      if (needsTweenRef.current && !userDraggingRef.current) {
+        camera.position.lerp(goalPosRef.current, 0.085);
+        controls.target.lerp(goalTargetRef.current, 0.085);
+        if (
+          camera.position.distanceTo(goalPosRef.current) < 0.015 &&
+          controls.target.distanceTo(goalTargetRef.current) < 0.015
+        ) {
+          needsTweenRef.current = false;
+        }
       }
 
-      currentPos.lerp(desiredPos, activeId ? 0.09 : 0.12);
-      currentTarget.lerp(desiredTarget, activeId ? 0.09 : 0.12);
-      camera.position.copy(currentPos);
-      camera.lookAt(currentTarget);
+      // Desk stays firmly grounded (no floating bobbing)
+      if (rootGroup) {
+        rootGroup.position.y = 0;
+      }
 
       // Subtle tactile highlight on the selected food compartment or milk carton
+      const activeId = focusedRef.current;
       for (const item of ingredientMeshes) {
         const isSelected = activeId !== null && item.id === activeId;
         const targetY = isSelected ? item.baseY + 0.055 : item.baseY;
@@ -444,6 +414,7 @@ export function BowlScene3D({
         }
       }
 
+      controls.update();
       renderer.render(scene, camera);
     };
     animate();
@@ -452,7 +423,9 @@ export function BowlScene3D({
       disposed = true;
       cancelAnimationFrame(rafId);
       ro.disconnect();
-      window.removeEventListener("pointermove", onWindowPointerMove);
+      controls.removeEventListener("start", onControlStart);
+      controls.removeEventListener("end", onControlEnd);
+      controls.dispose();
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
@@ -482,7 +455,7 @@ export function BowlScene3D({
       className={`relative w-full h-full touch-pan-y select-none transition-opacity duration-500 ${
         loaded ? "opacity-100" : "opacity-0"
       } ${className}`}
-      aria-label="Animasi 3D ompreng gizi MBG yang mengikuti scroll halaman."
+      aria-label="Model 3D ompreng gizi MBG di atas meja sekolah. Geser untuk memutar 360 derajat atau klik sekat makanan."
     />
   );
 }
