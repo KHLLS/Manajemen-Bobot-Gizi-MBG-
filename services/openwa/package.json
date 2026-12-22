@@ -1,13 +1,16 @@
 {
   "name": "mbg-openwa-bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "WhatsApp Web bridge for MBG forwarding messages via OpenWA to FastAPI webhook",
+  "type": "module",
+  "description": "Lightweight WhatsApp Web bridge for MBG forwarding messages to FastAPI webhook",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
-    "@open-wa/wa-automate": "^4.74.0"
+    "@whiskeysockets/baileys": "^7.0.0",
+    "pino": "^9.0.0",
+    "qrcode": "^1.5.4"
   }
 }
