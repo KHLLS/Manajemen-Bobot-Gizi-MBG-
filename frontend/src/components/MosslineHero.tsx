@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -17,12 +16,8 @@ import {
 import { ICONS } from "./MbgStackDiagram";
 import { LightRays } from "./LightRays";
 import { WordsStagger } from "./WordsStagger";
+import { HeroFrameSequence } from "./HeroFrameSequence";
 import type { BowlIngredientId } from "./BowlScene3D";
-
-const BowlScene3D = dynamic(
-  () => import("./BowlScene3D").then((m) => m.BowlScene3D),
-  { ssr: false }
-);
 
 type OmprengItem = {
   id: BowlIngredientId;
@@ -362,24 +357,16 @@ export function MosslineHero() {
           <LightRays />
         </div>
 
-        {/* Full-Bleed Interactive 3D Ompreng MBG Stage (Blender GLB + Scroll Hinged Lid + Orbit 360°) */}
-        <div className="absolute inset-0 z-10 w-full h-full pointer-events-auto">
-          <BowlScene3D
-            focusedSpot={stage3Op > 0.25 ? focusedSpot : null}
-            activeStage={activeChapterIdx}
-            interactive={stage3Op > 0.3}
+        {/* Full-Bleed Scroll-Scrubbed Photorealistic Ompreng MBG Frame Sequence (Apple/Igloo style) */}
+        <div className="absolute inset-0 z-10 w-full h-full pointer-events-none">
+          <HeroFrameSequence
             scrollProgress={progress}
-            lidOpenAmount={lidOpenAmount}
-            viewOffsetX={viewOffsetX}
-            viewOffsetY={viewOffsetY}
-            zoomScale={zoomScale}
-            onSelectIngredient={(id) => toggleFocusSpot(id)}
-            onToggleLid={handleToggleLid}
+            focusedSpot={stage3Op > 0.25 ? focusedSpot : null}
           />
           {stage3Op > 0.4 && (
             <div className="hidden lg:flex absolute bottom-6 left-1/2 -translate-x-1/2 pointer-events-none z-20">
               <span className="px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm whitespace-nowrap">
-                Scroll untuk melanjutkan animasi · Klik tutup atau sekat makanan
+                Scroll untuk melanjutkan animasi · Pilih sekat makanan untuk zoom detail
               </span>
             </div>
           )}
