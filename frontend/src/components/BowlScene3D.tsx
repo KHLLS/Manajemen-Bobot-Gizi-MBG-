@@ -5,6 +5,71 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
+
+// Brushed SUS 304 planar mirror shader: reflects real 3D food, tray & desk onto the open stainless lid
+// while keeping empty transparent sky invisible and preserving the embossed "MBG SUS 304" grain beneath.
+const STAINLESS_REFLECTOR_SHADER = {
+  name: "StainlessReflectorShader",
+  uniforms: {
+    color: { value: null },
+    tDiffuse: { value: null },
+    textureMatrix: { value: null },
+    uOpacity: { value: 0.64 },
+  },
+  vertexShader: /* glsl */ `
+    uniform mat4 textureMatrix;
+    varying vec4 vUv;
+    varying vec2 vPlaneUv;
+
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
+
+    void main() {
+      vPlaneUv = uv;
+      vUv = textureMatrix * vec4(position, 1.0);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      #include <logdepthbuf_vertex>
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform vec3 color;
+    uniform sampler2D tDiffuse;
+    uniform float uOpacity;
+    varying vec4 vUv;
+    varying vec2 vPlaneUv;
+
+    #include <logdepthbuf_pars_fragment>
+
+    void main() {
+      #include <logdepthbuf_fragment>
+
+      // Crisp 5-tap micro-brushed SUS 304 stainless mirror reflection
+      vec2 projUv = vUv.xy / max(0.0001, vUv.w);
+      vec4 c0 = texture2D(tDiffuse, projUv);
+      vec4 c1 = texture2D(tDiffuse, projUv + vec2(0.0010, 0.0002));
+      vec4 c2 = texture2D(tDiffuse, projUv - vec2(0.0010, 0.0002));
+      vec4 c3 = texture2D(tDiffuse, projUv + vec2(0.0020, -0.0002));
+      vec4 c4 = texture2D(tDiffuse, projUv - vec2(0.0020, -0.0002));
+      vec4 base = c0 * 0.48 + (c1 + c2) * 0.18 + (c3 + c4) * 0.08;
+
+      // Soft rounded-rectangle edge feathering inside the lid panel
+      vec2 edgeDist = min(vPlaneUv, 1.0 - vPlaneUv);
+      float maskX = smoothstep(0.0, 0.10, edgeDist.x);
+      float maskY = smoothstep(0.0, 0.11, edgeDist.y);
+      float edgeMask = maskX * maskY;
+
+      // Subtle cool stainless steel tint + keep alpha proportional to reflected geometry (zero black sky!)
+      vec3 steelRefl = base.rgb * color;
+      float alpha = clamp(base.a, 0.0, 1.0) * edgeMask * uOpacity;
+      if (alpha < 0.005) discard;
+
+      gl_FragColor = vec4(steelRefl, alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `,
+};
 
 export type BowlIngredientId = "ayam" | "nasi" | "tempe_telur" | "sayur" | "buah" | "susu";
 
@@ -215,9 +280,36 @@ export function BowlScene3D({
     const ingredientMeshes: { mesh: THREE.Mesh; id: BowlIngredientId; baseY: number }[] = [];
     const clickableMeshes: THREE.Object3D[] = [];
     const lidMeshes: THREE.Object3D[] = [];
+    const steelMeshes: THREE.Mesh[] = [];
+    let lidMirror: Reflector | null = null;
     let rootGroup: THREE.Object3D | null = null;
     let lidObject: THREE.Object3D | null = null;
     let disposed = false;
+
+    // Real-time CubeCamera captures the actual 3D food + studio RoomEnvironment so curved
+    // stainless tray walls, dividers, rim, and cutlery reflect the food colors & shapes!
+    const cubeRenderTarget = new THREE.WebGLCubeRenderTarget(256, {
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      type: THREE.HalfFloatType,
+    });
+    const cubeCamera = new THREE.CubeCamera(0.08, 25, cubeRenderTarget);
+    cubeCamera.position.set(-0.18, 0.34, 0.0);
+    scene.add(cubeCamera);
+
+    const updateSteelCubeReflection = () => {
+      if (steelMeshes.length === 0) return;
+      const prevVis = steelMeshes.map((m) => m.visible);
+      const prevMirrorVis = lidMirror ? lidMirror.visible : false;
+      for (const m of steelMeshes) m.visible = false;
+      if (lidMirror) lidMirror.visible = false;
+      const prevBg = scene.background;
+      scene.background = envTex;
+      cubeCamera.update(renderer, scene);
+      scene.background = prevBg;
+      for (let i = 0; i < steelMeshes.length; i++) steelMeshes[i].visible = prevVis[i];
+      if (lidMirror) lidMirror.visible = prevMirrorVis;
+    };
 
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const loader = new GLTFLoader();
@@ -241,6 +333,15 @@ export function BowlScene3D({
             } else if (mesh.material) {
               mesh.material = mesh.material.clone();
             }
+            const parentName = (mesh.parent?.name || "").toLowerCase();
+            const isSteelPart =
+              isLid ||
+              parentName.startsWith("ompreng_lid") ||
+              cname.includes("ompreng_tray") ||
+              parentName.includes("ompreng_tray") ||
+              cname.includes("cutlery") ||
+              parentName.includes("cutlery");
+
             const clonedMats = Array.isArray(mesh.material)
               ? mesh.material
               : mesh.material
@@ -251,9 +352,19 @@ export function BowlScene3D({
               if (!std) continue;
               if (std.map) std.map.anisotropy = maxAniso;
               if (std.normalMap) std.normalMap.anisotropy = maxAniso;
-              std.envMapIntensity = (std.metalness ?? 0) > 0.5 ? 1.22 : 0.62;
+              if (isSteelPart || (std.metalness ?? 0) > 0.5) {
+                std.metalness = 0.94;
+                std.roughness = isLid || parentName.startsWith("ompreng_lid") ? 0.13 : 0.09;
+                std.envMap = cubeRenderTarget.texture;
+                std.envMapIntensity = 1.32;
+                std.needsUpdate = true;
+              } else {
+                std.envMapIntensity = 0.62;
+              }
             }
-            const parentName = (mesh.parent?.name || "").toLowerCase();
+            if (isSteelPart) {
+              steelMeshes.push(mesh);
+            }
             if (isLid || parentName.startsWith("ompreng_lid")) {
               lidMeshes.push(mesh);
             }
@@ -265,8 +376,33 @@ export function BowlScene3D({
             }
           }
         });
+
+        // Attach a perspective-accurate real-time planar mirror inside the recessed underside of the stainless lid!
+        if (lidObject) {
+          const mirrorGeo = new THREE.PlaneGeometry(1.78, 1.32);
+          lidMirror = new Reflector(mirrorGeo, {
+            clipBias: 0.004,
+            textureWidth: 1024,
+            textureHeight: 1024,
+            color: 0xeaf0ee,
+            shader: STAINLESS_REFLECTOR_SHADER,
+            multisample: 2,
+          });
+          lidMirror.name = "ompreng_lid_mirror";
+          const mirrorMat = lidMirror.material as THREE.ShaderMaterial;
+          mirrorMat.transparent = true;
+          mirrorMat.depthWrite = false;
+          // Local lid space (Y-up): underside dome is at y=0.074, center at z=+0.855, facing -Y (toward food)
+          lidMirror.position.set(0, 0.068, 0.855);
+          lidMirror.rotation.x = Math.PI / 2;
+          lidMirror.renderOrder = 2;
+          lidObject.add(lidMirror);
+          lidMeshes.push(lidMirror);
+        }
+
         rootGroup = model;
         scene.add(model);
+        updateSteelCubeReflection();
         setLoaded(true);
       },
       undefined,
@@ -358,6 +494,8 @@ export function BowlScene3D({
     const highlightColor = new THREE.Color(0x1f8a4c);
     const blackColor = new THREE.Color(0x000000);
     let currentLidOpen = 0;
+    let frameCount = 0;
+    let lastReflectedFocus: BowlIngredientId | null = null;
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
@@ -387,10 +525,25 @@ export function BowlScene3D({
         );
       }
 
-      // Smooth scroll-driven stainless lid hinge animation (0 -> -98 deg upward)
+      // Smooth scroll-driven stainless lid hinge animation (0 -> -86 deg so inner steel mirrors the food below!)
       if (lidObject) {
         currentLidOpen = THREE.MathUtils.lerp(currentLidOpen, lidTargetRef.current, 0.10);
-        lidObject.rotation.x = -currentLidOpen * ((98 * Math.PI) / 180);
+        lidObject.rotation.x = -currentLidOpen * ((86 * Math.PI) / 180);
+        if (lidMirror) {
+          // Only render the planar food mirror while the lid is open enough to face the food
+          lidMirror.visible = currentLidOpen > 0.12;
+        }
+      }
+
+      // Periodically refresh CubeCamera reflection when food lifts or lid finishes transitioning
+      frameCount += 1;
+      if (
+        steelMeshes.length > 0 &&
+        (frameCount === 12 ||
+          (focusedRef.current !== lastReflectedFocus && frameCount % 8 === 0))
+      ) {
+        lastReflectedFocus = focusedRef.current;
+        updateSteelCubeReflection();
       }
 
       if (needsTweenRef.current && !userDraggingRef.current) {
@@ -447,6 +600,11 @@ export function BowlScene3D({
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      if (lidMirror) {
+        lidMirror.geometry.dispose();
+        lidMirror.dispose();
+      }
+      cubeRenderTarget.dispose();
       envTex.dispose();
       pmrem.dispose();
       renderer.dispose();
