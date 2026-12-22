@@ -21,7 +21,7 @@ const nextConfig: NextConfig = {
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "font-src 'self' https://fonts.gstatic.com data:",
               "img-src 'self' data: blob: https://*.supabase.co https://lh3.googleusercontent.com",
-              "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co https://rag-backend-production-b8295f0f.up.railway.app http://127.0.0.1:8000 http://localhost:8000",
+              "connect-src 'self' blob: https://*.supabase.co wss://*.supabase.co https://mbg-backend-production-b1c8fb4c.up.railway.app http://127.0.0.1:8000 http://localhost:8000",
               "frame-ancestors 'none'",
               "base-uri 'self'",
               "form-action 'self'",
