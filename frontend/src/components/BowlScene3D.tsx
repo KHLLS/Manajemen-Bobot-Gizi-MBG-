@@ -143,7 +143,7 @@ export function BowlScene3D({
     renderer.setSize(container.clientWidth || 640, container.clientHeight || 420);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.94;
+    renderer.toneMappingExposure = 1.00;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
@@ -154,7 +154,7 @@ export function BowlScene3D({
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.72;
+    scene.environmentIntensity = 0.86;
 
     const camera = new THREE.PerspectiveCamera(
       34,
@@ -184,16 +184,17 @@ export function BowlScene3D({
     controls.addEventListener("start", onControlStart);
     controls.addEventListener("end", onControlEnd);
 
-    // Warm sunlit classroom lighting
-    const hemiLight = new THREE.HemisphereLight(0xfafdf8, 0xb8ccb9, 0.65);
+    // Studio food-photography 3-point lighting rig (warm key + cool sage rim + soft bounce fill)
+    const hemiLight = new THREE.HemisphereLight(0xfafdf9, 0xa8beac, 0.68);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff4de, 1.55);
-    keyLight.position.set(4.5, 6.8, 4.4);
+    const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.85);
+    keyLight.position.set(4.4, 6.6, 4.2);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.radius = 4;
-    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.radius = 3;
+    keyLight.shadow.bias = -0.00025;
+    keyLight.shadow.normalBias = 0.018;
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 18;
     const d = 3.2;
@@ -203,9 +204,13 @@ export function BowlScene3D({
     keyLight.shadow.camera.bottom = -d;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xd6f0de, 0.55);
-    rimLight.position.set(-4.5, 3.4, -3.5);
+    const rimLight = new THREE.DirectionalLight(0xdff6e8, 0.72);
+    rimLight.position.set(-4.2, 3.6, -3.6);
     scene.add(rimLight);
+
+    const fillLight = new THREE.DirectionalLight(0xfff0d6, 0.36);
+    fillLight.position.set(-3.2, 2.8, 3.4);
+    scene.add(fillLight);
 
     const ingredientMeshes: { mesh: THREE.Mesh; id: BowlIngredientId; baseY: number }[] = [];
     const clickableMeshes: THREE.Object3D[] = [];
@@ -214,9 +219,10 @@ export function BowlScene3D({
     let lidObject: THREE.Object3D | null = null;
     let disposed = false;
 
+    const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const loader = new GLTFLoader();
     loader.load(
-      "/models/mbg-ompreng.glb?v=2",
+      "/models/mbg-ompreng.glb?v=3",
       (gltf) => {
         if (disposed) return;
         const model = gltf.scene;
@@ -234,6 +240,18 @@ export function BowlScene3D({
               mesh.material = mesh.material.map((m) => m.clone());
             } else if (mesh.material) {
               mesh.material = mesh.material.clone();
+            }
+            const clonedMats = Array.isArray(mesh.material)
+              ? mesh.material
+              : mesh.material
+              ? [mesh.material]
+              : [];
+            for (const mat of clonedMats) {
+              const std = mat as THREE.MeshStandardMaterial;
+              if (!std) continue;
+              if (std.map) std.map.anisotropy = maxAniso;
+              if (std.normalMap) std.normalMap.anisotropy = maxAniso;
+              std.envMapIntensity = (std.metalness ?? 0) > 0.5 ? 1.22 : 0.62;
             }
             const parentName = (mesh.parent?.name || "").toLowerCase();
             if (isLid || parentName.startsWith("ompreng_lid")) {
