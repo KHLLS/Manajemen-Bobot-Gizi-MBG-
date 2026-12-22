@@ -366,7 +366,7 @@ export function MosslineHero() {
           {stage3Op > 0.4 && (
             <div className="hidden lg:flex absolute bottom-6 left-1/2 -translate-x-1/2 pointer-events-none z-20">
               <span className="px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm whitespace-nowrap">
-                Scroll untuk melanjutkan animasi · Pilih sekat makanan untuk zoom detail
+                Scroll untuk gerak kamera · Pilih menu untuk pindah sudut kiri/kanan
               </span>
             </div>
           )}
@@ -395,7 +395,7 @@ export function MosslineHero() {
 
           <div className="flex justify-center">
             <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono font-semibold uppercase tracking-widest text-[#47554B]">
-              <span>Scroll untuk buka ompreng</span>
+              <span>Scroll untuk jelajahi sudut ompreng</span>
               <ArrowDown size={12} className="text-[#15803D]" />
             </span>
           </div>
