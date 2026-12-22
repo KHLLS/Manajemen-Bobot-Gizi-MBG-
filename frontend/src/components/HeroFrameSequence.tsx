@@ -7,7 +7,7 @@ const FRAME_COUNT = 96;
 
 function frameUrl(index: number): string {
   const num = String(Math.min(FRAME_COUNT, Math.max(1, index + 1))).padStart(3, "0");
-  return `/hero-frames/frame_${num}.webp`;
+  return `/hero-frames/frame_${num}.webp?v=2`;
 }
 
 // Normalized focus coordinates matching the real compartments in the final open frame (16:9)
@@ -55,26 +55,28 @@ export function HeroFrameSequence({
     let disposed = false;
     let rafId = 0;
 
-    const drawImageCover = (img: HTMLImageElement) => {
+    // Draw using contain framing so the entire tray, lid, milk carton, and cutlery stay uncropped and sharp
+    const drawImageContain = (img: HTMLImageElement) => {
       const cw = canvas.width;
       const ch = canvas.height;
       if (!cw || !ch || !img.naturalWidth || !img.naturalHeight) return;
 
       const imgRatio = img.naturalWidth / img.naturalHeight;
-      const canvasRatio = cw / ch;
-      let dw = cw;
-      let dh = ch;
-      let dx = 0;
-      let dy = 0;
-
-      if (canvasRatio > imgRatio) {
-        dh = cw / imgRatio;
-        dy = (ch - dh) * 0.5;
-      } else {
-        dw = ch * imgRatio;
-        dx = (cw - dw) * 0.5;
+      const availW = cw * 0.92;
+      const availH = ch * 0.86;
+      let dw = availW;
+      let dh = dw / imgRatio;
+      if (dh > availH) {
+        dh = availH;
+        dw = dh * imgRatio;
       }
 
+      const dx = (cw - dw) * 0.5;
+      // Offset slightly down so the open stainless lid clears the floating navbar cleanly
+      const dy = (ch - dh) * 0.5 + ch * 0.055;
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       ctx.clearRect(0, 0, cw, ch);
       ctx.drawImage(img, dx, dy, dw, dh);
     };
@@ -107,7 +109,6 @@ export function HeroFrameSequence({
     const ro = new ResizeObserver(resize);
     if (canvas.parentElement) ro.observe(canvas.parentElement);
 
-    // Preload frame 0 immediately, then stagger the rest so the opening paint is instant
     const loadFrame = (idx: number) => {
       const img = new Image();
       img.decoding = "async";
@@ -115,7 +116,7 @@ export function HeroFrameSequence({
       img.onload = () => {
         if (disposed) return;
         if (idx === 0 && lastDrawnFrameRef.current === -1) {
-          drawImageCover(img);
+          drawImageContain(img);
           lastDrawnFrameRef.current = 0;
         }
       };
@@ -123,7 +124,6 @@ export function HeroFrameSequence({
     };
 
     loadFrame(0);
-    // Load key milestone frames first for responsive early scrolling, then fill in gaps
     for (let i = 4; i < FRAME_COUNT; i += 4) loadFrame(i);
     const fillTimer = window.setTimeout(() => {
       if (disposed) return;
@@ -134,17 +134,15 @@ export function HeroFrameSequence({
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
-      // Smoothly interpolate toward scroll position for cinema-like scrub feel
       currentProgressRef.current += (targetProgressRef.current - currentProgressRef.current) * 0.14;
 
-      // Map hero progress: 0.00 -> 0.42 plays the full lid-opening sequence, then holds cleanly at open frame
       const videoT = Math.min(1, Math.max(0, currentProgressRef.current / 0.46));
       const frameIdx = Math.min(FRAME_COUNT - 1, Math.max(0, Math.round(videoT * (FRAME_COUNT - 1))));
 
       if (frameIdx !== lastDrawnFrameRef.current) {
         const img = findNearestLoaded(frameIdx);
         if (img) {
-          drawImageCover(img);
+          drawImageContain(img);
           lastDrawnFrameRef.current = frameIdx;
         }
       }
@@ -161,18 +159,27 @@ export function HeroFrameSequence({
 
   const focus = focusedSpot ? FOCUS_TARGETS[focusedSpot] : null;
   const transformStyle = focus
-    ? `scale(${focus.zoom}) translate3d(${(0.5 - focus.x) * 48}%, ${(0.5 - focus.y) * 48}%, 0)`
+    ? `scale(${focus.zoom}) translate3d(${(0.5 - focus.x) * 38}%, ${(0.5 - focus.y) * 38}%, 0)`
     : "scale(1) translate3d(0, 0, 0)";
+
+  const edgeMaskStyle: React.CSSProperties = focus
+    ? {}
+    : {
+        WebkitMaskImage:
+          "radial-gradient(ellipse 78% 72% at 50% 55%, black 76%, transparent 100%)",
+        maskImage:
+          "radial-gradient(ellipse 78% 72% at 50% 55%, black 76%, transparent 100%)",
+      };
 
   return (
     <div
-      className={`relative w-full h-full overflow-hidden ${className}`}
+      className={`relative w-full h-full overflow-hidden flex items-center justify-center ${className}`}
       aria-label="Animasi pembukaan ompreng gizi MBG yang mengikuti scroll halaman."
     >
       <canvas
         ref={canvasRef}
         className="w-full h-full block transition-transform duration-700 ease-out will-change-transform"
-        style={{ transform: transformStyle }}
+        style={{ transform: transformStyle, ...edgeMaskStyle }}
       />
     </div>
   );
