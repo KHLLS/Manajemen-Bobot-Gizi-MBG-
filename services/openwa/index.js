@@ -38,21 +38,28 @@ function startQrServer() {
       res.end(JSON.stringify({ ok: true, status: waStatus }));
       return;
     }
+    if (reqUrl.pathname === "/qr-status" && isAuthorized(reqUrl)) {
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+      });
+      res.end(JSON.stringify({ status: waStatus, qr: latestQrDataUrl }));
+      return;
+    }
     if (reqUrl.pathname === "/qr" && isAuthorized(reqUrl)) {
       res.writeHead(200, {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
       });
-      const body =
-        waStatus === "open"
-          ? `<div style="font-size:20px;color:#15803D;font-weight:700">WhatsApp MBG sudah terhubung.</div><p>Halaman ini bisa ditutup.</p>`
-          : latestQrDataUrl
-            ? `<img src="${latestQrDataUrl}" alt="QR WhatsApp MBG" style="width:320px;height:320px;border-radius:16px;border:1px solid #d4e2d7"/><p style="color:#47554B;font-size:14px">Auto-refresh tiap 4 detik. Scan dari WhatsApp HP &gt; Perangkat tertaut &gt; Tautkan perangkat.</p>`
-            : `<p style="color:#47554B">Menyiapkan QR code...</p>`;
+      const tok = encodeURIComponent(reqUrl.searchParams.get("token") || "");
       res.end(
-        `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${
-          waStatus === "open" ? "" : `<meta http-equiv="refresh" content="4">`
-        }<title>Tautkan WhatsApp MBG</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#EEF6F0;font-family:system-ui,sans-serif"><div style="background:#fff;padding:28px;border-radius:24px;text-align:center;box-shadow:0 20px 44px -22px rgba(17,34,25,.18);max-width:380px;width:90%">${body}</div></body></html>`
+        `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tautkan WhatsApp MBG</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#EEF6F0;font-family:system-ui,sans-serif"><div id="box" style="background:#fff;padding:28px;border-radius:24px;text-align:center;box-shadow:0 20px 44px -22px rgba(17,34,25,.18);max-width:380px;width:90%"><div id="content">${
+          waStatus === "open"
+            ? `<div style="font-size:20px;color:#15803D;font-weight:700">WhatsApp MBG sudah terhubung.</div><p>Halaman ini bisa ditutup.</p>`
+            : latestQrDataUrl
+              ? `<img id="qr" src="${latestQrDataUrl}" alt="QR WhatsApp MBG" style="width:320px;height:320px;border-radius:16px;border:1px solid #d4e2d7"/><p style="color:#47554B;font-size:14px">QR hanya berubah bila WhatsApp mengganti kode. Scan dari WhatsApp HP &gt; Perangkat tertaut &gt; Tautkan perangkat.</p>`
+              : `<p style="color:#47554B">Menyiapkan QR code...</p>`
+        }</div></div><script>let last=${JSON.stringify(latestQrDataUrl)};async function poll(){try{const r=await fetch('/qr-status?token=${tok}',{cache:'no-store'});if(!r.ok)return;const d=await r.json();const c=document.getElementById('content');if(d.status==='open'){c.innerHTML='<div style="font-size:20px;color:#15803D;font-weight:700">WhatsApp MBG sudah terhubung.</div><p>Halaman ini bisa ditutup.</p>';return;}if(d.qr&&d.qr!==last){last=d.qr;const img=document.getElementById('qr');if(img){img.src=d.qr;}else{c.innerHTML='<img id="qr" src="'+d.qr+'" alt="QR WhatsApp MBG" style="width:320px;height:320px;border-radius:16px;border:1px solid #d4e2d7"/><p style="color:#47554B;font-size:14px">QR hanya berubah bila WhatsApp mengganti kode. Scan dari WhatsApp HP &gt; Perangkat tertaut &gt; Tautkan perangkat.</p>';}}}catch(e){}setTimeout(poll,3000);}if(${waStatus !== "open"})setTimeout(poll,3000);</script></body></html>`
       );
       return;
     }
