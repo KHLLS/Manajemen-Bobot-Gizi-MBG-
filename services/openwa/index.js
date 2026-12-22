@@ -1,4 +1,6 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 import makeWASocket, {
   DisconnectReason,
@@ -11,11 +13,56 @@ import QRCode from "qrcode";
 
 const BACKEND_URL = (process.env.BACKEND_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
 const WEBHOOK_SECRET = process.env.OPENWA_WEBHOOK_SECRET || "";
+const QR_PAGE_TOKEN = process.env.QR_PAGE_TOKEN || "";
 const SESSION_ID = process.env.OPENWA_SESSION_ID || "mbg-bot-session";
 const DATA_DIR = process.env.OPENWA_DATA_DIR || "./data";
 const AUTH_DIR = path.join(DATA_DIR, `baileys-${SESSION_ID}`);
+const PORT = Number(process.env.PORT || 8080);
 
 const logger = pino({ level: "silent" });
+let latestQrDataUrl = "";
+let waStatus = "starting";
+
+function isAuthorized(reqUrl) {
+  if (!QR_PAGE_TOKEN) return false;
+  const tok = reqUrl.searchParams.get("token") || "";
+  if (!tok || tok.length !== QR_PAGE_TOKEN.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(tok), Buffer.from(QR_PAGE_TOKEN));
+}
+
+function startQrServer() {
+  const server = http.createServer((req, res) => {
+    const reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+    if (reqUrl.pathname === "/health") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true, status: waStatus }));
+      return;
+    }
+    if (reqUrl.pathname === "/qr" && isAuthorized(reqUrl)) {
+      res.writeHead(200, {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      });
+      const body =
+        waStatus === "open"
+          ? `<div style="font-size:20px;color:#15803D;font-weight:700">WhatsApp MBG sudah terhubung.</div><p>Halaman ini bisa ditutup.</p>`
+          : latestQrDataUrl
+            ? `<img src="${latestQrDataUrl}" alt="QR WhatsApp MBG" style="width:320px;height:320px;border-radius:16px;border:1px solid #d4e2d7"/><p style="color:#47554B;font-size:14px">Auto-refresh tiap 4 detik. Scan dari WhatsApp HP &gt; Perangkat tertaut &gt; Tautkan perangkat.</p>`
+            : `<p style="color:#47554B">Menyiapkan QR code...</p>`;
+      res.end(
+        `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${
+          waStatus === "open" ? "" : `<meta http-equiv="refresh" content="4">`
+        }<title>Tautkan WhatsApp MBG</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#EEF6F0;font-family:system-ui,sans-serif"><div style="background:#fff;padding:28px;border-radius:24px;text-align:center;box-shadow:0 20px 44px -22px rgba(17,34,25,.18);max-width:380px;width:90%">${body}</div></body></html>`
+      );
+      return;
+    }
+    res.writeHead(404);
+    res.end("Not found");
+  });
+  server.listen(PORT, "0.0.0.0", () => {
+    console.log(`[WA] QR server aktif di port ${PORT}`);
+  });
+}
 
 async function forwardToBackend({ from, body, mimetype, imageBase64 = null }) {
   const payload = {
@@ -74,20 +121,24 @@ async function startBridge() {
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
-      if (process.env.OPENWA_LOG_QR === "1") {
-        try {
-          const dataUrl = await QRCode.toDataURL(qr, { width: 512, margin: 2 });
-          console.log(`QR_DATA_URL:${dataUrl}`);
-        } catch (err) {
-          console.error("[WA] Gagal membuat gambar QR:", err.message);
+      waStatus = "qr_ready";
+      try {
+        latestQrDataUrl = await QRCode.toDataURL(qr, { width: 512, margin: 2 });
+        if (process.env.OPENWA_LOG_QR === "1") {
+          console.log(`QR_DATA_URL:${latestQrDataUrl}`);
         }
+      } catch (err) {
+        console.error("[WA] Gagal membuat gambar QR:", err.message);
       }
       console.log("[WA] QR baru siap dipindai.");
     }
 
     if (connection === "open") {
+      waStatus = "open";
+      latestQrDataUrl = "";
       console.log(`[WA] Bridge MBG terhubung, meneruskan ke ${BACKEND_URL}/webhook/openwa`);
     } else if (connection === "close") {
+      waStatus = "reconnecting";
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const loggedOut = statusCode === DisconnectReason.loggedOut;
       console.log(`[WA] Koneksi tertutup (status=${statusCode}, loggedOut=${loggedOut})`);
@@ -148,6 +199,7 @@ async function startBridge() {
   });
 }
 
+startQrServer();
 startBridge().catch((err) => {
   console.error("[WA] Gagal menjalankan bridge:", err);
   process.exit(1);
