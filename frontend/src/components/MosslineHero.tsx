@@ -381,7 +381,7 @@ export function MosslineHero() {
           {stage3Op > 0.4 && (
             <div className="hidden lg:flex absolute bottom-6 left-1/2 -translate-x-1/2 pointer-events-none z-20">
               <span className="px-3.5 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono text-[#47554B] shadow-sm whitespace-nowrap">
-                Geser untuk putar 360° · Klik tutup untuk buka/tutup · Klik sekat makanan
+                Geser untuk putar 360° · Klik kristal atau nodus gizi untuk pindah POV
               </span>
             </div>
           )}
@@ -410,7 +410,7 @@ export function MosslineHero() {
 
           <div className="flex justify-center">
             <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/75 backdrop-blur-md border border-[#DCE8DF] text-[10px] font-mono font-semibold uppercase tracking-widest text-[#47554B]">
-              <span>Scroll untuk buka ompreng</span>
+              <span>Scroll untuk jelajahi gizi</span>
               <ArrowDown size={12} className="text-[#15803D]" />
             </span>
           </div>
@@ -484,7 +484,7 @@ export function MosslineHero() {
                 speed={0.38}
                 className="text-xs sm:text-sm text-[#47554B] leading-relaxed"
               >
-                Geser ompreng 3D untuk memutar 360°, lalu klik langsung sekat makanan atau pilih di bawah untuk pindah sudut POV & rincian gizi TKPI.
+                Geser kristal 3D untuk memutar 360°, lalu klik langsung nodus orbital atau pilih menu di bawah untuk pindah sudut POV & rincian gizi TKPI.
               </WordsStagger>
             </div>
 
