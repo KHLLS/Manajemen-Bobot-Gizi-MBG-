@@ -867,6 +867,18 @@ def _handle_channel_webhook(adapter: Any, payload: dict[str, Any]) -> dict[str, 
     channel_history: list[dict[str, str]] = []
     uid = str(linked_ctx["user_id"]) if linked_ctx.get("user_id") else None
 
+    if not uid:
+        channel_label = "WhatsApp" if inbound.channel == "openwa" else "Telegram"
+        template_reply = (
+            f"Akun {channel_label} Anda belum tertaut dengan MBG.\n\n"
+            "Untuk mulai memakai Asisten MBG, buka aplikasi web MBG -> menu Asisten & Kanal -> "
+            "buat kode OTP 6 digit -> kirim kodenya ke chat ini."
+        )
+        return {
+            **adapter.format_reply(inbound.sender_id, template_reply),
+            "meta": {"type": "unlinked_template", "linked_user": False},
+        }
+
     image_b64 = inbound.image_base64
     image_mime = inbound.mime_type or "image/jpeg"
     if not image_b64 and inbound.channel == "telegram" and inbound.media_file_id:
