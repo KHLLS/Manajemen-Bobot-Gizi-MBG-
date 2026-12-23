@@ -232,6 +232,8 @@ export function BowlScene3D({
     camera.position.set(...POV_PRESETS.hero.pos);
 
     const controls = new OrbitControls(camera, renderer.domElement);
+    // Override OrbitControls' default touchAction = "none" so mobile users can scroll vertically freely
+    renderer.domElement.style.touchAction = "pan-y";
     controls.enableDamping = true;
     controls.dampingFactor = 0.065;
     controls.enablePan = false;
