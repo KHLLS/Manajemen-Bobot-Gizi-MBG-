@@ -12,7 +12,6 @@ import { StackedBars } from "@/components/bencho/stacked-bars/StackedBars";
 import { ContextMeter } from "@/components/bencho/context-meter/ContextMeter";
 import { Seek } from "@/components/bencho/seek/Seek";
 import { Scrub } from "@/components/bencho/time-scrubber/Scrub";
-import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -308,24 +307,25 @@ export default function LandingPage() {
               </p>
             </div>
 
-            <div className="space-y-2.5 pt-1">
+            <div className="space-y-3 pt-1">
               {[
-                { name: "Kahlil Sakha", role: "KHLLS" },
-                { name: "Muhammad Nabil Fauzan", role: "Project Gen AI" },
+                { initials: "KS", name: "Kahlil Sakha", role: "KHLLS" },
+                { initials: "MF", name: "Muhammad Nabil Fauzan", role: "Project Gen AI" },
               ].map((dev) => (
-                <Card
+                <div
                   key={dev.name}
-                  interactive
-                  className="p-3.5 flex items-center gap-3.5"
+                  className="glass-card rounded-2xl p-3.5 flex items-center gap-3.5"
                 >
-                  <Avatar name={dev.name} size={40} />
+                  <div className="w-10 h-10 rounded-xl bg-[#15803D] text-white font-editorial text-base flex items-center justify-center shrink-0">
+                    {dev.initials}
+                  </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#112219] leading-tight truncate">
+                    <p className="font-editorial text-lg text-[#112219] leading-tight truncate">
                       {dev.name}
                     </p>
-                    <p className="text-xs text-[#5C6B60] mt-0.5">{dev.role}</p>
+                    <p className="text-xs text-[#5C6B60]">{dev.role}</p>
                   </div>
-                </Card>
+                </div>
               ))}
             </div>
 
