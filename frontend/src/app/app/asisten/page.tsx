@@ -14,6 +14,9 @@ import {
   X,
 } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
+import { Avatar } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { MessageActions } from "@/components/ui/message-actions";
 import { ThinkingLoader } from "@/components/ui/thinking-loader";
 import {
   calculateNutritionTargets,
@@ -710,10 +713,16 @@ export default function AppAsistenPage() {
         <section className="glass-card rounded-[24px] p-4 sm:p-6 flex flex-col flex-1 min-h-[calc(100vh-1.5rem)] sm:min-h-[calc(100vh-3rem)] max-h-[calc(100vh-1.5rem)] sm:max-h-[calc(100vh-3rem)]">
           {/* Header Bar */}
           <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[#E2EAE3] shrink-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="w-9 h-9 rounded-full bg-[#EBF2EC] text-[#15803D] flex items-center justify-center shrink-0">
-                <Leaf size={17} />
-              </span>
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="relative shrink-0">
+                <span className="w-10 h-10 rounded-full bg-gradient-to-br from-[#15803D] to-[#0F766E] text-white flex items-center justify-center shadow-[0_3px_10px_rgba(21,128,61,0.28)]">
+                  <Leaf size={18} strokeWidth={2.2} aria-hidden="true" />
+                </span>
+                <span
+                  className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#22C55E] ring-2 ring-white"
+                  aria-hidden="true"
+                />
+              </div>
               <div className="min-w-0">
                 <h1 className="font-editorial text-xl text-[#112219] leading-none truncate">
                   Asisten Gizi Pribadi
@@ -725,9 +734,9 @@ export default function AppAsistenPage() {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <span className="hidden md:inline-flex px-2.5 py-1 rounded-full bg-[#EBF2EC] text-[#15803D] text-[11px] font-semibold">
+              <Badge tone="success" size="md" dot live className="hidden md:inline-flex">
                 Aktif · Memori Personal
-              </span>
+              </Badge>
 
               <button
                 type="button"
@@ -827,56 +836,92 @@ export default function AppAsistenPage() {
           </div>
 
           {/* Chat Messages */}
-          <div className="flex-1 min-h-0 overflow-y-auto py-4 space-y-3 pr-1">
-            {messages.map((m) => (
-              <div
-                key={m.id}
-                className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
-                  m.role === "assistant"
-                    ? "bg-[#F3F7F4] text-[#112219] border border-[#E2EAE3] mr-6 sm:mr-14"
-                    : "bg-[#112219] text-white ml-10 sm:ml-20"
-                }`}
-              >
-                {m.role === "assistant" && !m.text && m.progress ? (
-                  <ChatProgressBlock progress={m.progress} />
-                ) : (
-                  <>
-                    {m.role === "assistant" && m.completedSteps && m.completedSteps.length > 0 && (
-                      <div className="mb-2 pb-2 border-b border-[#DCE8DF] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5C6B60]">
-                        {m.completedSteps.map((step) => (
-                          <span key={step} className="inline-flex items-center gap-1">
-                            <Check className="size-3 text-[#15803D] shrink-0" />
-                            <span>{step}</span>
-                          </span>
-                        ))}
+          <div className="flex-1 min-h-0 overflow-y-auto py-4 space-y-4 pr-1">
+            {messages.map((m) => {
+              const isAssistant = m.role === "assistant";
+              return (
+                <div
+                  key={m.id}
+                  className={`flex items-start gap-2.5 ${
+                    isAssistant ? "justify-start mr-4 sm:mr-14" : "justify-end ml-6 sm:ml-20"
+                  }`}
+                >
+                  {isAssistant && (
+                    <div
+                      className="w-8 h-8 rounded-full bg-gradient-to-br from-[#15803D] to-[#0F766E] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-[0_2px_8px_rgba(21,128,61,0.22)]"
+                      aria-hidden="true"
+                    >
+                      <Leaf size={14} strokeWidth={2.2} />
+                    </div>
+                  )}
+
+                  <div className={`min-w-0 max-w-full ${isAssistant ? "flex-1" : ""}`}>
+                    <div
+                      className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                        isAssistant
+                          ? "bg-[#F3F7F4] text-[#112219] border border-[#DCE8DF]"
+                          : "bg-[#112219] text-white"
+                      }`}
+                    >
+                      {isAssistant && !m.text && m.progress ? (
+                        <ChatProgressBlock progress={m.progress} />
+                      ) : (
+                        <>
+                          {isAssistant && m.completedSteps && m.completedSteps.length > 0 && (
+                            <div className="mb-2 pb-2 border-b border-[#DCE8DF] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5C6B60]">
+                              {m.completedSteps.map((step) => (
+                                <span key={step} className="inline-flex items-center gap-1">
+                                  <Check className="size-3 text-[#15803D] shrink-0" />
+                                  <span>{step}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {m.imagePreviewUrl && (
+                            <img
+                              src={m.imagePreviewUrl}
+                              alt="Foto makanan yang dikirim"
+                              className="mb-2 max-h-48 w-auto rounded-xl object-cover border border-white/20"
+                            />
+                          )}
+                          <p className="whitespace-pre-line">
+                            {m.text || (sending ? "..." : "")}
+                            {m.streaming && m.text && (
+                              <span
+                                className="inline-block w-1.5 h-4 align-middle bg-[#15803D] animate-pulse ml-0.5 rounded-[2px] motion-reduce:animate-none"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </p>
+                        </>
+                      )}
+                      {m.memorySavedNote && (
+                        <div className="mt-2">
+                          <Badge tone="success" size="sm" icon={<BookmarkCheck size={12} />}>
+                            {m.memorySavedNote}
+                          </Badge>
+                        </div>
+                      )}
+                    </div>
+
+                    {isAssistant && m.text && !m.streaming && m.id !== "m1" && (
+                      <div className="mt-1 pl-1">
+                        <MessageActions
+                          text={m.text}
+                          actions={["copy", "feedback"]}
+                        />
                       </div>
                     )}
-                    {m.imagePreviewUrl && (
-                      <img
-                        src={m.imagePreviewUrl}
-                        alt="Foto makanan yang dikirim"
-                        className="mb-2 max-h-48 w-auto rounded-xl object-cover border border-white/20"
-                      />
-                    )}
-                    <p className="whitespace-pre-line">
-                      {m.text || (sending ? "..." : "")}
-                      {m.streaming && m.text && (
-                        <span
-                          className="inline-block w-1.5 h-4 align-middle bg-[#15803D] animate-pulse ml-0.5 rounded-[2px] motion-reduce:animate-none"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </p>
-                  </>
-                )}
-                {m.memorySavedNote && (
-                  <p className="mt-2 text-[11px] font-medium text-[#15803D] flex items-center gap-1">
-                    <BookmarkCheck size={12} aria-hidden="true" />
-                    <span>{m.memorySavedNote}</span>
-                  </p>
-                )}
-              </div>
-            ))}
+                  </div>
+
+                  {!isAssistant && (
+                    <div className="shrink-0 mt-0.5">
+                      <Avatar name={profile.name || "Pengguna"} size={32} />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             <div ref={scrollEndRef} />
           </div>
 
