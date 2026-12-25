@@ -16,6 +16,21 @@
 @import "../components/bencho/toast-stack/ToastStack.css";
 @import "../components/bencho/wake-slider/WakeSlider.css";
 
+:root {
+  --aui-primary: #15803d;
+  --aui-on-primary: #ffffff;
+  --aui-ink: #112219;
+  --aui-muted: #5c6b60;
+  --aui-surface: #ffffff;
+  --aui-border: #dce8df;
+  --aui-border-strong: #bdd3c3;
+  --aui-focus: rgba(21, 128, 61, 0.32);
+  --aui-danger: #b91c1c;
+  --aui-red: #dc2626;
+  --aui-radius: 14px;
+  --aui-font: var(--font-ui);
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;

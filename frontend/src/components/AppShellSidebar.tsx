@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 
 type ShellNavItem = {
   id: string;
@@ -286,9 +287,9 @@ export function AppShellSidebar({
                     <span className="w-2 h-2 rounded-full bg-[#16A34A] shrink-0" aria-hidden="true" />
                   )}
                   {!collapsed && !active && item.badge && (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D]">
+                    <Badge tone="success" size="sm">
                       {item.badge}
-                    </span>
+                    </Badge>
                   )}
                 </Link>
               );

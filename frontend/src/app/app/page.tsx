@@ -26,6 +26,10 @@ import { ContextMeter, MeterKind } from "@/components/bencho/context-meter/Conte
 import { StackedBarPoint, StackedBars } from "@/components/bencho/stacked-bars/StackedBars";
 import { Checklist } from "@/components/bencho/checklist/Checklist";
 import { ToastItem, ToastStack } from "@/components/bencho/toast-stack/ToastStack";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   calculateNutritionTargets,
   DEFAULT_PROFILE,
@@ -917,9 +921,11 @@ export default function AppDashboardPage() {
             </div>
 
             {filteredCatalog.length === 0 ? (
-              <p className="text-xs text-[#5C6B60] py-2">
-                Bahan pangan tidak ditemukan pada indeks lokal.
-              </p>
+              <EmptyState
+                bare
+                title="Bahan pangan tidak ditemukan"
+                text="Coba kata kunci lain pada indeks TKPI / USDA lokal."
+              />
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {filteredCatalog.map((item) => (
@@ -976,7 +982,7 @@ export default function AppDashboardPage() {
         {/* Row 1: 3-Column KPI Bento */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* KPI 1: Calorie Ring & ContextMeter */}
-          <div className="lg:col-span-5 glass-card glass-hover rounded-[24px] p-6 flex flex-col justify-between gap-5">
+          <Card className="lg:col-span-5 p-6 flex flex-col justify-between gap-5">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-4">
                 <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
@@ -1029,10 +1035,10 @@ export default function AppDashboardPage() {
                 kinds={meterKinds}
               />
             </div>
-          </div>
+          </Card>
 
           {/* KPI 2: Macros + Hydration */}
-          <div className="lg:col-span-3 glass-card glass-hover rounded-[24px] p-6 flex flex-col justify-between gap-4">
+          <Card className="lg:col-span-3 p-6 flex flex-col justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
                 Makronutrien & Air
@@ -1117,19 +1123,19 @@ export default function AppDashboardPage() {
                   <p className="text-[11px] text-[#5C6B60]">Hidrasi harian</p>
                 </div>
               </div>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 title="Tambah 250 ml (1 gelas air putih) ke progres hidrasi harian"
                 onClick={() => addWaterMl(250)}
-                className="min-h-[36px] px-3 rounded-xl bg-white border border-[#E2EAE3] text-xs font-semibold text-[#15803D] hover:bg-[#EBF2EC]"
               >
                 +250 ml
-              </button>
+              </Button>
             </div>
-          </div>
+          </Card>
 
           {/* KPI 3: StackedBars 20-day / Week View + Quick Weight Log */}
-          <div className="lg:col-span-4 glass-card glass-hover rounded-[24px] p-6 flex flex-col justify-between gap-4 overflow-hidden">
+          <Card className="lg:col-span-4 p-6 flex flex-col justify-between gap-4 overflow-hidden">
             <StackedBars
               title="Tren Asupan 20 Hari"
               unit="kkal"
@@ -1184,7 +1190,7 @@ export default function AppDashboardPage() {
                 </button>
               </div>
             </form>
-          </div>
+          </Card>
         </section>
 
         {/* Row 2: 7/5 Main Content Split */}
@@ -1204,62 +1210,36 @@ export default function AppDashboardPage() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap gap-1.5">
-                  {PERIODS.map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setActivePeriod(p)}
-                      className={`min-h-[36px] px-3 rounded-full text-xs font-medium transition-colors ${
-                        activePeriod === p
-                          ? "bg-[#112219] text-white"
-                          : "bg-[#F3F7F4] text-[#47554B] hover:text-[#112219]"
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedControl
+                  kind="radio"
+                  variant="tray"
+                  size="sm"
+                  value={activePeriod}
+                  onChange={(v) => setActivePeriod(v as "Semua" | MealPeriod)}
+                  options={PERIODS.map((p) => ({ value: p, label: p }))}
+                />
               </div>
 
               {/* Custom AI Food Input & Photo Upload */}
-              <div className="mb-4 p-4 rounded-2xl glass-well space-y-3">
+              <div className="mb-4 p-4 rounded-2xl bg-[#F4FAF6] border border-[#DCE8DF] space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-[#112219]">
                     Catat Makanan Sendiri / Foto
                   </span>
-                  <div className="inline-flex rounded-full bg-white p-0.5 border border-[#E2EAE3] text-xs font-medium">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEntryMode("text");
-                        setFoodFeedback(null);
-                      }}
-                      className={`min-h-[30px] px-3 rounded-full inline-flex items-center gap-1.5 transition-colors ${
-                        entryMode === "text"
-                          ? "bg-[#15803D] text-white"
-                          : "text-[#47554B] hover:text-[#112219]"
-                      }`}
-                    >
-                      <Utensils size={12} />
-                      <span>Ketik Makanan</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEntryMode("photo");
-                        setFoodFeedback(null);
-                      }}
-                      className={`min-h-[30px] px-3 rounded-full inline-flex items-center gap-1.5 transition-colors ${
-                        entryMode === "photo"
-                          ? "bg-[#15803D] text-white"
-                          : "text-[#47554B] hover:text-[#112219]"
-                      }`}
-                    >
-                      <Camera size={12} />
-                      <span>Upload Foto</span>
-                    </button>
-                  </div>
+                  <SegmentedControl
+                    kind="radio"
+                    variant="tray"
+                    size="sm"
+                    value={entryMode}
+                    onChange={(v) => {
+                      setEntryMode(v as "text" | "photo");
+                      setFoodFeedback(null);
+                    }}
+                    options={[
+                      { value: "text", label: "Ketik Makanan", icon: <Utensils size={12} /> },
+                      { value: "photo", label: "Upload Foto", icon: <Camera size={12} /> },
+                    ]}
+                  />
                 </div>
 
                 {entryMode === "text" ? (

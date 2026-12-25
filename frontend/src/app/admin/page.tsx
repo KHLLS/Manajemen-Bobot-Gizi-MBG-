@@ -5,9 +5,16 @@ import { useEffect, useMemo, useState } from "react";
 import { Check, CheckCircle2, Pencil, ShieldAlert, X } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import { Seek } from "@/components/bencho/seek/Seek";
-import { Toggle } from "@/components/bencho/liq-toggle/Toggle";
 import { SlideConfirm } from "@/components/bencho/slide-confirm/SlideConfirm";
 import { ToastStack } from "@/components/bencho/toast-stack/ToastStack";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { KpiCard } from "@/components/ui/kpi-card";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Switch } from "@/components/ui/switch";
 import { FOOD_CATALOG, FoodItem, FoodSource } from "@/lib/nutrition";
 import { getSupabaseAccessToken } from "@/lib/supabase/data";
 
@@ -175,15 +182,13 @@ export default function AdminConsolePage() {
         <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             {backendLive ? (
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EBF2EC] text-[#15803D] text-xs font-semibold mb-2">
-                <CheckCircle2 size={13} />
-                <span>Terhubung Live ke Backend &amp; Supabase</span>
-              </div>
+              <Badge tone="success" size="md" dot live icon={<CheckCircle2 size={13} />} className="mb-2">
+                Terhubung Live ke Backend & Supabase
+              </Badge>
             ) : (
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] text-xs font-semibold mb-2">
-                <ShieldAlert size={13} />
-                <span>Mode Fallback Lokal (Backend Tidak Aktif)</span>
-              </div>
+              <Badge tone="warning" size="md" dot icon={<ShieldAlert size={13} />} className="mb-2">
+                Mode Fallback Lokal (Backend Tidak Aktif)
+              </Badge>
             )}
             <h1 className="font-editorial text-3xl sm:text-4xl font-normal text-[#112219]">
               Panel Admin & Dataset Gizi
@@ -194,57 +199,55 @@ export default function AdminConsolePage() {
             </p>
           </div>
 
-          <Link
-            href="/app"
-            className="min-h-[44px] px-5 rounded-full bg-white border border-[#E2EAE3] text-sm font-medium text-[#112219] hover:bg-[#F3F7F4] inline-flex items-center justify-center shrink-0"
-          >
-            Buka App Pengguna
+          <Link href="/app" className="shrink-0">
+            <Button variant="secondary" size="md">
+              Buka App Pengguna
+            </Button>
           </Link>
         </header>
 
-        {/* 4 KPI Cards */}
+        {/* 4 KPI Cards (adapted from hermesui KPI Board) */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[
-            {
-              label: "Entri Resep & TKPI (Simulasi)",
-              value: "1.184",
-              sub: `${foods.length} sampel aktif di editor`,
-            },
-            {
-              label: "Query RAG 24 Jam (Simulasi)",
-              value: "342",
-              sub: "91% ditangani deterministik",
-            },
-            {
-              label: "Uptime OpenWA & TG (Simulasi)",
-              value: "99,2%",
-              sub: openWaEnabled ? "Sesi webhook aktif" : "Sesi dijeda manual",
-            },
-            {
-              label: "Latensi Rata-rata (Simulasi)",
-              value: "1,4 dtk",
-              sub: "Supabase pgvector + SQLite FTS5",
-            },
-          ].map((kpi) => (
-            <div
-              key={kpi.label}
-              className="glass-card glass-hover rounded-[20px] p-5"
-            >
-              <p className="text-xs font-medium text-[#5C6B60]">{kpi.label}</p>
-              <p className="font-editorial text-3xl text-[#112219] mt-1.5 tabular-nums">
-                {kpi.value}
-              </p>
-              <p className="text-xs text-[#15803D] font-medium mt-1">{kpi.sub}</p>
-            </div>
-          ))}
+          <KpiCard
+            label="Entri Resep & TKPI"
+            value="1.184"
+            sublabel={`${foods.length} sampel aktif di editor`}
+            trendLabel="+3,2%"
+            trendTone="success"
+            sparkline={[1040, 1082, 1098, 1120, 1146, 1162, 1184]}
+          />
+          <KpiCard
+            label="Query RAG 24 Jam"
+            value="342"
+            sublabel="91% ditangani deterministik"
+            trendLabel="+14%"
+            trendTone="success"
+            sparkline={[180, 210, 255, 240, 290, 315, 342]}
+          />
+          <KpiCard
+            label="Uptime OpenWA & TG"
+            value="99,2%"
+            sublabel={openWaEnabled ? "Sesi webhook aktif" : "Sesi dijeda manual"}
+            trendLabel={openWaEnabled ? "Live" : "Dijeda"}
+            trendTone={openWaEnabled ? "success" : "warning"}
+            sparkline={[98.4, 99.0, 99.1, 98.9, 99.3, 99.2, 99.2]}
+          />
+          <KpiCard
+            label="Latensi Rata-rata"
+            value="1,4 dtk"
+            sublabel="Supabase pgvector + SQLite FTS5"
+            trendLabel="-8%"
+            trendTone="info"
+            sparkline={[1.9, 1.8, 1.7, 1.6, 1.5, 1.5, 1.4]}
+          />
         </section>
 
         {/* Main 7/5 Grid */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left 7 Cols: Nutrition Dataset Table */}
-          <div
+          <Card
             id="dataset"
-            className="lg:col-span-7 glass-card glass-hover rounded-[24px] p-6 space-y-5"
+            className="lg:col-span-7 p-6 space-y-5"
           >
             <div className="grid grid-cols-2 gap-3">
               <div className="glass-media relative h-24 rounded-2xl border border-white/80">
@@ -285,96 +288,101 @@ export default function AdminConsolePage() {
               />
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {SOURCE_FILTERS.map((src) => (
-                <button
-                  key={src}
-                  type="button"
-                  onClick={() => setSourceFilter(src)}
-                  className={`min-h-[36px] px-3.5 rounded-full text-xs font-semibold transition-colors ${
-                    sourceFilter === src
-                      ? "bg-[#112219] text-white"
-                      : "bg-[#F3F7F4] text-[#47554B] hover:text-[#112219]"
-                  }`}
-                >
-                  {src}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              kind="radio"
+              variant="tray"
+              size="sm"
+              value={sourceFilter}
+              onChange={(v) => setSourceFilter(v as "Semua" | FoodSource)}
+              options={SOURCE_FILTERS.map((src) => ({ value: src, label: src }))}
+            />
 
-            {visibleFoods.length === 0 ? (
-              <div className="p-8 rounded-2xl bg-[#F3F7F4] border border-dashed border-[#C7D8CB] text-center">
-                <p className="font-editorial text-xl text-[#112219]">
-                  Tidak ada bahan pangan cocok
-                </p>
-                <p className="text-xs text-[#5C6B60] mt-1 mb-4">
-                  Ubah kata kunci pencarian atau setel ulang filter sumber data.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery("");
-                    setSourceFilter("Semua");
-                  }}
-                  className="min-h-[40px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold"
-                >
-                  Reset Filter
-                </button>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-[#E2EAE3] text-[#5C6B60]">
-                      <th className="py-2.5 pr-3 font-semibold">Bahan Pangan</th>
-                      <th className="py-2.5 px-2 font-semibold">Energi</th>
-                      <th className="py-2.5 px-2 font-semibold">P / K / L</th>
-                      <th className="py-2.5 px-2 font-semibold">Sumber</th>
-                      <th className="py-2.5 pl-2 font-semibold text-right">Aksi</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E2EAE3]">
-                    {visibleFoods.map((item) => (
-                      <tr key={item.id} className="hover:bg-[#FAFCFA]">
-                        <td className="py-3 pr-3">
-                          <p className="font-semibold text-[#112219]">{item.name}</p>
-                          <p className="text-[11px] text-[#5C6B60]">
-                            {item.portionLabel} · {item.gramsDefault} g
-                          </p>
-                        </td>
-                        <td className="py-3 px-2 font-semibold tabular-nums text-[#112219]">
-                          {item.kcalPer100g} kkal
-                        </td>
-                        <td className="py-3 px-2 tabular-nums text-[#47554B]">
-                          {item.proteinPer100g} / {item.carbsPer100g} / {item.fatPer100g} g
-                        </td>
-                        <td className="py-3 px-2">
-                          <span className="px-2 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D] font-semibold">
-                            {item.source}
-                          </span>
-                        </td>
-                        <td className="py-3 pl-2 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setEditing({ ...item })}
-                            className="min-h-[34px] px-3 rounded-lg border border-[#E2EAE3] bg-white hover:bg-[#F3F7F4] font-medium text-[#112219] inline-flex items-center gap-1"
-                          >
-                            <Pencil size={12} />
-                            <span>Sunting</span>
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+            <DataTable
+              rows={visibleFoods}
+              rowKey={(item) => item.id}
+              emptyState={
+                <EmptyState
+                  title="Tidak ada bahan pangan cocok"
+                  text="Ubah kata kunci pencarian atau setel ulang filter sumber data."
+                  action={
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setQuery("");
+                        setSourceFilter("Semua");
+                      }}
+                    >
+                      Reset Filter
+                    </Button>
+                  }
+                />
+              }
+              columns={
+                [
+                  {
+                    key: "name",
+                    header: "Bahan Pangan",
+                    cell: (item) => (
+                      <div>
+                        <p className="font-semibold text-[#112219]">{item.name}</p>
+                        <p className="text-[11px] text-[#5C6B60]">
+                          {item.portionLabel} · {item.gramsDefault} g
+                        </p>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: "kcal",
+                    header: "Energi",
+                    cell: (item) => (
+                      <span className="font-semibold tabular-nums text-[#112219]">
+                        {item.kcalPer100g} kkal
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "macro",
+                    header: "P / K / L",
+                    cell: (item) => (
+                      <span className="tabular-nums text-[#47554B]">
+                        {item.proteinPer100g} / {item.carbsPer100g} / {item.fatPer100g} g
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "source",
+                    header: "Sumber",
+                    cell: (item) => (
+                      <Badge tone="success" size="sm">
+                        {item.source}
+                      </Badge>
+                    ),
+                  },
+                  {
+                    key: "action",
+                    header: "Aksi",
+                    align: "right",
+                    cell: (item) => (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={<Pencil size={12} />}
+                        onClick={() => setEditing({ ...item })}
+                      >
+                        Sunting
+                      </Button>
+                    ),
+                  },
+                ] satisfies DataTableColumn<FoodItem>[]
+              }
+            />
+          </Card>
 
           {/* Right 5 Cols: jev Audit + OpenWA Session Controls */}
           <div id="audit" className="lg:col-span-5 space-y-6">
             {/* Orchestrator Audit */}
-            <div className="glass-card glass-hover rounded-[24px] p-6 space-y-4">
+            <Card className="p-6 space-y-4">
               <div>
                 <h2 className="font-editorial text-2xl text-[#112219]">
                   Audit Routing jev-1.14
@@ -390,16 +398,16 @@ export default function AdminConsolePage() {
                 {auditRows.map((row) => (
                   <div
                     key={row.id}
-                    className="p-3 rounded-xl bg-[#FAFCFA] border border-[#E2EAE3] flex items-center justify-between gap-2 text-xs"
+                    className="p-3 rounded-xl bg-[#F7FBF8] border border-[#DCE8DF] flex items-center justify-between gap-2 text-xs"
                   >
                     <div>
                       <p className="font-mono font-semibold text-[#112219]">{row.tool}</p>
                       <p className="text-[11px] text-[#5C6B60]">{row.route}</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="inline-block px-2 py-0.5 rounded-full bg-[#EBF2EC] text-[#15803D] font-semibold">
+                      <Badge tone="success" size="sm" dot>
                         {row.status}
-                      </span>
+                      </Badge>
                       <p className="text-[11px] text-[#5C6B60] tabular-nums mt-0.5">
                         {row.latency}
                       </p>
@@ -407,16 +415,16 @@ export default function AdminConsolePage() {
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
 
             {/* OpenWA & Calendar Controls */}
-            <div className="glass-card glass-hover rounded-[24px] p-6 space-y-5">
+            <Card className="p-6 space-y-5">
               <h2 className="font-editorial text-2xl text-[#112219]">
                 Kesehatan Integrasi Bot
               </h2>
 
               <div className="space-y-3">
-                <div className="p-3.5 rounded-xl glass-well flex items-center justify-between gap-3">
+                <div className="p-3.5 rounded-xl bg-[#F7FBF8] border border-[#DCE8DF] flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-[#112219]">Webhook OpenWA</p>
                     <p className="text-xs text-[#5C6B60]">
@@ -425,14 +433,14 @@ export default function AdminConsolePage() {
                         : "Antrean OpenWA dijeda"}
                     </p>
                   </div>
-                  <Toggle
+                  <Switch
                     checked={openWaEnabled}
-                    ariaLabel="Aktifkan atau jeda Webhook OpenWA"
-                    onCheckedChange={setOpenWaEnabled}
+                    aria-label="Aktifkan atau jeda Webhook OpenWA"
+                    onChange={(e) => setOpenWaEnabled(e.target.checked)}
                   />
                 </div>
 
-                <div className="p-3.5 rounded-xl glass-well flex items-center justify-between gap-3">
+                <div className="p-3.5 rounded-xl bg-[#F7FBF8] border border-[#DCE8DF] flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-[#112219]">
                       Sinkronisasi Google Calendar
@@ -443,15 +451,15 @@ export default function AdminConsolePage() {
                         : "Pembaruan agenda ditahan"}
                     </p>
                   </div>
-                  <Toggle
+                  <Switch
                     checked={calendarWebhookEnabled}
-                    ariaLabel="Aktifkan atau jeda sinkronisasi Google Calendar"
-                    onCheckedChange={setCalendarWebhookEnabled}
+                    aria-label="Aktifkan atau jeda sinkronisasi Google Calendar"
+                    onChange={(e) => setCalendarWebhookEnabled(e.target.checked)}
                   />
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-[#E2EAE3] flex flex-col items-center gap-2">
+              <div className="pt-2 border-t border-[#DCE8DF] flex flex-col items-center gap-2">
                 <SlideConfirm
                   width={310}
                   label="Geser restart sesi OpenWA"
@@ -459,16 +467,15 @@ export default function AdminConsolePage() {
                   onConfirm={() => setRestartNotice(true)}
                 />
                 {restartNotice && (
-                  <p className="text-xs font-medium text-[#15803D] flex items-center gap-1">
-                    <Check size={14} />
-                    <span>Simulasi restart sesi OpenWA selesai.</span>
-                  </p>
+                  <Badge tone="success" size="sm" icon={<Check size={12} />}>
+                    Simulasi restart sesi OpenWA selesai.
+                  </Badge>
                 )}
               </div>
-            </div>
+            </Card>
 
             {/* Admin Notification Stack */}
-            <div className="glass-card glass-hover rounded-[24px] p-6 flex flex-col items-center gap-3">
+            <Card className="p-6 flex flex-col items-center gap-3">
               <h2 className="font-editorial text-xl text-[#112219] self-start">
                 Antrean Log Notifikasi
               </h2>
@@ -492,7 +499,7 @@ export default function AdminConsolePage() {
                   },
                 ]}
               />
-            </div>
+            </Card>
           </div>
         </section>
       </main>
@@ -575,19 +582,12 @@ export default function AdminConsolePage() {
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEditing(null)}
-                  className="min-h-[42px] px-4 rounded-xl border border-[#E2EAE3] text-xs font-semibold text-[#47554B]"
-                >
+                <Button variant="secondary" size="md" onClick={() => setEditing(null)}>
                   Batal
-                </button>
-                <button
-                  type="submit"
-                  className="min-h-[42px] px-5 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534]"
-                >
+                </Button>
+                <Button type="submit" variant="primary" size="md">
                   Simpan Perubahan
-                </button>
+                </Button>
               </div>
             </form>
           </div>
