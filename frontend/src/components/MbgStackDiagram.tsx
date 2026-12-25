@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { LogoMarquee, type MarqueeLogo } from "@/components/ui/logo-marquee";
 
 // Generated with stack-diagram official brand marks (svgl, devicon, Lucide).
 export const ICONS = {
@@ -43,28 +44,14 @@ export const STACK_ITEMS: ReadonlyArray<{ icon: IconName; label: string }> = [
 ];
 
 export function MbgStackDiagram() {
-  const trackItems = [...STACK_ITEMS, ...STACK_ITEMS];
+  const logos: MarqueeLogo[] = STACK_ITEMS.map((item) => ({
+    name: item.label,
+    src: ICONS[item.icon],
+  }));
+
   return (
-    <div className="relative overflow-hidden py-2">
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-12 sm:w-20 z-10 bg-gradient-to-r from-[#F6FBF7] to-transparent" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-12 sm:w-20 z-10 bg-gradient-to-l from-[#F6FBF7] to-transparent" />
-      <div className="mbg-marquee-track flex items-center gap-3.5">
-        {trackItems.map((item, idx) => (
-          <div
-            key={`${item.label}-${idx}`}
-            className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white/90 border border-[#DCE8DF] shadow-xs shrink-0 hover:border-[#15803D]/50 transition-colors"
-          >
-            <img
-              src={ICONS[item.icon]}
-              alt={item.label}
-              className="w-5 h-5 object-contain shrink-0"
-            />
-            <span className="text-xs font-semibold text-[#112219] whitespace-nowrap">
-              {item.label}
-            </span>
-          </div>
-        ))}
-      </div>
+    <div className="relative py-2">
+      <LogoMarquee logos={logos} rows={2} speed={34} gap={44} labels="beside" />
     </div>
   );
 }

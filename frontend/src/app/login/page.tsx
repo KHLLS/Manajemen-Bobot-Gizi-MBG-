@@ -6,6 +6,9 @@ import { useSearchParams } from "next/navigation";
 import { ArrowRight, CalendarCheck, CheckCircle2, Info, Leaf, Mail } from "lucide-react";
 import { PrismNav } from "@/components/PrismNav";
 import { LabelInput } from "@/components/bencho/label-input/LabelInput";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
@@ -140,7 +143,7 @@ function LoginFormContent() {
 
   return (
     <div className="w-full max-w-md mx-auto">
-      <div className="glass-card rounded-3xl p-6 sm:p-8 shadow-[0_24px_60px_rgba(17,34,25,0.08)]">
+      <Card className="p-6 sm:p-8 shadow-[0_24px_60px_rgba(17,34,25,0.08)]">
         <div className="flex items-center gap-2.5 mb-4">
           <span className="w-9 h-9 rounded-full bg-[#15803D] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(21,128,61,0.28)]">
             <Leaf size={18} strokeWidth={2.2} aria-hidden="true" />
@@ -197,21 +200,19 @@ function LoginFormContent() {
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={handleGoogleLogin}
+        <Button
+          variant="secondary"
+          size="lg"
+          loading={loadingGoogle}
           disabled={loadingGoogle || loadingEmail}
-          className="w-full min-h-[48px] px-5 py-3 rounded-full bg-white hover:bg-[#F7FAF7] text-[#112219] text-sm font-semibold border border-[#D4E2D7] shadow-[0_4px_14px_rgba(17,34,25,0.06)] transition-colors inline-flex items-center justify-center gap-2.5 disabled:opacity-60"
+          onClick={handleGoogleLogin}
+          icon={<GoogleGlyph />}
+          className="w-full"
         >
-          <GoogleGlyph />
-          <span>{loadingGoogle ? "Menghubungkan ke Google..." : "Masuk dengan Google"}</span>
-        </button>
+          {loadingGoogle ? "Menghubungkan ke Google..." : "Masuk dengan Google"}
+        </Button>
 
-        <div className="my-5 flex items-center gap-3 text-xs text-[#5C6B60]">
-          <span className="h-px flex-1 bg-[#DCE6DE]" />
-          <span>atau masuk dengan email</span>
-          <span className="h-px flex-1 bg-[#DCE6DE]" />
-        </div>
+        <Separator label="atau masuk dengan email" className="my-5" />
 
         <form
           onSubmit={(e) => {
@@ -231,16 +232,17 @@ function LoginFormContent() {
             />
           </div>
 
-          <button
+          <Button
             type="submit"
+            variant="primary"
+            size="lg"
+            loading={loadingEmail}
             disabled={loadingEmail || loadingGoogle}
-            className="w-full min-h-[48px] px-5 py-3 rounded-full bg-[#15803D] hover:bg-[#166534] text-white text-sm font-medium shadow-[0_8px_20px_rgba(21,128,61,0.24)] transition-colors inline-flex items-center justify-center gap-2 disabled:opacity-60"
+            icon={<Mail size={16} aria-hidden="true" />}
+            className="w-full"
           >
-            <Mail size={16} aria-hidden="true" />
-            <span>
-              {loadingEmail ? "Mengirim Tautan..." : "Kirim Tautan Masuk"}
-            </span>
-          </button>
+            {loadingEmail ? "Mengirim Tautan..." : "Kirim Tautan Masuk"}
+          </Button>
         </form>
 
         <div className="mt-5 pt-4 border-t border-[#E2EAE3] space-y-3">
@@ -274,7 +276,7 @@ function LoginFormContent() {
             </Link>
           )}
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
+import { ThinkingLoader } from "@/components/ui/thinking-loader";
 import {
   calculateNutritionTargets,
   DEFAULT_PROFILE,
@@ -85,13 +86,7 @@ function ChatProgressBlock({ progress }: { progress: ChatProgressState }) {
   return (
     <div>
       <div className="flex min-h-5 items-center gap-2" role="status" aria-live="polite" aria-atomic="true">
-        <span
-          className="size-[7px] shrink-0 animate-pulse rounded-full bg-[#15803D] motion-reduce:animate-none"
-          aria-hidden="true"
-        />
-        <span className="min-w-0 flex-1 truncate text-xs sm:text-sm font-semibold text-[#112219]">
-          {progress.label}
-        </span>
+        <ThinkingLoader phases={[progress.label]} variant="plain" size="sm" />
       </div>
       <div className="mt-2.5 flex flex-col gap-1 border-t border-[#DCE8DF] pt-2" aria-hidden="true">
         {progress.trace.length === 0

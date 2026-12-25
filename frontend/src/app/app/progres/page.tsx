@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Scale, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
+import { Tooltip } from "@/components/ui/tooltip";
 import { BenchoRadioGroup, RadioOption } from "@/components/bencho/radio-group/BenchoRadioGroup";
 import { LabelInput } from "@/components/bencho/label-input/LabelInput";
 import { Checklist } from "@/components/bencho/checklist/Checklist";
@@ -35,60 +35,16 @@ function formatShortDate(iso: string): string {
 }
 
 function InfoBadge({ label, text }: { label: string; text: string }) {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-  const btnRef = useRef<HTMLButtonElement | null>(null);
-
-  const updatePos = () => {
-    const el = btnRef.current;
-    if (!el || typeof window === "undefined") return;
-    const rect = el.getBoundingClientRect();
-    const width = 256;
-    const left = Math.max(12, Math.min(window.innerWidth - width - 12, rect.right - width));
-    const top = Math.min(window.innerHeight - 140, rect.bottom + 8);
-    setPos({ top, left });
-  };
-
-  const handleOpen = () => {
-    updatePos();
-    setOpen(true);
-  };
-
   return (
-    <div
-      className="relative inline-flex"
-      onMouseEnter={handleOpen}
-      onMouseLeave={() => setOpen(false)}
-    >
+    <Tooltip content={`${label}: ${text}`} side="bottom">
       <button
-        ref={btnRef}
         type="button"
         aria-label={`Penjelasan ${label}`}
-        aria-expanded={open}
-        onClick={() => {
-          if (open) setOpen(false);
-          else handleOpen();
-        }}
-        onBlur={() => setOpen(false)}
         className="w-5 h-5 rounded-full border border-[#CDE3D1] bg-[#F3F7F4] text-[#15803D] hover:bg-[#15803D] hover:text-white text-[11px] font-bold leading-none flex items-center justify-center transition-colors"
       >
         !
       </button>
-      {open &&
-        pos &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            role="tooltip"
-            style={{ top: pos.top, left: pos.left }}
-            className="fixed z-[9999] w-64 p-3.5 rounded-2xl bg-white border border-[#DCE8DF] shadow-xl text-[11px] leading-relaxed text-[#112219] text-left pointer-events-none"
-          >
-            <p className="font-semibold text-[#15803D] mb-0.5">{label}</p>
-            <p className="text-[#47554B]">{text}</p>
-          </div>,
-          document.body
-        )}
-    </div>
+    </Tooltip>
   );
 }
 

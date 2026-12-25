@@ -4,6 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, CalendarPlus, CheckCircle2, Clock, Link2, MessageCircle } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import { Scrub } from "@/components/bencho/time-scrubber/Scrub";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import {
   calculateNutritionTargets,
   DEFAULT_PROFILE,
@@ -288,7 +292,7 @@ export default function AppJadwalPage() {
 
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left 7 Cols: Meal Slot Schedule */}
-          <div className="lg:col-span-7 glass-card glass-hover rounded-[24px] p-6 space-y-5">
+          <Card className="lg:col-span-7 p-6 space-y-5">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-editorial text-2xl text-[#112219]">
@@ -298,10 +302,9 @@ export default function AppJadwalPage() {
                   Klik slot untuk mengubah jam di panel kanan, dan aktifkan slot yang ingin masuk ke Google Calendar.
                 </p>
               </div>
-              <span className="px-3 py-1 rounded-full bg-[#EBF2EC] text-[#15803D] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0">
-                <CalendarDays size={13} />
-                <span>{activeSlots.length} Aktif</span>
-              </span>
+              <Badge tone="success" size="md" dot icon={<CalendarDays size={13} />}>
+                {activeSlots.length} Aktif
+              </Badge>
             </div>
 
             <div className="space-y-3">
@@ -312,8 +315,10 @@ export default function AppJadwalPage() {
                   <div
                     key={slot.id}
                     onClick={() => setSelectedSlotId(slot.id)}
-                    className={`p-4 rounded-2xl glass-well flex flex-wrap items-center justify-between gap-3 cursor-pointer border transition-colors ${
-                      isSelected ? "border-[#15803D] bg-[#EBF2EC]/60" : "border-transparent hover:border-[#CFE0D4]"
+                    className={`p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3 cursor-pointer border transition-colors ${
+                      isSelected
+                        ? "border-[#15803D] bg-[#EBF2EC]/70"
+                        : "bg-[#F7FBF8] border-[#DCE8DF] hover:border-[#BDD3C3]"
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -321,7 +326,7 @@ export default function AppJadwalPage() {
                         className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
                           isSelected
                             ? "bg-[#15803D] border-[#15803D] text-white"
-                            : "bg-white border-[#E2EAE3] text-[#15803D]"
+                            : "bg-white border-[#DCE8DF] text-[#15803D]"
                         }`}
                       >
                         <Clock size={17} />
@@ -336,30 +341,22 @@ export default function AppJadwalPage() {
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleSlot(slot.id);
-                      }}
-                      aria-pressed={slot.enabled}
-                      className={`min-h-[38px] px-4 rounded-full text-xs font-semibold transition-colors ${
-                        slot.enabled
-                          ? "bg-[#15803D] text-white"
-                          : "bg-white border border-[#E2EAE3] text-[#47554B]"
-                      }`}
-                    >
-                      {slot.enabled ? "Aktif" : "Nonaktif"}
-                    </button>
+                    <div onClick={(e) => e.stopPropagation()}>
+                      <Switch
+                        checked={slot.enabled}
+                        aria-label={`Aktifkan jadwal ${slot.label}`}
+                        onChange={() => toggleSlot(slot.id)}
+                      />
+                    </div>
                   </div>
                 );
               })}
             </div>
-          </div>
+          </Card>
 
           {/* Right 5 Cols: Google Calendar Scrub + Sync Status */}
           <div className="lg:col-span-5 space-y-6">
-            <div className="glass-card glass-hover rounded-[24px] p-6 flex flex-col items-center gap-4">
+            <Card className="p-6 flex flex-col items-center gap-4">
               <div className="w-full flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-[#5C6B60]">
@@ -381,39 +378,39 @@ export default function AppJadwalPage() {
               />
 
               {calendarConnected ? (
-                <div className="w-full px-4 py-2.5 rounded-xl bg-[#EBF2EC] border border-[#CFE0D4] text-[#15803D] text-xs font-semibold flex items-center justify-center gap-2">
-                  <CheckCircle2 size={15} className="shrink-0" />
-                  <span>Terhubung ke Google Calendar</span>
-                </div>
+                <Badge tone="success" size="md" dot live icon={<CheckCircle2 size={14} />}>
+                  Terhubung ke Google Calendar
+                </Badge>
               ) : (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
+                  size="md"
+                  icon={<Link2 size={14} />}
                   onClick={handleConnectCalendar}
-                  className="w-full min-h-[42px] px-4 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] transition-colors inline-flex items-center justify-center gap-2"
+                  className="w-full"
                 >
-                  <Link2 size={14} />
-                  <span>Hubungkan Google Calendar</span>
-                </button>
+                  Hubungkan Google Calendar
+                </Button>
               )}
 
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="md"
+                loading={saving}
                 disabled={!calendarConnected || saving}
+                icon={<CalendarPlus size={15} />}
                 onClick={handleSaveSchedule}
                 title={
                   calendarConnected
                     ? "Simpan dan jadwalkan seluruh slot aktif ke Google Calendar"
                     : "Hubungkan Google Calendar terlebih dahulu"
                 }
-                className="w-full min-h-[44px] px-4 rounded-xl bg-[#112219] text-white text-xs font-semibold hover:bg-[#1C3729] disabled:opacity-45 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-2 tabular-nums"
+                className="w-full"
               >
-                <CalendarPlus size={15} />
-                <span>
-                  {saving
-                    ? "Menjadwalkan..."
-                    : `Simpan & Jadwalkan (${activeSlots.length} Slot Aktif)`}
-                </span>
-              </button>
+                {saving
+                  ? "Menjadwalkan..."
+                  : `Simpan & Jadwalkan (${activeSlots.length} Slot Aktif)`}
+              </Button>
 
               {!calendarConnected && (
                 <p className="text-[11px] text-[#5C6B60] text-center">
@@ -422,10 +419,9 @@ export default function AppJadwalPage() {
               )}
 
               {calendarSynced && (
-                <p className="text-xs font-medium text-[#15803D] flex items-center gap-1.5 text-center">
-                  <CheckCircle2 size={14} className="shrink-0" />
-                  <span>Seluruh slot aktif telah disimpan dan dijadwalkan.</span>
-                </p>
+                <Badge tone="success" size="sm" icon={<CheckCircle2 size={13} />}>
+                  Seluruh slot aktif telah disimpan dan dijadwalkan.
+                </Badge>
               )}
 
               {calendarNote && (
@@ -433,9 +429,9 @@ export default function AppJadwalPage() {
                   {calendarNote}
                 </p>
               )}
-            </div>
+            </Card>
 
-            <div className="glass-card glass-hover rounded-[24px] p-6 space-y-3">
+            <Card className="p-6 space-y-3">
               <div className="flex items-center gap-2 text-[#15803D]">
                 <MessageCircle size={17} />
                 <h2 className="font-editorial text-lg text-[#112219]">
@@ -445,7 +441,7 @@ export default function AppJadwalPage() {
               <p className="text-xs text-[#47554B] leading-relaxed">
                 Seluruh slot makan yang aktif (Sarapan, Makan Siang, Camilan, dan Makan Malam) akan dikirim ke Google Calendar Anda, sementara pengingat WhatsApp &amp; Telegram mengikuti jam makan malam yang tersimpan.
               </p>
-            </div>
+            </Card>
           </div>
         </section>
       </main>
