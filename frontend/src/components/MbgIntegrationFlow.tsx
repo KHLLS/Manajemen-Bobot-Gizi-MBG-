@@ -89,7 +89,6 @@ const ARC_RADIUS = 290;
 export function MbgIntegrationFlow() {
   const [stepCount, setStepCount] = useState(1);
   const [phase, setPhase] = useState<FlowPhase>("beam");
-  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -97,7 +96,6 @@ export function MbgIntegrationFlow() {
       setPhase("beam");
       return;
     }
-    if (paused) return;
 
     let timer: number;
     if (phase === "step") {
@@ -113,7 +111,7 @@ export function MbgIntegrationFlow() {
       }, 650);
     }
     return () => window.clearTimeout(timer);
-  }, [phase, paused]);
+  }, [phase]);
 
   const activeIdx = ((stepCount % TOTAL) + TOTAL) % TOTAL;
   const activeItem = INTEGRATIONS[activeIdx];
@@ -124,8 +122,6 @@ export function MbgIntegrationFlow() {
   return (
     <div
       className="mbg-if-root relative w-full overflow-hidden rounded-[28px] border border-[#DCE8DF] bg-white shadow-[0_22px_54px_-24px_rgba(17,34,25,0.16)]"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
       role="region"
       aria-label="Alur integrasi Analisis Gizi MBG ke Google Calendar, WhatsApp OpenWA, Telegram, TKPI, USDA, Tavily, Open Food Facts, dan Supabase"
     >
