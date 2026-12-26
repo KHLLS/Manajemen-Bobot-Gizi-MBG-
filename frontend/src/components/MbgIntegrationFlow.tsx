@@ -121,10 +121,10 @@ export function MbgIntegrationFlow() {
 
   return (
     <div
-      className="mbg-if-root relative w-full overflow-hidden rounded-[28px] border border-[#15803D]/25 shadow-[0_24px_60px_-24px_rgba(20,83,45,0.34)]"
+      className="mbg-if-root relative w-full overflow-hidden rounded-[28px] border border-[#CBE0D2] shadow-[0_22px_54px_-24px_rgba(21,128,61,0.18)]"
       style={{
         background:
-          "linear-gradient(132deg, #0F3D24 0%, #15803D 38%, #16A34A 68%, #34D399 100%)",
+          "linear-gradient(122deg, #6EB88D 0%, #8FD1A9 34%, #C2E7CF 64%, #EEF6F0 86%, #FFFFFF 100%)",
       }}
       role="region"
       aria-label="Alur integrasi Analisis Gizi MBG ke Google Calendar, WhatsApp OpenWA, Telegram, TKPI, USDA, Tavily, Open Food Facts, dan Supabase"
@@ -210,7 +210,7 @@ export function MbgIntegrationFlow() {
         }
       `}</style>
 
-      {/* Drifting breathing deep emerald / sage / teal / mint blobs (rich contrast like Integration Flow!) */}
+      {/* Drifting breathing pastel sage-mint & soft white highlight blobs (matching hermesui airiness) */}
       <div
         aria-hidden="true"
         className="mbg-if-blob -left-[12%] -top-[28%] w-[64%] h-[150%]"
@@ -219,10 +219,10 @@ export function MbgIntegrationFlow() {
             "--rot": "-18deg",
             "--dur": "16s",
             "--delay": "-3s",
-            "--o-lo": "0.82",
-            "--o-hi": "1",
+            "--o-lo": "0.78",
+            "--o-hi": "0.96",
             background:
-              "radial-gradient(closest-side, rgba(20,83,45,0.92) 0%, rgba(21,128,61,0.72) 48%, rgba(21,128,61,0) 100%)",
+              "radial-gradient(closest-side, rgba(94,179,130,0.78) 0%, rgba(134,207,167,0.52) 48%, rgba(216,239,226,0) 100%)",
           } as React.CSSProperties
         }
       />
@@ -234,25 +234,25 @@ export function MbgIntegrationFlow() {
             "--rot": "14deg",
             "--dur": "19s",
             "--delay": "-7s",
-            "--o-lo": "0.68",
-            "--o-hi": "0.95",
+            "--o-lo": "0.62",
+            "--o-hi": "0.88",
             background:
-              "radial-gradient(closest-side, rgba(16,185,129,0.78) 0%, rgba(22,163,74,0.45) 54%, rgba(22,163,74,0) 100%)",
+              "radial-gradient(closest-side, rgba(167,220,192,0.82) 0%, rgba(209,240,222,0.48) 54%, rgba(238,246,240,0) 100%)",
           } as React.CSSProperties
         }
       />
       <div
         aria-hidden="true"
-        className="mbg-if-blob right-[-10%] -top-[16%] w-[52%] h-[125%]"
+        className="mbg-if-blob right-[-8%] -top-[14%] w-[54%] h-[122%]"
         style={
           {
             "--rot": "-12deg",
             "--dur": "15s",
             "--delay": "-2s",
-            "--o-lo": "0.55",
-            "--o-hi": "0.88",
+            "--o-lo": "0.65",
+            "--o-hi": "0.92",
             background:
-              "radial-gradient(closest-side, rgba(167,243,208,0.68) 0%, rgba(52,211,153,0.34) 55%, rgba(52,211,153,0) 100%)",
+              "radial-gradient(closest-side, rgba(255,255,255,0.82) 0%, rgba(238,246,240,0.52) 55%, rgba(238,246,240,0) 100%)",
           } as React.CSSProperties
         }
       />
@@ -264,18 +264,18 @@ export function MbgIntegrationFlow() {
             "--rot": "8deg",
             "--dur": "17s",
             "--delay": "-5s",
-            "--o-lo": "0.58",
-            "--o-hi": "0.86",
+            "--o-lo": "0.52",
+            "--o-hi": "0.78",
             background:
-              "radial-gradient(closest-side, rgba(15,118,110,0.72) 0%, rgba(15,118,110,0) 100%)",
+              "radial-gradient(closest-side, rgba(110,184,141,0.55) 0%, rgba(187,230,204,0) 100%)",
           } as React.CSSProperties
         }
       />
 
-      {/* Soft bottom fade into MBG page sage background (#EEF6F0) */}
+      {/* Airy white bottom fade matching hermesui Integration Flow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#EEF6F0] via-[#EEF6F0]/55 to-transparent z-20"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-white via-white/78 to-transparent z-20"
       />
 
       {/* Main Choreography Stage */}
@@ -422,7 +422,7 @@ export function MbgIntegrationFlow() {
                       ? isChargingOut
                         ? "bg-white border-white shadow-[0_0_32px_8px_rgba(255,255,255,0.92),0_14px_34px_-10px_rgba(21,128,61,0.28)]"
                         : "bg-white border-white/95 shadow-[0_14px_32px_-12px_rgba(17,34,25,0.18),0_0_0_1px_rgba(21,128,61,0.10)]"
-                      : "bg-white/22 border-white/40 backdrop-blur-md shadow-[inset_0_0_0_1px_rgba(255,255,255,0.22)]"
+                      : "bg-white/46 border-white/65 backdrop-blur-md shadow-[inset_0_0_0_1px_rgba(255,255,255,0.45)]"
                   }`}
                 >
                   {/* Directional charge-out glow inside center pill */}
@@ -451,14 +451,14 @@ export function MbgIntegrationFlow() {
                         src={item.iconSrc}
                         alt={item.label}
                         className={`w-5 h-5 object-contain transition-all duration-500 ${
-                          isCenter ? "opacity-100 grayscale-0" : "opacity-75 brightness-0 invert"
+                          isCenter ? "opacity-100 grayscale-0" : "opacity-65 grayscale"
                         }`}
                       />
                     ) : IconComp ? (
                       <IconComp
                         size={18}
                         className="transition-colors duration-500"
-                        style={{ color: isCenter ? item.accent ?? "#15803D" : "#FFFFFF" }}
+                        style={{ color: isCenter ? item.accent ?? "#15803D" : "#3E6B50" }}
                         aria-hidden="true"
                       />
                     ) : null}
@@ -466,14 +466,14 @@ export function MbgIntegrationFlow() {
                   <div className="relative z-10 min-w-0">
                     <p
                       className={`text-xs sm:text-sm font-semibold leading-tight transition-colors duration-500 ${
-                        isCenter ? "text-[#112219]" : "text-white/90"
+                        isCenter ? "text-[#112219]" : "text-[#294B38]"
                       }`}
                     >
                       {item.label}
                     </p>
                     <p
                       className={`text-[11px] mt-0.5 leading-tight transition-colors duration-500 ${
-                        isCenter ? "text-[#5C6B60]" : "text-white/65"
+                        isCenter ? "text-[#5C6B60]" : "text-[#4D735D]"
                       }`}
                     >
                       {item.subtitle}
