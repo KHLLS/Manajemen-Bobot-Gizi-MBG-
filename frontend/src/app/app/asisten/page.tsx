@@ -179,12 +179,6 @@ type ChatSession = {
   messages: AssistantMsg[];
 };
 
-const WELCOME_MESSAGE: AssistantMsg = {
-  id: "m1",
-  role: "assistant",
-  text: "Halo! Ceritakan menu yang ingin Anda makan, selera Anda, atau tanyakan rekomendasi sesuai sisa kebutuhan gizi hari ini.",
-};
-
 function createFreshSession(): ChatSession {
   const now = new Date().toISOString();
   return {
@@ -192,7 +186,7 @@ function createFreshSession(): ChatSession {
     title: DEFAULT_SESSION_TITLE,
     createdAt: now,
     updatedAt: now,
-    messages: [{ ...WELCOME_MESSAGE, id: `w-${Date.now()}` }],
+    messages: [],
   };
 }
 
@@ -229,6 +223,7 @@ export default function AppAsistenPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [runPanelOpen, setRunPanelOpen] = useState(false);
   const [sessionsLoadedForKey, setSessionsLoadedForKey] = useState<string | null>(null);
+  const [hydrated, setHydrated] = useState(false);
 
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
@@ -240,7 +235,7 @@ export default function AppAsistenPage() {
     () => sessions.find((s) => s.id === activeSessionId) ?? sessions[0],
     [sessions, activeSessionId]
   );
-  const messages = activeSession?.messages ?? [WELCOME_MESSAGE];
+  const messages = activeSession?.messages ?? [];
   const isStartState = useMemo(
     () => messages.filter((m) => m.role === "user").length === 0,
     [messages]
@@ -266,10 +261,40 @@ export default function AppAsistenPage() {
     fetchRemoteUserProfile()
       .then(({ userId: uid, profile: remote }) => {
         if (!active) return;
+        const resolvedKey = `mbg_chat_sessions_${uid || "local"}`;
         if (uid) setUserId(uid);
         if (remote) setProfile(remote);
+
+        // Read saved sessions once using the resolved user key to avoid page flash/overwrite
+        try {
+          const raw = window.localStorage.getItem(resolvedKey);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              const valid = parsed.filter(
+                (s): s is ChatSession =>
+                  s &&
+                  typeof s.id === "string" &&
+                  typeof s.title === "string" &&
+                  Array.isArray(s.messages)
+              );
+              if (valid.length > 0) {
+                setSessions(valid.slice(0, MAX_SAVED_SESSIONS));
+                setActiveSessionId(valid[0].id);
+              }
+            }
+          }
+        } catch {
+          /* abaikan error storage */
+        }
+        setSessionsLoadedForKey(resolvedKey);
+        setHydrated(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!active) return;
+        setSessionsLoadedForKey("mbg_chat_sessions_local");
+        setHydrated(true);
+      });
 
     fetchRemoteTodayFoodLogs()
       .then(({ userId: uid, logs }) => {
@@ -287,34 +312,6 @@ export default function AppAsistenPage() {
       active = false;
     };
   }, []);
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const valid = parsed.filter(
-            (s): s is ChatSession =>
-              s &&
-              typeof s.id === "string" &&
-              typeof s.title === "string" &&
-              Array.isArray(s.messages) &&
-              s.messages.length > 0
-          );
-          if (valid.length > 0) {
-            setSessions(valid.slice(0, MAX_SAVED_SESSIONS));
-            setActiveSessionId(valid[0].id);
-            setSessionsLoadedForKey(storageKey);
-            return;
-          }
-        }
-      }
-    } catch {
-      /* abaikan error storage */
-    }
-    setSessionsLoadedForKey(storageKey);
-  }, [storageKey]);
 
   useEffect(() => {
     if (sessionsLoadedForKey !== storageKey) return;
@@ -1011,7 +1008,13 @@ export default function AppAsistenPage() {
             className="hidden"
           />
 
-          {isStartState ? (
+          {!hydrated ? (
+            <div className="relative z-10 flex-1 flex items-center justify-center">
+              <div className="w-20 h-20 flex items-center justify-center opacity-80">
+                <FrostCloud background={false} color="green" className="w-full h-full" />
+              </div>
+            </div>
+          ) : isStartState ? (
             /* AI Chat / Start (Centered FrostCloud + TextReveal + Image 2 Composer + 2 Quiet Action Rows) */
             <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-8 py-6 overflow-y-auto">
               <div className="w-full max-w-[680px] flex flex-col items-center gap-5">
