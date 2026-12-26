@@ -876,15 +876,122 @@ export default function AppAsistenPage() {
   );
 
   return (
-    <div className="min-h-screen h-screen overflow-hidden text-[#112219] flex flex-col lg:flex-row bg-[#F7FBF8]">
+    <div className="min-h-screen h-screen overflow-hidden text-[#112219] flex flex-col lg:flex-row bg-[#F9FCFA]">
+      {/* Column 1: Slim Icon Rail (AI Chat / Double Sidebar) */}
       <AppShellSidebar
         variant="app"
         activeId="wa"
+        defaultCollapsed
         subSidebar={asistenSubSidebar}
       />
 
+      {/* Column 2: Dedicated Chat History Sidebar (Desktop) */}
+      <aside
+        aria-label="Sidebar percakapan Asisten MBG"
+        className="hidden lg:flex flex-col w-[264px] shrink-0 h-screen bg-[#F2F8F4] border-r border-[#DCE8DF] p-3.5 gap-3"
+      >
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <GreenEyeTracker size={26} />
+            <span className="text-sm font-semibold text-[#112219] truncate">
+              Asisten MBG
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleStartNewSession}
+            disabled={sending}
+            title="Mulai sesi chat baru"
+            aria-label="Chat baru"
+            className="w-8 h-8 rounded-lg bg-[#15803D] text-white hover:bg-[#166534] disabled:opacity-50 flex items-center justify-center shrink-0 transition-colors"
+          >
+            <Plus size={15} />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleStartNewSession}
+          disabled={sending}
+          className="w-full min-h-[38px] px-3 rounded-xl bg-white border border-[#DCE8DF] hover:border-[#15803D]/50 text-[#112219] text-xs font-semibold flex items-center gap-2 shadow-[0_1px_2px_rgba(17,34,25,0.03)] disabled:opacity-50 transition-colors"
+        >
+          <Plus size={14} className="text-[#15803D]" />
+          <span>Chat Baru</span>
+        </button>
+
+        <div className="flex-1 min-h-0 flex flex-col gap-1.5 pt-1">
+          <p className="px-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#5C6B60]">
+            Riwayat Chat ({sessions.length})
+          </p>
+          <div className="flex-1 overflow-y-auto space-y-1 pr-0.5">
+            {sessions.map((s) => {
+              const isActive = s.id === activeSession?.id;
+              const userMsgCount = s.messages.filter((m) => m.role === "user").length;
+              return (
+                <div
+                  key={s.id}
+                  className={`group flex items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 border transition-colors ${
+                    isActive
+                      ? "bg-white border-[#15803D]/35 text-[#112219] shadow-[0_1px_3px_rgba(17,34,25,0.04)]"
+                      : "border-transparent text-[#47554B] hover:bg-white/70 hover:text-[#112219]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSession(s.id)}
+                    className="flex-1 min-w-0 text-left"
+                  >
+                    <p className="text-xs font-medium truncate leading-snug">
+                      {s.title}
+                    </p>
+                    <p className="text-[10px] text-[#5C6B60] mt-0.5 tabular-nums truncate">
+                      {formatSessionTimestamp(s.updatedAt)} · {userMsgCount} pesan
+                    </p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteSession(s.id);
+                    }}
+                    title="Hapus sesi chat ini"
+                    aria-label={`Hapus sesi ${s.title}`}
+                    className="p-1 rounded-lg text-[#5C6B60] hover:text-[#B91C1C] hover:bg-[#FEE2E2]/70 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="pt-2.5 border-t border-[#DCE8DF]">
+          <button
+            type="button"
+            onClick={() => setRunPanelOpen((v) => !v)}
+            aria-expanded={runPanelOpen}
+            className={`w-full min-h-[38px] px-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 transition-colors ${
+              runPanelOpen
+                ? "bg-[#EBF2EC] border-[#15803D]/45 text-[#15803D]"
+                : "bg-white border-[#DCE8DF] text-[#112219] hover:border-[#15803D]/40"
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              <PanelRight size={14} className="text-[#15803D]" />
+              <span>Proses Run</span>
+            </span>
+            {sessionToolRuns.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-[#15803D]/12 text-[#15803D] text-[10px] font-semibold tabular-nums">
+                {sessionToolRuns.length}
+              </span>
+            )}
+          </button>
+        </div>
+      </aside>
+
       <main className="flex-1 min-w-0 h-[calc(100vh-3.5rem)] lg:h-screen flex flex-col lg:flex-row overflow-hidden">
-        <section className="flex flex-col flex-1 min-w-0 h-full px-4 sm:px-8 pt-4 pb-4 bg-[#F7FBF8]">
+        <section className="flex flex-col flex-1 min-w-0 h-full px-4 sm:px-8 pt-4 pb-4 bg-[#F9FCFA]">
           {/* Chat Messages OR AI Chat / Start (assistant-home) View */}
           <div className="flex-1 min-h-0 overflow-y-auto py-2 space-y-4 pr-1">
             {isStartState ? (

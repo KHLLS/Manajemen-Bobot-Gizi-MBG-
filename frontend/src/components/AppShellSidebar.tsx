@@ -70,13 +70,15 @@ export function AppShellSidebar({
   variant,
   activeId,
   subSidebar,
+  defaultCollapsed = false,
 }: {
   variant: "app" | "admin";
   activeId: string;
   userSummary?: string;
   subSidebar?: React.ReactNode;
+  defaultCollapsed?: boolean;
 }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(defaultCollapsed);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
@@ -293,11 +295,6 @@ export function AppShellSidebar({
                       </Badge>
                     )}
                   </Link>
-                  {!collapsed && active && item.id === "wa" && subSidebar && (
-                    <div className="mt-2 ml-3 pl-3 border-l border-[#DCE8DF]">
-                      {subSidebar}
-                    </div>
-                  )}
                 </div>
               );
             })}
