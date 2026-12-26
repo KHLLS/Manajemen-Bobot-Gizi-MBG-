@@ -1098,10 +1098,6 @@ export default function AppAsistenPage() {
                         >
                           <Plus size={18} />
                         </button>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs text-[#5C6B60]">
-                          <Sparkles size={13} className="text-[#15803D]" />
-                          <span>Memori Aktif</span>
-                        </span>
                       </div>
 
                       <div className="flex items-center gap-2">
