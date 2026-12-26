@@ -6,11 +6,8 @@ import {
   BookmarkCheck,
   CalendarClock,
   Check,
-  ChevronDown,
   Database,
-  History,
   ImagePlus,
-  Leaf,
   PanelRight,
   Plus,
   Search,
@@ -20,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
+import { GreenEyeTracker } from "@/components/GreenEyeTracker";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { MessageActions } from "@/components/ui/message-actions";
@@ -800,183 +798,108 @@ export default function AppAsistenPage() {
     }
   };
 
+  const asistenSubSidebar = (
+    <div className="space-y-2 py-1">
+      <button
+        type="button"
+        onClick={handleStartNewSession}
+        disabled={sending}
+        className="w-full min-h-[34px] px-2.5 rounded-lg bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] disabled:opacity-50 flex items-center gap-1.5 transition-colors"
+      >
+        <Plus size={13} />
+        <span>Chat Baru</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setRunPanelOpen((v) => !v)}
+        aria-expanded={runPanelOpen}
+        className={`w-full min-h-[32px] px-2.5 rounded-lg border text-xs font-medium flex items-center justify-between gap-1.5 transition-colors ${
+          runPanelOpen
+            ? "bg-[#EBF2EC] border-[#15803D]/40 text-[#15803D]"
+            : "bg-white border-[#DCE8DF] text-[#47554B] hover:border-[#15803D]/40 hover:text-[#112219]"
+        }`}
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <PanelRight size={13} className="text-[#15803D]" />
+          <span>Proses Run</span>
+        </span>
+        {sessionToolRuns.length > 0 && (
+          <span className="px-1.5 py-0.5 rounded-full bg-[#15803D]/12 text-[#15803D] text-[10px] font-semibold tabular-nums">
+            {sessionToolRuns.length}
+          </span>
+        )}
+      </button>
+
+      <div className="pt-1 space-y-1">
+        <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-[#5C6B60]">
+          Riwayat Chat ({sessions.length})
+        </p>
+        <div className="max-h-44 overflow-y-auto space-y-0.5 pr-0.5">
+          {sessions.map((s) => {
+            const isActive = s.id === activeSession?.id;
+            return (
+              <div
+                key={s.id}
+                className={`group flex items-center justify-between gap-1 rounded-lg px-2 py-1.5 transition-colors ${
+                  isActive
+                    ? "bg-[#EBF2EC] text-[#112219]"
+                    : "text-[#47554B] hover:bg-[#F3F7F4]"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleSelectSession(s.id)}
+                  className="flex-1 min-w-0 text-left"
+                >
+                  <p className="text-[11px] font-medium truncate leading-tight">
+                    {s.title}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleDeleteSession(s.id);
+                  }}
+                  aria-label={`Hapus sesi ${s.title}`}
+                  className="p-1 rounded text-[#5C6B60] hover:text-[#B91C1C] opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+                >
+                  <Trash2 size={11} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="min-h-screen text-[#112219] flex flex-col lg:flex-row">
+    <div className="min-h-screen h-screen overflow-hidden text-[#112219] flex flex-col lg:flex-row bg-[#F7FBF8]">
       <AppShellSidebar
         variant="app"
         activeId="wa"
-        userSummary={`${profile.name || "Pengguna"} · Target ${targets.targetCalories.toLocaleString("id-ID")} kkal`}
+        subSidebar={asistenSubSidebar}
       />
 
-      <main className="flex-1 min-w-0 p-3 sm:p-6 w-full flex flex-col lg:flex-row gap-4">
-        <section className="glass-card rounded-[24px] p-4 sm:p-6 flex flex-col flex-1 min-w-0 min-h-[calc(100vh-1.5rem)] sm:min-h-[calc(100vh-3rem)] max-h-[calc(100vh-1.5rem)] sm:max-h-[calc(100vh-3rem)]">
-          {/* Header Bar */}
-          <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[#E2EAE3] shrink-0">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="relative shrink-0">
-                <span className="w-10 h-10 rounded-full bg-gradient-to-br from-[#15803D] to-[#0F766E] text-white flex items-center justify-center shadow-[0_3px_10px_rgba(21,128,61,0.28)]">
-                  <Leaf size={18} strokeWidth={2.2} aria-hidden="true" />
-                </span>
-                <span
-                  className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-[#22C55E] ring-2 ring-white"
-                  aria-hidden="true"
-                />
-              </div>
-              <div className="min-w-0">
-                <h1 className="font-editorial text-xl text-[#112219] leading-none truncate">
-                  Asisten Gizi Pribadi
-                </h1>
-                <p className="text-[11px] text-[#5C6B60] mt-1 truncate">
-                  Belajar otomatis dari selera dan riwayat makan Anda
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <Badge tone="success" size="md" dot live className="hidden md:inline-flex">
-                Aktif · Memori Personal
-              </Badge>
-
-              <button
-                type="button"
-                onClick={() => setRunPanelOpen((v) => !v)}
-                aria-expanded={runPanelOpen}
-                title="Tampilkan atau sembunyikan panel Proses Run AI"
-                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl border text-xs font-semibold transition-colors ${
-                  runPanelOpen
-                    ? "bg-[#EBF2EC] border-[#15803D]/40 text-[#15803D]"
-                    : "border-[#E2EAE3] bg-[#FAFCFA] text-[#112219] hover:border-[#15803D]"
-                }`}
-              >
-                <PanelRight size={14} className="text-[#15803D]" />
-                <span className="hidden sm:inline">Proses Run</span>
-                {sessionToolRuns.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-[#15803D]/12 text-[#15803D] text-[10px] tabular-nums">
-                    {sessionToolRuns.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleStartNewSession}
-                disabled={sending}
-                title="Mulai sesi chat baru"
-                className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl border border-[#E2EAE3] bg-[#FAFCFA] text-xs font-semibold text-[#112219] hover:border-[#15803D] hover:bg-[#EBF2EC]/60 disabled:opacity-50 transition-colors"
-              >
-                <Plus size={14} className="text-[#15803D]" />
-                <span className="hidden sm:inline">Chat Baru</span>
-              </button>
-
-              <div className="relative" ref={dropdownRef}>
-                <button
-                  type="button"
-                  onClick={() => setHistoryOpen((v) => !v)}
-                  aria-expanded={historyOpen}
-                  aria-haspopup="menu"
-                  title="Lihat riwayat sesi chat tersimpan"
-                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] transition-colors"
-                >
-                  <History size={14} />
-                  <span>Riwayat</span>
-                  <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] tabular-nums">
-                    {sessions.length}
-                  </span>
-                  <ChevronDown
-                    size={13}
-                    className={`transition-transform ${historyOpen ? "rotate-180" : ""}`}
-                  />
-                </button>
-
-                {historyOpen && (
-                  <div
-                    role="menu"
-                    className="absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-2rem)] z-50 rounded-2xl bg-white border border-[#DCE8DF] shadow-xl p-2 space-y-1.5"
-                  >
-                    <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-[#EBF2EC]">
-                      <span className="text-xs font-semibold text-[#112219]">
-                        Riwayat Sesi Chat
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleStartNewSession}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#15803D] hover:underline"
-                      >
-                        <Plus size={12} />
-                        <span>Sesi Baru</span>
-                      </button>
-                    </div>
-
-                    <div className="max-h-72 overflow-y-auto space-y-1 pr-0.5">
-                      {sessions.map((s) => {
-                        const isActive = s.id === activeSession?.id;
-                        const userMsgCount = s.messages.filter((m) => m.role === "user").length;
-                        return (
-                          <div
-                            key={s.id}
-                            className={`group flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 border transition-colors ${
-                              isActive
-                                ? "bg-[#EBF2EC] border-[#15803D]/30"
-                                : "bg-white border-transparent hover:bg-[#F5F9F6]"
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => handleSelectSession(s.id)}
-                              className="flex-1 min-w-0 text-left"
-                            >
-                              <p className="text-xs font-semibold text-[#112219] truncate">
-                                {s.title}
-                              </p>
-                              <p className="text-[10px] text-[#5C6B60] mt-0.5 tabular-nums">
-                                {formatSessionTimestamp(s.updatedAt)} · {userMsgCount} pesan
-                              </p>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteSession(s.id);
-                              }}
-                              title="Hapus sesi chat ini"
-                              aria-label={`Hapus sesi ${s.title}`}
-                              className="p-1.5 rounded-lg text-[#5C6B60] hover:text-[#B91C1C] hover:bg-[#FEE2E2]/60 opacity-70 group-hover:opacity-100 transition-colors shrink-0"
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
+      <main className="flex-1 min-w-0 h-[calc(100vh-3.5rem)] lg:h-screen flex flex-col lg:flex-row overflow-hidden">
+        <section className="flex flex-col flex-1 min-w-0 h-full px-4 sm:px-8 pt-4 pb-4 bg-[#F7FBF8]">
           {/* Chat Messages OR AI Chat / Start (assistant-home) View */}
-          <div className="flex-1 min-h-0 overflow-y-auto py-4 space-y-4 pr-1">
+          <div className="flex-1 min-h-0 overflow-y-auto py-2 space-y-4 pr-1">
             {isStartState ? (
-              <div className="h-full min-h-[340px] flex flex-col items-center justify-center max-w-2xl mx-auto px-2 py-6 text-center space-y-6">
-                <div className="space-y-3">
-                  <div className="relative inline-flex">
-                    <span className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#15803D] to-[#0F766E] text-white flex items-center justify-center shadow-[0_10px_28px_-6px_rgba(21,128,61,0.38)]">
-                      <Leaf size={26} strokeWidth={2.2} aria-hidden="true" />
-                    </span>
-                    <span
-                      className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#22C55E] ring-2 ring-white"
-                      aria-hidden="true"
-                    />
-                  </div>
-                  <h2 className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight">
+              <div className="h-full min-h-[280px] flex flex-col items-center justify-center max-w-2xl mx-auto px-2 py-2 text-center space-y-5">
+                <div className="flex flex-col items-center space-y-2.5">
+                  <GreenEyeTracker size={56} showOnlineDot />
+                  <h1 className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight">
                     Halo, {profile.name || "Pengguna MBG"}!
-                  </h2>
+                  </h1>
                   <p className="text-xs sm:text-sm text-[#47554B] max-w-md mx-auto leading-relaxed">
-                    Ceritakan menu makan Anda, unggah foto piring, atau minta jadwal pengingat. Setiap langkah alat &amp; log gizi akan terlihat langsung di panel Proses Run.
+                    Ceritakan menu makan Anda, unggah foto piring, atau minta jadwal pengingat. Langkah alat &amp; log gizi langsung tampil di panel Proses Run.
                   </p>
                 </div>
 
-                {/* Connected Tools Strip (adapted from AI Chat / Start) */}
+                {/* Connected Tools Strip */}
                 <div className="flex flex-wrap items-center justify-center gap-1.5">
                   {["TKPI Kemenkes", "USDA", "Tavily Search", "Google Calendar", "OpenWA", "Telegram"].map((tool) => (
                     <Badge key={tool} tone="neutral" size="sm" dot>
@@ -994,7 +917,7 @@ export default function AppAsistenPage() {
                         key={item.title}
                         type="button"
                         onClick={() => handleSendAssistant(item.prompt)}
-                        className="group p-3.5 rounded-2xl bg-white/85 hover:bg-white border border-[#DCE8DF] hover:border-[#15803D]/55 shadow-[0_1px_2px_rgba(17,34,25,0.03)] hover:shadow-[0_10px_24px_-14px_rgba(21,128,61,0.22)] transition-all text-left flex items-start gap-3"
+                        className="group p-3.5 rounded-2xl bg-white hover:bg-white border border-[#DCE8DF] hover:border-[#15803D]/55 shadow-[0_1px_2px_rgba(17,34,25,0.03)] hover:shadow-[0_10px_24px_-14px_rgba(21,128,61,0.22)] transition-all text-left flex items-start gap-3"
                       >
                         <span className="w-9 h-9 rounded-xl bg-[#EEF6F0] group-hover:bg-[#15803D] text-[#15803D] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
                           <Icon size={16} aria-hidden="true" />
@@ -1018,17 +941,12 @@ export default function AppAsistenPage() {
                 return (
                   <div
                     key={m.id}
-                    className={`flex items-start gap-2.5 ${
-                      isAssistant ? "justify-start mr-4 sm:mr-14" : "justify-end ml-6 sm:ml-20"
+                    className={`flex items-start gap-2.5 max-w-4xl mx-auto w-full ${
+                      isAssistant ? "justify-start pr-2 sm:pr-10" : "justify-end pl-6 sm:pl-16"
                     }`}
                   >
                     {isAssistant && (
-                      <div
-                        className="w-8 h-8 rounded-full bg-gradient-to-br from-[#15803D] to-[#0F766E] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-[0_2px_8px_rgba(21,128,61,0.22)]"
-                        aria-hidden="true"
-                      >
-                        <Leaf size={14} strokeWidth={2.2} />
-                      </div>
+                      <GreenEyeTracker size={32} className="mt-0.5" />
                     )}
 
                     <div className={`min-w-0 max-w-full ${isAssistant ? "flex-1" : ""}`}>
@@ -1216,11 +1134,11 @@ export default function AppAsistenPage() {
           </div>
         </section>
 
-        {/* Right Side Panel: AI Chat / Agent Run & Progress */}
+        {/* Right Side Panel: AI Chat / Agent Run & Progress (flat full-height, no rounded outer card) */}
         {runPanelOpen && (
           <aside
             aria-label="Panel Proses Run Asisten MBG"
-            className="glass-card rounded-[24px] p-4 sm:p-5 w-full lg:w-[340px] xl:w-[360px] shrink-0 flex flex-col gap-4 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto"
+            className="bg-white border-t lg:border-t-0 lg:border-l border-[#DCE8DF] p-4 sm:p-5 w-full lg:w-[340px] xl:w-[360px] shrink-0 flex flex-col gap-4 max-h-[50vh] lg:max-h-full overflow-y-auto"
           >
             <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#DCE8DF]">
               <div className="flex items-center gap-2 min-w-0">

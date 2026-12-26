@@ -69,11 +69,12 @@ function NavIcon({ kind }: { kind: ShellNavItem["icon"] }) {
 export function AppShellSidebar({
   variant,
   activeId,
-  userSummary,
+  subSidebar,
 }: {
   variant: "app" | "admin";
   activeId: string;
   userSummary?: string;
+  subSidebar?: React.ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -176,36 +177,36 @@ export function AppShellSidebar({
                 {items.map((item) => {
                   const active = item.id === activeId;
                   return (
-                    <Link
-                      key={item.id}
-                      href={item.href}
-                      onClick={() => setDrawerOpen(false)}
-                      className={`min-h-[44px] px-3.5 rounded-xl text-sm font-medium flex items-center justify-between transition-colors ${
-                        active
-                          ? "bg-[#112219] text-white"
-                          : "text-[#47554B] hover:bg-[#EBF2EC] hover:text-[#112219]"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <NavIcon kind={item.icon} />
-                        <span>{item.label}</span>
-                      </span>
-                      {active && (
-                        <span className="w-2 h-2 rounded-full bg-[#16A34A]" aria-hidden="true" />
+                    <div key={item.id} className="flex flex-col">
+                      <Link
+                        href={item.href}
+                        onClick={() => setDrawerOpen(false)}
+                        className={`min-h-[44px] px-3.5 rounded-xl text-sm font-medium flex items-center justify-between transition-colors ${
+                          active
+                            ? "bg-[#112219] text-white"
+                            : "text-[#47554B] hover:bg-[#EBF2EC] hover:text-[#112219]"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <NavIcon kind={item.icon} />
+                          <span>{item.label}</span>
+                        </span>
+                        {active && (
+                          <span className="w-2 h-2 rounded-full bg-[#16A34A]" aria-hidden="true" />
+                        )}
+                      </Link>
+                      {active && item.id === "wa" && subSidebar && (
+                        <div className="mt-2 ml-3 pl-3 border-l border-[#DCE8DF]">
+                          {subSidebar}
+                        </div>
                       )}
-                    </Link>
+                    </div>
                   );
                 })}
               </nav>
             </div>
 
             <div className="space-y-3">
-              <div className="p-3.5 rounded-2xl glass-well text-xs text-[#47554B]">
-                <p className="font-semibold text-[#112219] mb-0.5">
-                  {variant === "admin" ? "Mode Admin Console" : "Profil Aktif"}
-                </p>
-                <p>{userSummary ?? "Defisit Sehat · TKPI + USDA"}</p>
-              </div>
               <form action="/auth/signout" method="post">
                 <button
                   type="submit"
@@ -267,51 +268,43 @@ export function AppShellSidebar({
             {items.map((item) => {
               const active = item.id === activeId;
               return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  title={collapsed ? item.label : undefined}
-                  className={`min-h-[42px] rounded-xl text-sm font-medium flex items-center transition-colors ${
-                    collapsed ? "justify-center px-0" : "justify-between px-3"
-                  } ${
-                    active
-                      ? "bg-[#112219] text-white shadow-[0_4px_12px_rgba(17,34,25,0.12)]"
-                      : "text-[#47554B] hover:bg-[#EBF2EC] hover:text-[#112219]"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 overflow-hidden">
-                    <NavIcon kind={item.icon} />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
-                  </span>
-                  {!collapsed && active && (
-                    <span className="w-2 h-2 rounded-full bg-[#16A34A] shrink-0" aria-hidden="true" />
+                <div key={item.id} className="flex flex-col">
+                  <Link
+                    href={item.href}
+                    title={collapsed ? item.label : undefined}
+                    className={`min-h-[42px] rounded-xl text-sm font-medium flex items-center transition-colors ${
+                      collapsed ? "justify-center px-0" : "justify-between px-3"
+                    } ${
+                      active
+                        ? "bg-[#112219] text-white shadow-[0_4px_12px_rgba(17,34,25,0.12)]"
+                        : "text-[#47554B] hover:bg-[#EBF2EC] hover:text-[#112219]"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 overflow-hidden">
+                      <NavIcon kind={item.icon} />
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </span>
+                    {!collapsed && active && (
+                      <span className="w-2 h-2 rounded-full bg-[#16A34A] shrink-0" aria-hidden="true" />
+                    )}
+                    {!collapsed && !active && item.badge && (
+                      <Badge tone="success" size="sm">
+                        {item.badge}
+                      </Badge>
+                    )}
+                  </Link>
+                  {!collapsed && active && item.id === "wa" && subSidebar && (
+                    <div className="mt-2 ml-3 pl-3 border-l border-[#DCE8DF]">
+                      {subSidebar}
+                    </div>
                   )}
-                  {!collapsed && !active && item.badge && (
-                    <Badge tone="success" size="sm">
-                      {item.badge}
-                    </Badge>
-                  )}
-                </Link>
+                </div>
               );
             })}
           </nav>
         </div>
 
         <div className="space-y-3">
-          {!collapsed && (
-            <div className="p-3.5 rounded-2xl glass-well text-xs text-[#47554B]">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="w-2 h-2 rounded-full bg-[#16A34A]" />
-                <span className="font-semibold text-[#112219]">
-                  {variant === "admin" ? "Supabase & OpenWA" : "Target Harian Aktif"}
-                </span>
-              </div>
-              <p className="leading-relaxed">
-                {userSummary ?? "Mifflin-St Jeor + Data TKPI Kemkes"}
-              </p>
-            </div>
-          )}
-
           <form action="/auth/signout" method="post">
             <button
               type="submit"
