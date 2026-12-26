@@ -330,8 +330,8 @@ export default function LandingPage() {
 
             <div className="space-y-3 pt-1">
               {[
-                { initials: "KS", name: "Kahlil Sakha", role: "KHLLS" },
-                { initials: "MF", name: "Muhammad Nabil Fauzan", role: "Project Gen AI" },
+                { initials: "KS", name: "Kahlil Sakha" },
+                { initials: "MF", name: "Muhammad Nabil Fauzan" },
               ].map((dev) => (
                 <div
                   key={dev.name}
@@ -344,7 +344,6 @@ export default function LandingPage() {
                     <p className="font-editorial text-lg text-[#112219] leading-tight truncate">
                       {dev.name}
                     </p>
-                    <p className="text-xs text-[#5C6B60]">{dev.role}</p>
                   </div>
                 </div>
               ))}
