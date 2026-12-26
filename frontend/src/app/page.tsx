@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight, CalendarCheck, MessageSquareText } from "lucide-react";
 import { PrismNav } from "@/components/PrismNav";
 import { ICONS, MbgStackDiagram, STACK_ITEMS } from "@/components/MbgStackDiagram";
+import { MbgIntegrationFlow } from "@/components/MbgIntegrationFlow";
 import { Marquee } from "@/components/Marquee";
 import { MosslineHero } from "@/components/MosslineHero";
 import { AnimatedMetricsBar } from "@/components/AnimatedMetricsBar";
@@ -289,14 +290,34 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Section 03: Tentang Kami (Asymmetric Editorial + Logo Marquee) */}
+      {/* Section 03: Ekosistem Terhubung (Integration Flow adapted to MBG sage palette) */}
+      <section id="ekosistem" className="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div>
+            <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D] tabular-nums">
+              03 · Ekosistem Terhubung
+            </p>
+            <h2 className="font-editorial text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#112219] mt-2">
+              Terhubung ke kanal &amp; sumber gizi harian Anda
+            </h2>
+          </div>
+          <p className="text-sm text-[#47554B] max-w-md">
+            Satu pusat analisis gizi yang terintegrasi langsung dengan Google Calendar,
+            WhatsApp (OpenWA), Telegram, dataset TKPI, USDA, Tavily, dan Open Food Facts.
+          </p>
+        </div>
+
+        <MbgIntegrationFlow />
+      </section>
+
+      {/* Section 04: Tentang Kami (Asymmetric Editorial + Logo Marquee) */}
       <section id="tentang" className="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24 space-y-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left: Editorial Intro & Tim Pengembang */}
           <div className="lg:col-span-5 space-y-5">
             <div>
               <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D]">
-                03 · Tentang Kami
+                04 · Tentang Kami
               </p>
               <h2 className="font-editorial text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#112219] mt-2">
                 Project Gen AI untuk manajemen bobot &amp; gizi harian
