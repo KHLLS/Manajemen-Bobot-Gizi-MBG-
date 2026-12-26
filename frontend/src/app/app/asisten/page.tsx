@@ -2,15 +2,21 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   BookmarkCheck,
+  CalendarClock,
   Check,
   ChevronDown,
+  Database,
   History,
   ImagePlus,
   Leaf,
+  PanelRight,
   Plus,
+  Search,
   Send,
   Trash2,
+  Utensils,
   X,
 } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
@@ -18,6 +24,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { MessageActions } from "@/components/ui/message-actions";
 import { ThinkingLoader } from "@/components/ui/thinking-loader";
+import { ToolCallCard, type ToolCallStatus } from "@/components/ui/tool-call-card";
 import {
   calculateNutritionTargets,
   DEFAULT_PROFILE,
@@ -112,6 +119,16 @@ function ChatProgressBlock({ progress }: { progress: ChatProgressState }) {
   );
 }
 
+type ToolRunEntry = {
+  id: string;
+  toolName: string;
+  summary: string;
+  status: ToolCallStatus;
+  startedAt: number;
+  duration?: number;
+  result?: string;
+};
+
 type AssistantMsg = {
   id: string;
   role: "assistant" | "user";
@@ -121,7 +138,35 @@ type AssistantMsg = {
   streaming?: boolean;
   progress?: ChatProgressState;
   completedSteps?: string[];
+  toolRuns?: ToolRunEntry[];
 };
+
+const START_PROMPTS = [
+  {
+    icon: Utensils,
+    title: "Catat Makan Siang",
+    prompt: "Catat makan siang saya: nasi putih 150g, ayam panggang 100g, dan tumis brokoli",
+    desc: "Otomatis hitung kalori & simpan ke log harian",
+  },
+  {
+    icon: Search,
+    title: "Cek Sisa Kalori & Protein",
+    prompt: "Berapa sisa kalori dan protein saya hari ini, lalu rekomendasikan menu malam",
+    desc: "Baca profil tubuh & riwayat makan TKPI",
+  },
+  {
+    icon: Database,
+    title: "Alternatif Pengganti Nasi",
+    prompt: "Berikan alternatif karbohidrat pengganti nasi yang indeks glikemiknya lebih rendah",
+    desc: "Bandingkan data nutrisi lokal TKPI & USDA",
+  },
+  {
+    icon: CalendarClock,
+    title: "Pengingat Jadwal Makan",
+    prompt: "Jadwalkan pengingat makan malam jam 19:00 dan kirim ringkasan ke Telegram",
+    desc: "Sinkron ke Google Calendar & kanal chat",
+  },
+];
 
 type ChatSession = {
   id: string;
@@ -179,6 +224,7 @@ export default function AppAsistenPage() {
   const [sessions, setSessions] = useState<ChatSession[]>(() => [createFreshSession()]);
   const [activeSessionId, setActiveSessionId] = useState<string>(() => sessions[0]?.id ?? "");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [runPanelOpen, setRunPanelOpen] = useState(false);
   const [sessionsLoadedForKey, setSessionsLoadedForKey] = useState<string | null>(null);
 
   const dropdownRef = useRef<HTMLDivElement | null>(null);
@@ -192,6 +238,14 @@ export default function AppAsistenPage() {
     [sessions, activeSessionId]
   );
   const messages = activeSession?.messages ?? [WELCOME_MESSAGE];
+  const isStartState = useMemo(
+    () => messages.filter((m) => m.role === "user").length === 0,
+    [messages]
+  );
+  const sessionToolRuns = useMemo(
+    () => messages.flatMap((m) => m.toolRuns ?? []),
+    [messages]
+  );
 
   useEffect(() => {
     let active = true;
@@ -567,6 +621,8 @@ export default function AppAsistenPage() {
         let buffer = "";
         let streamedText = "";
         let captured: Array<{ memory_type?: string; content?: string }> = [];
+        const activeToolRuns: ToolRunEntry[] = [];
+        let runSeq = 0;
 
         while (true) {
           const { done, value } = await reader.read();
@@ -587,21 +643,49 @@ export default function AppAsistenPage() {
               continue;
             }
             if (eventName === "status") {
-              const nextLabel = getProgressLabel(
-                typeof parsed.stage === "string" ? parsed.stage : undefined,
-                typeof parsed.tool === "string" ? parsed.tool : null
-              );
+              const stageStr = typeof parsed.stage === "string" ? parsed.stage : undefined;
+              const toolStr = typeof parsed.tool === "string" ? parsed.tool : null;
+              const nextLabel = getProgressLabel(stageStr, toolStr);
+              const nowMs = Date.now();
+
+              // Mark previous running tool as complete before starting the next step
+              if (activeToolRuns.length > 0) {
+                const prevRun = activeToolRuns[activeToolRuns.length - 1];
+                if (prevRun.status === "running") {
+                  prevRun.status = "success";
+                  prevRun.duration = Math.max(120, nowMs - prevRun.startedAt);
+                }
+              }
+
+              if (toolStr || stageStr === "photo" || stageStr === "composing") {
+                const stepName =
+                  toolStr ?? (stageStr === "photo" ? "analisis_foto_makanan" : "susun_jawaban_gizi");
+                runSeq += 1;
+                activeToolRuns.push({
+                  id: `run-${streamBotId}-${runSeq}`,
+                  toolName: stepName,
+                  summary: nextLabel.replace(/\.{3}$/, ""),
+                  status: "running",
+                  startedAt: nowMs,
+                });
+                if (toolStr || stageStr === "photo") {
+                  setRunPanelOpen(true);
+                }
+              }
+
               if (nextLabel !== currentStepLabel) {
                 completedStepLabels.push(currentStepLabel);
                 currentStepLabel = nextLabel;
               }
               const nextTrace = buildProgressTrace(completedStepLabels);
+              const runsSnapshot = activeToolRuns.map((r) => ({ ...r }));
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((m) =>
                   m.id === streamBotId
                     ? {
                         ...m,
                         progress: { label: currentStepLabel, trace: nextTrace },
+                        toolRuns: runsSnapshot,
                       }
                     : m
                 )
@@ -629,6 +713,20 @@ export default function AppAsistenPage() {
               const notes: string[] = [];
               if (captured.length > 0) notes.push("Tersimpan ke memori personal Anda");
               if (logged.length > 0) notes.push("Tercatat ke Log Makan Hari Ini");
+
+              const finishMs = Date.now();
+              const finalizedRuns: ToolRunEntry[] = activeToolRuns.map((r) => ({
+                ...r,
+                status: "success",
+                duration: r.duration ?? Math.max(150, finishMs - r.startedAt),
+                result:
+                  r.toolName === "catat_makan_harian" && logged.length > 0
+                    ? `${logged.length} makanan berhasil tercatat ke log harian.`
+                    : r.toolName === "catat_preferensi_user" && captured.length > 0
+                    ? `${captured.length} preferensi tersimpan ke memori.`
+                    : undefined,
+              }));
+
               const finalTrace = buildProgressTrace(completedStepLabels);
               updateSessionMessages(targetSessionId, (prev) =>
                 prev.map((m) =>
@@ -639,6 +737,7 @@ export default function AppAsistenPage() {
                         streaming: false,
                         progress: undefined,
                         completedSteps: finalTrace.length > 0 ? finalTrace : undefined,
+                        toolRuns: finalizedRuns.length > 0 ? finalizedRuns : m.toolRuns,
                         memorySavedNote: notes.length > 0 ? notes.join(" | ") : undefined,
                       }
                     : m
@@ -709,8 +808,8 @@ export default function AppAsistenPage() {
         userSummary={`${profile.name || "Pengguna"} · Target ${targets.targetCalories.toLocaleString("id-ID")} kkal`}
       />
 
-      <main className="flex-1 min-w-0 p-3 sm:p-6 w-full flex flex-col">
-        <section className="glass-card rounded-[24px] p-4 sm:p-6 flex flex-col flex-1 min-h-[calc(100vh-1.5rem)] sm:min-h-[calc(100vh-3rem)] max-h-[calc(100vh-1.5rem)] sm:max-h-[calc(100vh-3rem)]">
+      <main className="flex-1 min-w-0 p-3 sm:p-6 w-full flex flex-col lg:flex-row gap-4">
+        <section className="glass-card rounded-[24px] p-4 sm:p-6 flex flex-col flex-1 min-w-0 min-h-[calc(100vh-1.5rem)] sm:min-h-[calc(100vh-3rem)] max-h-[calc(100vh-1.5rem)] sm:max-h-[calc(100vh-3rem)]">
           {/* Header Bar */}
           <div className="flex items-center justify-between gap-3 pb-3.5 border-b border-[#E2EAE3] shrink-0">
             <div className="flex items-center gap-3 min-w-0">
@@ -737,6 +836,26 @@ export default function AppAsistenPage() {
               <Badge tone="success" size="md" dot live className="hidden md:inline-flex">
                 Aktif · Memori Personal
               </Badge>
+
+              <button
+                type="button"
+                onClick={() => setRunPanelOpen((v) => !v)}
+                aria-expanded={runPanelOpen}
+                title="Tampilkan atau sembunyikan panel Proses Run AI"
+                className={`inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl border text-xs font-semibold transition-colors ${
+                  runPanelOpen
+                    ? "bg-[#EBF2EC] border-[#15803D]/40 text-[#15803D]"
+                    : "border-[#E2EAE3] bg-[#FAFCFA] text-[#112219] hover:border-[#15803D]"
+                }`}
+              >
+                <PanelRight size={14} className="text-[#15803D]" />
+                <span className="hidden sm:inline">Proses Run</span>
+                {sessionToolRuns.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-[#15803D]/12 text-[#15803D] text-[10px] tabular-nums">
+                    {sessionToolRuns.length}
+                  </span>
+                )}
+              </button>
 
               <button
                 type="button"
@@ -835,93 +954,168 @@ export default function AppAsistenPage() {
             </div>
           </div>
 
-          {/* Chat Messages */}
+          {/* Chat Messages OR AI Chat / Start (assistant-home) View */}
           <div className="flex-1 min-h-0 overflow-y-auto py-4 space-y-4 pr-1">
-            {messages.map((m) => {
-              const isAssistant = m.role === "assistant";
-              return (
-                <div
-                  key={m.id}
-                  className={`flex items-start gap-2.5 ${
-                    isAssistant ? "justify-start mr-4 sm:mr-14" : "justify-end ml-6 sm:ml-20"
-                  }`}
-                >
-                  {isAssistant && (
-                    <div
-                      className="w-8 h-8 rounded-full bg-gradient-to-br from-[#15803D] to-[#0F766E] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-[0_2px_8px_rgba(21,128,61,0.22)]"
+            {isStartState ? (
+              <div className="h-full min-h-[340px] flex flex-col items-center justify-center max-w-2xl mx-auto px-2 py-6 text-center space-y-6">
+                <div className="space-y-3">
+                  <div className="relative inline-flex">
+                    <span className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#15803D] to-[#0F766E] text-white flex items-center justify-center shadow-[0_10px_28px_-6px_rgba(21,128,61,0.38)]">
+                      <Leaf size={26} strokeWidth={2.2} aria-hidden="true" />
+                    </span>
+                    <span
+                      className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#22C55E] ring-2 ring-white"
                       aria-hidden="true"
-                    >
-                      <Leaf size={14} strokeWidth={2.2} />
-                    </div>
-                  )}
+                    />
+                  </div>
+                  <h2 className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight">
+                    Halo, {profile.name || "Pengguna MBG"}!
+                  </h2>
+                  <p className="text-xs sm:text-sm text-[#47554B] max-w-md mx-auto leading-relaxed">
+                    Ceritakan menu makan Anda, unggah foto piring, atau minta jadwal pengingat. Setiap langkah alat &amp; log gizi akan terlihat langsung di panel Proses Run.
+                  </p>
+                </div>
 
-                  <div className={`min-w-0 max-w-full ${isAssistant ? "flex-1" : ""}`}>
-                    <div
-                      className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
-                        isAssistant
-                          ? "bg-[#F3F7F4] text-[#112219] border border-[#DCE8DF]"
-                          : "bg-[#112219] text-white"
-                      }`}
-                    >
-                      {isAssistant && !m.text && m.progress ? (
-                        <ChatProgressBlock progress={m.progress} />
-                      ) : (
-                        <>
-                          {isAssistant && m.completedSteps && m.completedSteps.length > 0 && (
-                            <div className="mb-2 pb-2 border-b border-[#DCE8DF] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5C6B60]">
-                              {m.completedSteps.map((step) => (
-                                <span key={step} className="inline-flex items-center gap-1">
-                                  <Check className="size-3 text-[#15803D] shrink-0" />
-                                  <span>{step}</span>
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                          {m.imagePreviewUrl && (
-                            <img
-                              src={m.imagePreviewUrl}
-                              alt="Foto makanan yang dikirim"
-                              className="mb-2 max-h-48 w-auto rounded-xl object-cover border border-white/20"
+                {/* Connected Tools Strip (adapted from AI Chat / Start) */}
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  {["TKPI Kemenkes", "USDA", "Tavily Search", "Google Calendar", "OpenWA", "Telegram"].map((tool) => (
+                    <Badge key={tool} tone="neutral" size="sm" dot>
+                      {tool}
+                    </Badge>
+                  ))}
+                </div>
+
+                {/* 4 Starter Action Cards */}
+                <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+                  {START_PROMPTS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.title}
+                        type="button"
+                        onClick={() => handleSendAssistant(item.prompt)}
+                        className="group p-3.5 rounded-2xl bg-white/85 hover:bg-white border border-[#DCE8DF] hover:border-[#15803D]/55 shadow-[0_1px_2px_rgba(17,34,25,0.03)] hover:shadow-[0_10px_24px_-14px_rgba(21,128,61,0.22)] transition-all text-left flex items-start gap-3"
+                      >
+                        <span className="w-9 h-9 rounded-xl bg-[#EEF6F0] group-hover:bg-[#15803D] text-[#15803D] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                          <Icon size={16} aria-hidden="true" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs sm:text-sm font-semibold text-[#112219] leading-snug">
+                            {item.title}
+                          </p>
+                          <p className="text-[11px] text-[#5C6B60] mt-0.5 leading-snug">
+                            {item.desc}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              messages.map((m) => {
+                const isAssistant = m.role === "assistant";
+                return (
+                  <div
+                    key={m.id}
+                    className={`flex items-start gap-2.5 ${
+                      isAssistant ? "justify-start mr-4 sm:mr-14" : "justify-end ml-6 sm:ml-20"
+                    }`}
+                  >
+                    {isAssistant && (
+                      <div
+                        className="w-8 h-8 rounded-full bg-gradient-to-br from-[#15803D] to-[#0F766E] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-[0_2px_8px_rgba(21,128,61,0.22)]"
+                        aria-hidden="true"
+                      >
+                        <Leaf size={14} strokeWidth={2.2} />
+                      </div>
+                    )}
+
+                    <div className={`min-w-0 max-w-full ${isAssistant ? "flex-1" : ""}`}>
+                      {/* Inline collapsible ToolCallCards (AI Chat / Agent Run style) */}
+                      {isAssistant && m.toolRuns && m.toolRuns.length > 0 && (
+                        <div className="mb-2 space-y-1.5">
+                          {m.toolRuns.map((run) => (
+                            <ToolCallCard
+                              key={run.id}
+                              name={run.toolName}
+                              summary={run.summary}
+                              status={run.status}
+                              startedAt={run.startedAt}
+                              duration={run.duration}
+                              result={run.result}
                             />
-                          )}
-                          <p className="whitespace-pre-line">
-                            {m.text || (sending ? "..." : "")}
-                            {m.streaming && m.text && (
-                              <span
-                                className="inline-block w-1.5 h-4 align-middle bg-[#15803D] animate-pulse ml-0.5 rounded-[2px] motion-reduce:animate-none"
-                                aria-hidden="true"
+                          ))}
+                        </div>
+                      )}
+
+                      <div
+                        className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                          isAssistant
+                            ? "bg-[#F3F7F4] text-[#112219] border border-[#DCE8DF]"
+                            : "bg-[#112219] text-white"
+                        }`}
+                      >
+                        {isAssistant && !m.text && m.progress ? (
+                          <ChatProgressBlock progress={m.progress} />
+                        ) : (
+                          <>
+                            {isAssistant && m.completedSteps && m.completedSteps.length > 0 && (
+                              <div className="mb-2 pb-2 border-b border-[#DCE8DF] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5C6B60]">
+                                {m.completedSteps.map((step) => (
+                                  <span key={step} className="inline-flex items-center gap-1">
+                                    <Check className="size-3 text-[#15803D] shrink-0" />
+                                    <span>{step}</span>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            {m.imagePreviewUrl && (
+                              <img
+                                src={m.imagePreviewUrl}
+                                alt="Foto makanan yang dikirim"
+                                className="mb-2 max-h-48 w-auto rounded-xl object-cover border border-white/20"
                               />
                             )}
-                          </p>
-                        </>
-                      )}
-                      {m.memorySavedNote && (
-                        <div className="mt-2">
-                          <Badge tone="success" size="sm" icon={<BookmarkCheck size={12} />}>
-                            {m.memorySavedNote}
-                          </Badge>
+                            <p className="whitespace-pre-line">
+                              {m.text || (sending ? "..." : "")}
+                              {m.streaming && m.text && (
+                                <span
+                                  className="inline-block w-1.5 h-4 align-middle bg-[#15803D] animate-pulse ml-0.5 rounded-[2px] motion-reduce:animate-none"
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </p>
+                          </>
+                        )}
+                        {m.memorySavedNote && (
+                          <div className="mt-2">
+                            <Badge tone="success" size="sm" icon={<BookmarkCheck size={12} />}>
+                              {m.memorySavedNote}
+                            </Badge>
+                          </div>
+                        )}
+                      </div>
+
+                      {isAssistant && m.text && !m.streaming && m.id !== "m1" && (
+                        <div className="mt-1 pl-1">
+                          <MessageActions
+                            text={m.text}
+                            actions={["copy", "feedback"]}
+                          />
                         </div>
                       )}
                     </div>
 
-                    {isAssistant && m.text && !m.streaming && m.id !== "m1" && (
-                      <div className="mt-1 pl-1">
-                        <MessageActions
-                          text={m.text}
-                          actions={["copy", "feedback"]}
-                        />
+                    {!isAssistant && (
+                      <div className="shrink-0 mt-0.5">
+                        <Avatar name={profile.name || "Pengguna"} size={32} />
                       </div>
                     )}
                   </div>
-
-                  {!isAssistant && (
-                    <div className="shrink-0 mt-0.5">
-                      <Avatar name={profile.name || "Pengguna"} size={32} />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                );
+              })
+            )}
             <div ref={scrollEndRef} />
           </div>
 
@@ -1021,6 +1215,96 @@ export default function AppAsistenPage() {
             </form>
           </div>
         </section>
+
+        {/* Right Side Panel: AI Chat / Agent Run & Progress */}
+        {runPanelOpen && (
+          <aside
+            aria-label="Panel Proses Run Asisten MBG"
+            className="glass-card rounded-[24px] p-4 sm:p-5 w-full lg:w-[340px] xl:w-[360px] shrink-0 flex flex-col gap-4 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto"
+          >
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#DCE8DF]">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-8 h-8 rounded-xl bg-[#EEF6F0] text-[#15803D] flex items-center justify-center shrink-0">
+                  <Activity size={16} aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-[#112219] truncate">
+                    Proses Run Agen
+                  </h2>
+                  <p className="text-[11px] text-[#5C6B60]">
+                    {sending ? "Sedang menjalankan alat..." : `${sessionToolRuns.length} langkah tercatat`}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRunPanelOpen(false)}
+                aria-label="Tutup panel Proses Run"
+                className="w-8 h-8 rounded-lg border border-[#DCE8DF] bg-white text-[#5C6B60] hover:text-[#112219] flex items-center justify-center shrink-0"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {/* Live Status Pill */}
+            <div className="p-3 rounded-xl bg-[#F4FAF6] border border-[#DCE8DF] flex items-center justify-between gap-2">
+              {sending ? (
+                <ThinkingLoader phases={["Memproses permintaan..."]} variant="plain" size="sm" />
+              ) : sessionToolRuns.length > 0 ? (
+                <Badge tone="success" size="sm" dot>
+                  Semua langkah selesai
+                </Badge>
+              ) : (
+                <Badge tone="neutral" size="sm" dot>
+                  Menunggu instruksi
+                </Badge>
+              )}
+              <span className="text-[10px] font-mono text-[#5C6B60] tabular-nums">
+                {sessionToolRuns.length} tool
+              </span>
+            </div>
+
+            {/* Step-by-Step Tool Call Cards */}
+            <div className="space-y-2 flex-1">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-[#5C6B60]">
+                Langkah Eksekusi
+              </p>
+              {sessionToolRuns.length === 0 ? (
+                <div className="p-4 rounded-xl bg-white/70 border border-dashed border-[#CBE0D2] text-xs text-[#5C6B60] leading-relaxed">
+                  Belum ada langkah di sesi ini. Coba suruh asisten mencatat makanan, mengunggah foto piring, atau menjadwalkan pengingat agar alurnya tampil di sini.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {sessionToolRuns.map((run) => (
+                    <ToolCallCard
+                      key={run.id}
+                      name={run.toolName}
+                      summary={run.summary}
+                      status={run.status}
+                      startedAt={run.startedAt}
+                      duration={run.duration}
+                      result={run.result}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Connected Sources Used in This Session */}
+            <div className="pt-3 border-t border-[#DCE8DF] space-y-2">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-[#5C6B60]">
+                Kanal &amp; Sumber Data Aktif
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {["TKPI", "USDA", "Tavily", "Google Calendar", "OpenWA", "Telegram", "Supabase"].map((src) => (
+                  <Badge key={src} tone="success" size="sm" dot>
+                    {src}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          </aside>
+        )}
       </main>
     </div>
   );
