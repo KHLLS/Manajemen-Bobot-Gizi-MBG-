@@ -121,7 +121,11 @@ export function MbgIntegrationFlow() {
 
   return (
     <div
-      className="mbg-if-root relative w-full overflow-hidden rounded-[28px] border border-[#DCE8DF] bg-white shadow-[0_22px_54px_-24px_rgba(17,34,25,0.16)]"
+      className="mbg-if-root relative w-full overflow-hidden rounded-[28px] border border-[#15803D]/25 shadow-[0_24px_60px_-24px_rgba(20,83,45,0.34)]"
+      style={{
+        background:
+          "linear-gradient(132deg, #0F3D24 0%, #15803D 38%, #16A34A 68%, #34D399 100%)",
+      }}
       role="region"
       aria-label="Alur integrasi Analisis Gizi MBG ke Google Calendar, WhatsApp OpenWA, Telegram, TKPI, USDA, Tavily, Open Food Facts, dan Supabase"
     >
@@ -206,57 +210,72 @@ export function MbgIntegrationFlow() {
         }
       `}</style>
 
-      {/* Drifting breathing emerald/mint background blobs (16s loop, MBG palette) */}
+      {/* Drifting breathing deep emerald / sage / teal / mint blobs (rich contrast like Integration Flow!) */}
       <div
         aria-hidden="true"
-        className="mbg-if-blob -left-[12%] -top-[28%] w-[62%] h-[145%]"
+        className="mbg-if-blob -left-[12%] -top-[28%] w-[64%] h-[150%]"
         style={
           {
             "--rot": "-18deg",
             "--dur": "16s",
             "--delay": "-3s",
-            "--o-lo": "0.78",
+            "--o-lo": "0.82",
             "--o-hi": "1",
             background:
-              "radial-gradient(closest-side, rgba(21,128,61,0.44) 0%, rgba(16,185,129,0.26) 46%, rgba(187,247,208,0) 100%)",
+              "radial-gradient(closest-side, rgba(20,83,45,0.92) 0%, rgba(21,128,61,0.72) 48%, rgba(21,128,61,0) 100%)",
           } as React.CSSProperties
         }
       />
       <div
         aria-hidden="true"
-        className="mbg-if-blob left-[22%] top-[8%] w-[56%] h-[120%]"
+        className="mbg-if-blob left-[18%] top-[-6%] w-[58%] h-[126%]"
         style={
           {
             "--rot": "14deg",
             "--dur": "19s",
             "--delay": "-7s",
-            "--o-lo": "0.52",
-            "--o-hi": "0.85",
+            "--o-lo": "0.68",
+            "--o-hi": "0.95",
             background:
-              "radial-gradient(closest-side, rgba(52,211,153,0.34) 0%, rgba(134,239,172,0.18) 54%, rgba(238,246,240,0) 100%)",
+              "radial-gradient(closest-side, rgba(16,185,129,0.78) 0%, rgba(22,163,74,0.45) 54%, rgba(22,163,74,0) 100%)",
           } as React.CSSProperties
         }
       />
       <div
         aria-hidden="true"
-        className="mbg-if-blob right-[-8%] -top-[18%] w-[48%] h-[115%]"
+        className="mbg-if-blob right-[-10%] -top-[16%] w-[52%] h-[125%]"
         style={
           {
             "--rot": "-12deg",
             "--dur": "15s",
             "--delay": "-2s",
-            "--o-lo": "0.42",
-            "--o-hi": "0.75",
+            "--o-lo": "0.55",
+            "--o-hi": "0.88",
             background:
-              "radial-gradient(closest-side, rgba(167,243,208,0.48) 0%, rgba(244,250,246,0) 100%)",
+              "radial-gradient(closest-side, rgba(167,243,208,0.68) 0%, rgba(52,211,153,0.34) 55%, rgba(52,211,153,0) 100%)",
+          } as React.CSSProperties
+        }
+      />
+      <div
+        aria-hidden="true"
+        className="mbg-if-blob left-[6%] bottom-[-24%] w-[46%] h-[90%]"
+        style={
+          {
+            "--rot": "8deg",
+            "--dur": "17s",
+            "--delay": "-5s",
+            "--o-lo": "0.58",
+            "--o-hi": "0.86",
+            background:
+              "radial-gradient(closest-side, rgba(15,118,110,0.72) 0%, rgba(15,118,110,0) 100%)",
           } as React.CSSProperties
         }
       />
 
-      {/* Soft white bottom fade matching Integration Flow stage */}
+      {/* Soft bottom fade into MBG page sage background (#EEF6F0) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-white via-white/75 to-transparent z-20"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#EEF6F0] via-[#EEF6F0]/55 to-transparent z-20"
       />
 
       {/* Main Choreography Stage */}
@@ -307,10 +326,10 @@ export function MbgIntegrationFlow() {
           </div>
         </div>
 
-        {/* Center Horizontal Sweeping Light Beam Connector (Desktop) */}
+        {/* Center Horizontal Sweeping Light Beam Connector (Desktop, starts right of hub icon) */}
         <div
           aria-hidden="true"
-          className="hidden md:block pointer-events-none absolute left-[38%] right-[40%] top-1/2 -translate-y-1/2 h-10 overflow-hidden z-[5]"
+          className="hidden md:block pointer-events-none absolute left-[41.5%] right-[44.5%] top-1/2 -translate-y-1/2 h-10 overflow-hidden z-[5]"
         >
           {/* Subtle resting guide line */}
           <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1.5px] bg-gradient-to-l from-white/70 via-white/35 to-white/10" />
@@ -374,7 +393,7 @@ export function MbgIntegrationFlow() {
               const arcY = ARC_RADIUS * Math.sin(rad);
 
               const scale = isCenter ? 1 : absDelta === 1 ? 0.93 : 0.86;
-              const opacity = !isVisible ? 0 : isCenter ? 1 : absDelta === 1 ? 0.62 : 0.24;
+              const opacity = !isVisible ? 0 : isCenter ? 1 : absDelta === 1 ? 0.84 : 0.42;
 
               const IconComp = item.Icon;
 
@@ -403,7 +422,7 @@ export function MbgIntegrationFlow() {
                       ? isChargingOut
                         ? "bg-white border-white shadow-[0_0_32px_8px_rgba(255,255,255,0.92),0_14px_34px_-10px_rgba(21,128,61,0.28)]"
                         : "bg-white border-white/95 shadow-[0_14px_32px_-12px_rgba(17,34,25,0.18),0_0_0_1px_rgba(21,128,61,0.10)]"
-                      : "bg-white/35 border-white/45 backdrop-blur-md shadow-[inset_0_0_0_1px_rgba(255,255,255,0.2)]"
+                      : "bg-white/22 border-white/40 backdrop-blur-md shadow-[inset_0_0_0_1px_rgba(255,255,255,0.22)]"
                   }`}
                 >
                   {/* Directional charge-out glow inside center pill */}
