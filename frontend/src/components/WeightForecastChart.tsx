@@ -502,47 +502,54 @@ export function WeightForecastChart({
             })}
           </svg>
 
-          {/* Floating Tooltip */}
-          {activePt && (
-            <div
-              role="status"
-              aria-live="polite"
-              style={{
-                left: `${Math.min(82, Math.max(18, (xOf(activePt.idx) / W) * 100))}%`,
-                top: `${Math.max(8, (yOf(activePt.value) / H) * 100 - 12)}%`,
-              }}
-              className="pointer-events-none absolute -translate-x-1/2 -translate-y-full z-20 min-w-[168px] rounded-xl bg-white border border-[#DCE8DF] shadow-[0_12px_28px_-10px_rgba(17,34,25,0.22)] px-3 py-2.5 text-[11px] space-y-1"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[#112219]">{activePt.label}</span>
-                <Badge tone={activePt.kind === "actual" ? "neutral" : "success"} size="sm">
-                  {activePt.kind === "actual" ? "Aktual" : "Forecast"}
-                </Badge>
-              </div>
-              <p className="text-sm font-semibold text-[#112219] tabular-nums">
-                {activePt.value.toFixed(1)} kg
-              </p>
-              {activePt.kind === "actual" && activePt.ma !== undefined && (
-                <p className="text-[#5C6B60] tabular-nums">
-                  Avg 7 hari: {activePt.ma.toFixed(1)} kg
+          {/* Floating Tooltip (smartly flips below dot on upper half so it never clips) */}
+          {activePt && (() => {
+            const yRatio = yOf(activePt.value) / H;
+            const showBelow = yRatio < 0.52;
+            const clampedLeft = Math.min(82, Math.max(18, (xOf(activePt.idx) / W) * 100));
+            return (
+              <div
+                role="status"
+                aria-live="polite"
+                style={{
+                  left: `${clampedLeft}%`,
+                  top: `${yRatio * 100}%`,
+                }}
+                className={`pointer-events-none absolute -translate-x-1/2 z-30 min-w-[172px] rounded-xl bg-white border border-[#DCE8DF] shadow-[0_12px_28px_-10px_rgba(17,34,25,0.22)] px-3 py-2.5 text-[11px] space-y-1 ${
+                  showBelow ? "translate-y-4" : "-translate-y-[calc(100%+12px)]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#112219]">{activePt.label}</span>
+                  <Badge tone={activePt.kind === "actual" ? "neutral" : "success"} size="sm">
+                    {activePt.kind === "actual" ? "Aktual" : "Forecast"}
+                  </Badge>
+                </div>
+                <p className="text-sm font-semibold text-[#112219] tabular-nums">
+                  {activePt.value.toFixed(1)} kg
                 </p>
-              )}
-              {activePt.kind === "forecast" &&
-                activePt.low !== undefined &&
-                activePt.high !== undefined &&
-                activePt.outerLow !== undefined &&
-                activePt.outerHigh !== undefined && (
-                  <div className="pt-1 border-t border-[#E6EFE8] space-y-0.5 text-[#5C6B60] tabular-nums">
-                    <p>
-                      Likely: {activePt.low.toFixed(1)} - {activePt.high.toFixed(1)} kg
-                    </p>
-                    <p>
-                      Possible: {activePt.outerLow.toFixed(1)} - {activePt.outerHigh.toFixed(1)} kg
-                    </p>
-                  </div>
+                {activePt.kind === "actual" && activePt.ma !== undefined && (
+                  <p className="text-[#5C6B60] tabular-nums">
+                    Avg 7 hari: {activePt.ma.toFixed(1)} kg
+                  </p>
                 )}
-            </div>
-          )}
+                {activePt.kind === "forecast" &&
+                  activePt.low !== undefined &&
+                  activePt.high !== undefined &&
+                  activePt.outerLow !== undefined &&
+                  activePt.outerHigh !== undefined && (
+                    <div className="pt-1 border-t border-[#E6EFE8] space-y-0.5 text-[#5C6B60] tabular-nums">
+                      <p>
+                        Likely: {activePt.low.toFixed(1)} - {activePt.high.toFixed(1)} kg
+                      </p>
+                      <p>
+                        Possible: {activePt.outerLow.toFixed(1)} - {activePt.outerHigh.toFixed(1)} kg
+                      </p>
+                    </div>
+                  )}
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>
