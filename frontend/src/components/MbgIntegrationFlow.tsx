@@ -75,53 +75,229 @@ const INTEGRATIONS: IntegrationItem[] = [
   },
 ];
 
-// Signed slot offset around the active center item (-2, -1, 0, +1, +2)
-const VISIBLE_SLOTS = [-2, -1, 0, 1, 2] as const;
+// 4-phase choreography matching affectUI Integration Flow:
+// "step" -> pills rotate smoothly along the dashed arc (0.9s)
+// "charge-out" -> active pill illuminates with a luminous halo (0.55s)
+// "beam" -> light beam sweeps from active pill into the Analisis Gizi MBG hub (1.05s)
+// "charge-in" -> hub lights up with receiving aura as beam arrives (0.55s)
+type FlowPhase = "step" | "charge-out" | "beam" | "charge-in";
+
+const TOTAL = INTEGRATIONS.length;
+const ANGLE_STEP_DEG = 26;
+const ARC_RADIUS = 290;
 
 export function MbgIntegrationFlow() {
-  const [activeIdx, setActiveIdx] = useState(1);
+  const [stepCount, setStepCount] = useState(1);
+  const [phase, setPhase] = useState<FlowPhase>("beam");
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
-    if (paused) return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (mq.matches) return;
+    if (mq.matches) {
+      setPhase("beam");
+      return;
+    }
+    if (paused) return;
 
-    const timer = window.setInterval(() => {
-      setActiveIdx((prev) => (prev + 1) % INTEGRATIONS.length);
-    }, 2600);
-    return () => window.clearInterval(timer);
-  }, [paused]);
+    let timer: number;
+    if (phase === "step") {
+      timer = window.setTimeout(() => setPhase("charge-out"), 900);
+    } else if (phase === "charge-out") {
+      timer = window.setTimeout(() => setPhase("beam"), 550);
+    } else if (phase === "beam") {
+      timer = window.setTimeout(() => setPhase("charge-in"), 1050);
+    } else {
+      timer = window.setTimeout(() => {
+        setStepCount((s) => s + 1);
+        setPhase("step");
+      }, 650);
+    }
+    return () => window.clearTimeout(timer);
+  }, [phase, paused]);
 
-  const total = INTEGRATIONS.length;
+  const activeIdx = ((stepCount % TOTAL) + TOTAL) % TOTAL;
   const activeItem = INTEGRATIONS[activeIdx];
+  const isChargingOut = phase === "charge-out" || phase === "beam";
+  const isSweeping = phase === "beam";
+  const isChargingIn = phase === "charge-in";
 
   return (
     <div
-      className="relative w-full overflow-hidden rounded-[28px] border border-[#DCE8DF] bg-[#FFFFFF] shadow-[0_18px_48px_-24px_rgba(17,34,25,0.16)]"
+      className="mbg-if-root relative w-full overflow-hidden rounded-[28px] border border-[#DCE8DF] bg-white shadow-[0_22px_54px_-24px_rgba(17,34,25,0.16)]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      role="region"
+      aria-label="Alur integrasi Analisis Gizi MBG ke Google Calendar, WhatsApp OpenWA, Telegram, TKPI, USDA, Tavily, Open Food Facts, dan Supabase"
     >
-      {/* MBG Green Sage radial wash adopting Integration Flow layout without foreign orange colors */}
+      <style href="mbg-integration-flow" precedence="default">{`
+        @keyframes mbgIfDrift {
+          0%, 100% { transform: rotate(var(--rot)) translate3d(0, 0, 0); }
+          25% { transform: rotate(calc(var(--rot) + 12deg)) translate3d(48px, -36px, 0); }
+          50% { transform: rotate(var(--rot)) translate3d(72px, 18px, 0); }
+          75% { transform: rotate(calc(var(--rot) - 10deg)) translate3d(-24px, 34px, 0); }
+        }
+        @keyframes mbgIfBreathe {
+          0%, 100% { opacity: var(--o-lo); }
+          50% { opacity: var(--o-hi); }
+        }
+        @keyframes mbgIfSweepCore {
+          0% { transform: translateX(120px); opacity: 0; }
+          18% { opacity: 1; }
+          74% { opacity: 1; }
+          100% { transform: translateX(-160px); opacity: 0; }
+        }
+        @keyframes mbgIfSweepGlow {
+          0% { transform: translateX(120px); opacity: 0; filter: blur(4px); }
+          20% { opacity: 0.95; filter: blur(9px); }
+          72% { opacity: 0.95; filter: blur(9px); }
+          100% { transform: translateX(-160px); opacity: 0; filter: blur(4px); }
+        }
+        @keyframes mbgIfDashFlow {
+          from { stroke-dashoffset: 0; }
+          to { stroke-dashoffset: -24; }
+        }
+        .mbg-if-blob {
+          position: absolute;
+          border-radius: 9999px;
+          pointer-events: none;
+          will-change: transform, opacity;
+          animation:
+            mbgIfDrift var(--dur) ease-in-out var(--delay) infinite,
+            mbgIfBreathe calc(var(--dur) * 0.72) ease-in-out var(--delay) infinite;
+        }
+        .mbg-if-orbit-dash {
+          animation: mbgIfDashFlow 2.6s linear infinite;
+        }
+        .mbg-if-beam-core {
+          animation: mbgIfSweepCore 1.05s cubic-bezier(0.35, 0, 0.2, 1) both;
+        }
+        .mbg-if-beam-glow {
+          animation: mbgIfSweepGlow 1.05s cubic-bezier(0.35, 0, 0.2, 1) both;
+        }
+        .mbg-if-pill {
+          transition:
+            transform 900ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 900ms cubic-bezier(0.22, 1, 0.36, 1),
+            background-color 550ms ease,
+            border-color 550ms ease,
+            box-shadow 450ms ease;
+        }
+        .mbg-if-pill:hover {
+          box-shadow:
+            0 0 0 1px rgba(21, 128, 61, 0.24),
+            0 0 28px 6px rgba(255, 255, 255, 0.92),
+            0 14px 36px -8px rgba(21, 128, 61, 0.28) !important;
+        }
+        .mbg-if-hub {
+          transition: box-shadow 480ms ease, border-color 480ms ease, transform 380ms ease;
+        }
+        .mbg-if-hub:hover {
+          box-shadow:
+            0 0 0 1px rgba(21, 128, 61, 0.22),
+            0 0 34px 8px rgba(255, 255, 255, 0.95),
+            0 18px 42px -12px rgba(21, 128, 61, 0.28) !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .mbg-if-blob,
+          .mbg-if-orbit-dash,
+          .mbg-if-beam-core,
+          .mbg-if-beam-glow {
+            animation: none !important;
+          }
+          .mbg-if-pill {
+            transition: none !important;
+          }
+        }
+      `}</style>
+
+      {/* Drifting breathing emerald/mint background blobs (16s loop, MBG palette) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(62% 88% at 14% 48%, rgba(21,128,61,0.34) 0%, rgba(16,185,129,0.20) 34%, rgba(187,247,208,0.26) 62%, rgba(244,250,246,0.0) 100%)",
-        }}
+        className="mbg-if-blob -left-[12%] -top-[28%] w-[62%] h-[145%]"
+        style={
+          {
+            "--rot": "-18deg",
+            "--dur": "16s",
+            "--delay": "-3s",
+            "--o-lo": "0.78",
+            "--o-hi": "1",
+            background:
+              "radial-gradient(closest-side, rgba(21,128,61,0.44) 0%, rgba(16,185,129,0.26) 46%, rgba(187,247,208,0) 100%)",
+          } as React.CSSProperties
+        }
       />
+      <div
+        aria-hidden="true"
+        className="mbg-if-blob left-[22%] top-[8%] w-[56%] h-[120%]"
+        style={
+          {
+            "--rot": "14deg",
+            "--dur": "19s",
+            "--delay": "-7s",
+            "--o-lo": "0.52",
+            "--o-hi": "0.85",
+            background:
+              "radial-gradient(closest-side, rgba(52,211,153,0.34) 0%, rgba(134,239,172,0.18) 54%, rgba(238,246,240,0) 100%)",
+          } as React.CSSProperties
+        }
+      />
+      <div
+        aria-hidden="true"
+        className="mbg-if-blob right-[-8%] -top-[18%] w-[48%] h-[115%]"
+        style={
+          {
+            "--rot": "-12deg",
+            "--dur": "15s",
+            "--delay": "-2s",
+            "--o-lo": "0.42",
+            "--o-hi": "0.75",
+            background:
+              "radial-gradient(closest-side, rgba(167,243,208,0.48) 0%, rgba(244,250,246,0) 100%)",
+          } as React.CSSProperties
+        }
+      />
+
+      {/* Soft white bottom fade matching Integration Flow stage */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-white via-white/75 to-transparent z-20"
       />
 
-      {/* Layout Grid: Left core hub pill + Right curved dashed orbit rail */}
-      <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 items-center min-h-[340px] sm:min-h-[380px] px-5 sm:px-10 py-10 gap-8 md:gap-4">
-        {/* Left: Core MBG Data Hub Pill */}
-        <div className="md:col-span-5 flex justify-center md:justify-end md:pr-6">
-          <div className="inline-flex items-center gap-3.5 rounded-full bg-white/82 backdrop-blur-md border border-white/95 shadow-[0_10px_30px_-10px_rgba(17,34,25,0.16)] pl-6 pr-2.5 py-2.5 max-w-full">
-            <div className="text-right min-w-0">
+      {/* Main Choreography Stage */}
+      <div className="relative z-10 min-h-[370px] sm:min-h-[420px] grid grid-cols-1 md:grid-cols-12 items-center px-5 sm:px-10 py-10 gap-6 md:gap-0">
+        {/* Left: Core Hub Pill ("Analisis Gizi MBG") */}
+        <div className="md:col-span-5 relative flex justify-center md:justify-end md:pr-6">
+          {/* Receiving halo glow on hub when beam arrives */}
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-56 h-24 rounded-full blur-2xl transition-opacity duration-500 ${
+              isChargingIn ? "opacity-100" : "opacity-0"
+            }`}
+            style={{
+              background:
+                "radial-gradient(closest-side, rgba(255,255,255,0.95) 0%, rgba(134,239,172,0.55) 55%, rgba(21,128,61,0) 100%)",
+            }}
+          />
+
+          <div
+            className={`mbg-if-hub relative inline-flex items-center gap-3.5 rounded-full backdrop-blur-md pl-6 pr-2.5 py-2.5 border max-w-full ${
+              isChargingIn
+                ? "bg-white border-white shadow-[0_0_32px_6px_rgba(255,255,255,0.95),0_14px_34px_-10px_rgba(21,128,61,0.28)] scale-[1.015]"
+                : "bg-white/82 border-white/90 shadow-[0_12px_30px_-12px_rgba(17,34,25,0.16)]"
+            }`}
+          >
+            {/* Directional right-edge charge gradient inside hub */}
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute inset-0 rounded-full transition-opacity duration-500 ${
+                isChargingIn ? "opacity-100" : "opacity-0"
+              }`}
+              style={{
+                background:
+                  "linear-gradient(270deg, rgba(255,255,255,0.8) 0%, rgba(255,255,255,0) 70%)",
+              }}
+            />
+            <div className="relative z-10 text-right min-w-0">
               <p className="text-sm sm:text-[15px] font-semibold text-[#112219] leading-tight truncate">
                 Analisis Gizi MBG
               </p>
@@ -129,85 +305,162 @@ export function MbgIntegrationFlow() {
                 {activeItem.subtitle}
               </p>
             </div>
-            <span className="w-11 h-11 rounded-full bg-[#15803D] text-white flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(21,128,61,0.32)]">
+            <span className="relative z-10 w-11 h-11 rounded-full bg-[#15803D] text-white flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(21,128,61,0.34)]">
               <Leaf size={20} strokeWidth={2.2} aria-hidden="true" />
             </span>
           </div>
         </div>
 
-        {/* Right: Curved Dashed Arc + Vertical Cycling Integration Pills */}
-        <div className="md:col-span-7 relative h-[290px] sm:h-[320px] flex items-center justify-center md:justify-start md:pl-8">
-          {/* Dashed Arc SVG */}
+        {/* Center Horizontal Sweeping Light Beam Connector (Desktop) */}
+        <div
+          aria-hidden="true"
+          className="hidden md:block pointer-events-none absolute left-[38%] right-[40%] top-1/2 -translate-y-1/2 h-10 overflow-hidden z-[5]"
+        >
+          {/* Subtle resting guide line */}
+          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-[1.5px] bg-gradient-to-l from-white/70 via-white/35 to-white/10" />
+          {/* Luminous sweeping beam */}
+          {isSweeping && (
+            <>
+              <div
+                className="mbg-if-beam-glow absolute top-1/2 -translate-y-1/2 left-1/2 w-28 h-5 rounded-full"
+                style={{
+                  background:
+                    "linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(134,239,172,0.85) 50%, rgba(255,255,255,0.95) 85%, rgba(255,255,255,0) 100%)",
+                }}
+              />
+              <div
+                className="mbg-if-beam-core absolute top-1/2 -translate-y-1/2 left-1/2 w-24 h-[2.5px] rounded-full"
+                style={{
+                  background:
+                    "linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.95) 60%, #FFFFFF 90%, rgba(255,255,255,0) 100%)",
+                }}
+              />
+            </>
+          )}
+        </div>
+
+        {/* Right: True Circular Rotating Dashed Arc + Orbiting Integration Pills */}
+        <div className="md:col-span-7 relative h-[310px] sm:h-[340px] flex items-center justify-center md:justify-start">
+          {/* Dashed circular orbit arc matched to pill radius */}
           <svg
-            viewBox="0 0 180 340"
-            className="pointer-events-none absolute left-1/2 md:left-16 -translate-x-1/2 md:translate-x-0 top-1/2 -translate-y-1/2 h-[340px] w-[180px]"
+            viewBox="0 0 360 360"
+            className="pointer-events-none absolute left-1/2 md:left-[72px] -translate-x-1/2 md:translate-x-0 top-1/2 -translate-y-1/2 h-[420px] w-[420px] overflow-visible"
             aria-hidden="true"
           >
-            <path
-              d="M 110 -10 Q 12 170 110 350"
+            <circle
+              cx="320"
+              cy="180"
+              r={ARC_RADIUS}
               fill="none"
-              stroke="rgba(21, 128, 61, 0.32)"
+              stroke="rgba(255, 255, 255, 0.72)"
               strokeWidth="1.6"
               strokeDasharray="6 6"
+              className="mbg-if-orbit-dash"
             />
           </svg>
 
-          <div className="relative w-full h-full flex items-center justify-center md:justify-start">
-            {VISIBLE_SLOTS.map((slot) => {
-              const idx = (activeIdx + slot + total) % total;
-              const item = INTEGRATIONS[idx];
-              const isCenter = slot === 0;
-              const absSlot = Math.abs(slot);
+          {/* Orbit anchor centered at left of the circular arc */}
+          <div className="relative w-full h-full flex items-center justify-center md:justify-start md:pl-14">
+            {/* Stable key={item.id} so pills smoothly ROTATE along the arc (never unmount/teleport!) */}
+            {INTEGRATIONS.map((item, idx) => {
+              // Shortest signed circular distance in [-TOTAL/2, +TOTAL/2]
+              let delta = idx - activeIdx;
+              if (delta > TOTAL / 2) delta -= TOTAL;
+              if (delta < -TOTAL / 2) delta += TOTAL;
 
-              // Curve X offset follows the dashed quadratic arc visually
-              const translateY = slot * 78;
-              const translateX = absSlot === 0 ? 0 : absSlot === 1 ? 26 : 64;
-              const scale = isCenter ? 1 : absSlot === 1 ? 0.94 : 0.88;
-              const opacity = isCenter ? 1 : absSlot === 1 ? 0.56 : 0.22;
+              const absDelta = Math.abs(delta);
+              const isCenter = delta === 0;
+              const isVisible = absDelta <= 2.2;
+
+              // True polar arc coordinates around circle center at (+ARC_RADIUS, 0)
+              const rad = (delta * ANGLE_STEP_DEG * Math.PI) / 180;
+              const arcX = ARC_RADIUS * (1 - Math.cos(rad));
+              const arcY = ARC_RADIUS * Math.sin(rad);
+
+              const scale = isCenter ? 1 : absDelta === 1 ? 0.93 : 0.86;
+              const opacity = !isVisible ? 0 : isCenter ? 1 : absDelta === 1 ? 0.62 : 0.24;
 
               const IconComp = item.Icon;
 
               return (
                 <button
-                  key={`${item.id}-${slot}`}
+                  key={item.id}
                   type="button"
-                  onClick={() => setActiveIdx(idx)}
+                  onClick={() => {
+                    const diff = delta;
+                    if (diff !== 0) {
+                      setStepCount((s) => s + diff);
+                      setPhase("step");
+                    } else {
+                      setPhase("charge-out");
+                    }
+                  }}
                   aria-pressed={isCenter}
                   style={{
-                    transform: `translate3d(${translateX}px, ${translateY}px, 0) scale(${scale})`,
+                    transform: `translate3d(${arcX.toFixed(1)}px, ${arcY.toFixed(1)}px, 0) scale(${scale})`,
                     opacity,
-                    zIndex: 10 - absSlot,
+                    zIndex: 12 - Math.round(absDelta * 2),
+                    pointerEvents: isVisible ? "auto" : "none",
                   }}
-                  className={`absolute left-1/2 md:left-10 -translate-x-1/2 md:translate-x-0 inline-flex items-center gap-3 rounded-full pl-2.5 pr-6 py-2.5 border transition-all duration-500 ease-out text-left whitespace-nowrap cursor-pointer ${
+                  className={`mbg-if-pill absolute left-1/2 md:left-14 -translate-x-1/2 md:translate-x-0 inline-flex items-center gap-3 rounded-full pl-2.5 pr-6 py-2.5 border text-left whitespace-nowrap cursor-pointer ${
                     isCenter
-                      ? "bg-white border-white shadow-[0_14px_34px_-10px_rgba(21,128,61,0.22),0_0_0_1px_rgba(21,128,61,0.12)]"
-                      : "bg-white/75 border-white/70 backdrop-blur-sm hover:opacity-85"
+                      ? isChargingOut
+                        ? "bg-white border-white shadow-[0_0_32px_8px_rgba(255,255,255,0.92),0_14px_34px_-10px_rgba(21,128,61,0.28)]"
+                        : "bg-white border-white/95 shadow-[0_14px_32px_-12px_rgba(17,34,25,0.18),0_0_0_1px_rgba(21,128,61,0.10)]"
+                      : "bg-white/35 border-white/45 backdrop-blur-md shadow-[inset_0_0_0_1px_rgba(255,255,255,0.2)]"
                   }`}
                 >
-                  <span className="w-10 h-10 rounded-full bg-[#F4FAF6] border border-[#DCE8DF] flex items-center justify-center shrink-0">
+                  {/* Directional charge-out glow inside center pill */}
+                  {isCenter && (
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute inset-0 rounded-full transition-opacity duration-500 ${
+                        isChargingOut ? "opacity-100" : "opacity-0"
+                      }`}
+                      style={{
+                        background:
+                          "linear-gradient(90deg, rgba(134,239,172,0.32) 0%, rgba(255,255,255,0) 65%)",
+                      }}
+                    />
+                  )}
+
+                  <span
+                    className={`relative z-10 w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors duration-500 ${
+                      isCenter
+                        ? "bg-[#F4FAF6] border border-[#DCE8DF]"
+                        : "bg-white/30 border border-white/40"
+                    }`}
+                  >
                     {item.iconSrc ? (
                       <img
                         src={item.iconSrc}
                         alt={item.label}
-                        className="w-5 h-5 object-contain"
+                        className={`w-5 h-5 object-contain transition-all duration-500 ${
+                          isCenter ? "opacity-100 grayscale-0" : "opacity-75 brightness-0 invert"
+                        }`}
                       />
                     ) : IconComp ? (
                       <IconComp
                         size={18}
-                        style={{ color: item.accent ?? "#15803D" }}
+                        className="transition-colors duration-500"
+                        style={{ color: isCenter ? item.accent ?? "#15803D" : "#FFFFFF" }}
                         aria-hidden="true"
                       />
                     ) : null}
                   </span>
-                  <div className="min-w-0">
+                  <div className="relative z-10 min-w-0">
                     <p
-                      className={`text-xs sm:text-sm font-semibold leading-tight ${
-                        isCenter ? "text-[#112219]" : "text-[#47554B]"
+                      className={`text-xs sm:text-sm font-semibold leading-tight transition-colors duration-500 ${
+                        isCenter ? "text-[#112219]" : "text-white/90"
                       }`}
                     >
                       {item.label}
                     </p>
-                    <p className="text-[11px] text-[#5C6B60] mt-0.5 leading-tight">
+                    <p
+                      className={`text-[11px] mt-0.5 leading-tight transition-colors duration-500 ${
+                        isCenter ? "text-[#5C6B60]" : "text-white/65"
+                      }`}
+                    >
                       {item.subtitle}
                     </p>
                   </div>
@@ -216,23 +469,6 @@ export function MbgIntegrationFlow() {
             })}
           </div>
         </div>
-      </div>
-
-      {/* Subtle indicator dots to jump directly */}
-      <div className="relative z-30 flex items-center justify-center gap-1.5 pb-5">
-        {INTEGRATIONS.map((item, i) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setActiveIdx(i)}
-            aria-label={`Lihat integrasi ${item.label}`}
-            className={`h-1.5 rounded-full transition-all duration-300 ${
-              i === activeIdx
-                ? "w-5 bg-[#15803D]"
-                : "w-1.5 bg-[#15803D]/25 hover:bg-[#15803D]/50"
-            }`}
-          />
-        ))}
       </div>
     </div>
   );
