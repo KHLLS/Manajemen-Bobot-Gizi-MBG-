@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Scale, Trash2, TrendingDown, TrendingUp } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
+import { WeightForecastChart } from "@/components/WeightForecastChart";
 import { Tooltip } from "@/components/ui/tooltip";
 import { BenchoRadioGroup, RadioOption } from "@/components/bencho/radio-group/BenchoRadioGroup";
 import { LabelInput } from "@/components/bencho/label-input/LabelInput";
@@ -462,267 +463,19 @@ export default function WeightProgressPage() {
 
         {/* Chart + Controls */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-8 glass-card rounded-[24px] p-6 space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-start justify-between gap-2 w-full">
-                <div>
-                  <h2 className="font-editorial text-2xl text-[#112219]">
-                    Kurva Bobot &amp; Forecast 12 Minggu
-                  </h2>
-                  <p className="text-xs text-[#5C6B60]">
-                    Titik timbangan aktual, rata-rata 7 hari, dan proyeksi hingga 12 minggu ke depan.
-                  </p>
-                </div>
-                <InfoBadge
-                  label="Cara Baca Grafik Forecast"
-                  text="Titik hijau = berat aktual, garis zaitun = rata-rata 7 hari agar fluktuasi air harian tidak bias, garis oranye putus-putus = proyeksi +4/+8/+12 minggu dari laju forecast."
-                />
-              </div>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-[#47554B]">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-full bg-[#15803D] inline-block" /> Aktual
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-0.5 bg-[#4D7C0F] inline-block" /> Avg 7 Hari
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="w-4 h-0.5 border-t-2 border-dashed border-[#D97706] inline-block" /> Forecast
-                </span>
-              </div>
-            </div>
+          <div className="lg:col-span-8 space-y-4">
+            <WeightForecastChart
+              title="Kurva Bobot & Forecast 12 Minggu"
+              actualPts={chartData.actualPts}
+              forecastPts={chartData.forecastPts}
+              targetWeightKg={targetWeightKg}
+              currentWeightKg={forecast.currentWeightKg}
+              weeklyRateKg={forecast.weeklyRateKg}
+              rangeDays={rangeDays}
+              onRangeChange={setRangeDays}
+            />
 
-            <div className="w-full overflow-x-auto glass-well rounded-2xl p-3">
-              <div className="relative min-w-[460px]">
-                <svg
-                  viewBox={`0 0 ${chartData.W} ${chartData.H}`}
-                  className="w-full h-auto select-none"
-                  role="img"
-                  aria-label="Grafik tren dan forecast berat badan"
-                  onMouseLeave={() => setHoveredPt(null)}
-                >
-                {[0, 1, 2, 3, 4].map((g) => {
-                  const wVal = chartData.minW + ((chartData.maxW - chartData.minW) * g) / 4;
-                  const y = chartData.yOf(wVal);
-                  return (
-                    <g key={g}>
-                      <line
-                        x1={chartData.padL}
-                        y1={y}
-                        x2={chartData.W - chartData.padR}
-                        y2={y}
-                        stroke="#E2EAE3"
-                        strokeWidth={1}
-                      />
-                      <text
-                        x={chartData.padL - 8}
-                        y={y + 4}
-                        textAnchor="end"
-                        fill="#5C6B60"
-                        fontSize={12}
-                      >
-                        {wVal.toFixed(0)}
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {/* Target line */}
-                <line
-                  x1={chartData.padL}
-                  y1={chartData.yOf(targetWeightKg)}
-                  x2={chartData.W - chartData.padR}
-                  y2={chartData.yOf(targetWeightKg)}
-                  stroke="#16A34A"
-                  strokeWidth={1.5}
-                  strokeDasharray="3 4"
-                />
-                <text
-                  x={chartData.W - chartData.padR}
-                  y={chartData.yOf(targetWeightKg) - 5}
-                  textAnchor="end"
-                  fill="#15803D"
-                  fontSize={12}
-                >
-                  Target {targetWeightKg.toFixed(1)} kg
-                </text>
-
-                {/* Actual path */}
-                <path
-                  d={chartData.actualPts
-                    .map((p, i) => `${i === 0 ? "M" : "L"}${chartData.xOf(i)},${chartData.yOf(p.weight)}`)
-                    .join(" ")}
-                  fill="none"
-                  stroke="#15803D"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                />
-
-                {/* 7-day moving average path */}
-                <path
-                  d={chartData.actualPts
-                    .map((p, i) => `${i === 0 ? "M" : "L"}${chartData.xOf(i)},${chartData.yOf(p.ma)}`)
-                    .join(" ")}
-                  fill="none"
-                  stroke="#4D7C0F"
-                  strokeWidth={2}
-                  opacity={0.85}
-                />
-
-                {/* Forecast dashed path */}
-                <path
-                  d={chartData.forecastPts
-                    .map(
-                      (p, j) =>
-                        `${j === 0 ? "M" : "L"}${chartData.xOf(chartData.actualPts.length - 1 + j)},${chartData.yOf(p.weight)}`
-                    )
-                    .join(" ")}
-                  fill="none"
-                  stroke="#D97706"
-                  strokeWidth={2.5}
-                  strokeDasharray="6 5"
-                />
-
-                {/* Hover crosshair */}
-                {hoveredPt && (
-                  <line
-                    x1={hoveredPt.x}
-                    y1={14}
-                    x2={hoveredPt.x}
-                    y2={chartData.H - 30}
-                    stroke={hoveredPt.kind === "actual" ? "#15803D" : "#D97706"}
-                    strokeWidth={1.2}
-                    strokeDasharray="3 3"
-                    opacity={0.45}
-                  />
-                )}
-
-                {chartData.actualPts.map((p, i) => {
-                  const cx = chartData.xOf(i);
-                  const cy = chartData.yOf(p.weight);
-                  const isActive = hoveredPt?.kind === "actual" && hoveredPt.x === cx && hoveredPt.y === cy;
-                  const showHover = () =>
-                    setHoveredPt({
-                      x: cx,
-                      y: cy,
-                      title: "Berat Aktual",
-                      dateLabel: p.label,
-                      weightKg: p.weight,
-                      maKg: p.ma,
-                      kind: "actual",
-                    });
-                  return (
-                    <g key={`act-${i}`}>
-                      {isActive && <circle cx={cx} cy={cy} r={9} fill="#15803D" opacity={0.18} />}
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={isActive ? 5.5 : 4.5}
-                        fill="#15803D"
-                        stroke="#FFFFFF"
-                        strokeWidth={1.5}
-                      />
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={16}
-                        fill="transparent"
-                        className="cursor-pointer"
-                        onMouseEnter={showHover}
-                        onClick={showHover}
-                      />
-                      {(i === 0 || i === chartData.actualPts.length - 1) && (
-                        <text
-                          x={cx}
-                          y={chartData.H - 8}
-                          textAnchor="middle"
-                          fill="#5C6B60"
-                          fontSize={12}
-                        >
-                          {p.label}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-
-                {chartData.forecastPts.slice(1).map((p, j) => {
-                  const idx = chartData.actualPts.length + j;
-                  const cx = chartData.xOf(idx);
-                  const cy = chartData.yOf(p.weight);
-                  const isActive = hoveredPt?.kind === "forecast" && hoveredPt.x === cx && hoveredPt.y === cy;
-                  const showHover = () =>
-                    setHoveredPt({
-                      x: cx,
-                      y: cy,
-                      title: `Forecast ${p.label.replace("Mg", "Minggu")}`,
-                      dateLabel: p.dateLabel,
-                      weightKg: p.weight,
-                      kind: "forecast",
-                    });
-                  return (
-                    <g key={`fc-${p.label}`}>
-                      {isActive && <circle cx={cx} cy={cy} r={9} fill="#D97706" opacity={0.2} />}
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={isActive ? 5.5 : 4.5}
-                        fill="#D97706"
-                        stroke="#FFFFFF"
-                        strokeWidth={1.5}
-                      />
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={16}
-                        fill="transparent"
-                        className="cursor-pointer"
-                        onMouseEnter={showHover}
-                        onClick={showHover}
-                      />
-                      <text
-                        x={cx}
-                        y={chartData.H - 8}
-                        textAnchor="middle"
-                        fill="#5C6B60"
-                        fontSize={12}
-                      >
-                        {p.label}
-                      </text>
-                    </g>
-                  );
-                })}
-                </svg>
-
-                {hoveredPt && (() => {
-                  const showBelow = hoveredPt.y / chartData.H < 0.42;
-                  return (
-                    <div
-                      role="status"
-                      style={{
-                        left: `${Math.min(82, Math.max(18, (hoveredPt.x / chartData.W) * 100))}%`,
-                        top: `${(hoveredPt.y / chartData.H) * 100}%`,
-                      }}
-                      className={`pointer-events-none absolute -translate-x-1/2 z-20 rounded-xl bg-[#112219] text-white px-3 py-2 shadow-lg border border-white/10 text-[11px] whitespace-nowrap ${
-                        showBelow ? "translate-y-3" : "-translate-y-[calc(100%+10px)]"
-                      }`}
-                    >
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-white/70">
-                        {hoveredPt.title} · {hoveredPt.dateLabel}
-                      </p>
-                      <p className="text-sm font-bold tabular-nums mt-0.5">
-                        {hoveredPt.weightKg.toFixed(1)} kg
-                      </p>
-                      {hoveredPt.maKg !== undefined && (
-                        <p className="text-[10px] text-[#86EFAC] tabular-nums">
-                          Avg 7 Hari: {hoveredPt.maKg.toFixed(1)} kg
-                        </p>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-            </div>
-
+            <div className="glass-card rounded-[24px] p-4 sm:p-5 space-y-4">
             {profile.goal === "maintain" ? (
               <div className="glass-well rounded-2xl p-4 text-xs text-[#5C6B60]">
                 Mode <strong className="text-[#112219]">Maintenance</strong> menjaga berat badan stabil
@@ -804,6 +557,7 @@ export default function WeightProgressPage() {
                   {forecast.projected12wKg.toFixed(1)} kg
                 </p>
               </div>
+            </div>
             </div>
           </div>
 
