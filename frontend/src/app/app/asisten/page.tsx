@@ -3,24 +3,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
+  ArrowUp,
   BookmarkCheck,
   CalendarClock,
+  Camera,
   Check,
   Database,
-  ImagePlus,
+  Globe,
   PanelRight,
   Plus,
   Search,
-  Send,
+  Sparkles,
   Trash2,
   Utensils,
   X,
 } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
-import { GreenEyeTracker } from "@/components/GreenEyeTracker";
+import { LagoonGradient } from "@/components/LagoonGradient";
+import { ICONS } from "@/components/MbgStackDiagram";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { FrostCloud } from "@/components/ui/frost-cloud";
 import { MessageActions } from "@/components/ui/message-actions";
+import { TextReveal } from "@/components/ui/text-reveal";
 import { ThinkingLoader } from "@/components/ui/thinking-loader";
 import { ToolCallCard, type ToolCallStatus } from "@/components/ui/tool-call-card";
 import {
@@ -892,7 +897,9 @@ export default function AppAsistenPage() {
       >
         <div className="flex items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2 min-w-0">
-            <GreenEyeTracker size={26} />
+            <div className="w-8 h-8 shrink-0 flex items-center justify-center">
+              <FrostCloud background={false} color="green" className="w-8 h-8" />
+            </div>
             <span className="text-sm font-semibold text-[#112219] truncate">
               Asisten MBG
             </span>
@@ -991,254 +998,361 @@ export default function AppAsistenPage() {
       </aside>
 
       <main className="flex-1 min-w-0 h-[calc(100vh-3.5rem)] lg:h-screen flex flex-col lg:flex-row overflow-hidden">
-        <section className="flex flex-col flex-1 min-w-0 h-full px-4 sm:px-8 pt-4 pb-4 bg-[#F9FCFA]">
-          {/* Chat Messages OR AI Chat / Start (assistant-home) View */}
-          <div className="flex-1 min-h-0 overflow-y-auto py-2 space-y-4 pr-1">
-            {isStartState ? (
-              <div className="h-full min-h-[280px] flex flex-col items-center justify-center max-w-2xl mx-auto px-2 py-2 text-center space-y-5">
-                <div className="flex flex-col items-center space-y-2.5">
-                  <GreenEyeTracker size={56} showOnlineDot />
-                  <h1 className="font-editorial text-2xl sm:text-3xl text-[#112219] leading-tight">
-                    Halo, {profile.name || "Pengguna MBG"}!
-                  </h1>
-                  <p className="text-xs sm:text-sm text-[#47554B] max-w-md mx-auto leading-relaxed">
-                    Ceritakan menu makan Anda, unggah foto piring, atau minta jadwal pengingat. Langkah alat &amp; log gizi langsung tampil di panel Proses Run.
-                  </p>
+        <section className="relative flex flex-col flex-1 min-w-0 h-full overflow-hidden">
+          {/* Soft Pastel Green-Sage Lagoon Gradient Backdrop */}
+          <LagoonGradient />
+
+          {/* Hidden shared file input for food photo uploads */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={(e) => handleSelectImageFile(e.target.files?.[0] ?? null)}
+            className="hidden"
+          />
+
+          {isStartState ? (
+            /* AI Chat / Start (Centered FrostCloud + TextReveal + Image 2 Composer + 2 Quiet Action Rows) */
+            <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 sm:px-8 py-6 overflow-y-auto">
+              <div className="w-full max-w-[680px] flex flex-col items-center gap-5">
+                <div className="flex flex-col items-center text-center gap-1.5">
+                  <div className="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center -mb-1">
+                    <FrostCloud background={false} color="green" className="w-full h-full" />
+                  </div>
+                  <TextReveal
+                    as="h1"
+                    text={`Halo, ${profile.name || "Pengguna MBG"}!`}
+                    by="word"
+                    stagger={55}
+                    duration={650}
+                    className="font-editorial text-3xl sm:text-4xl text-[#112219] leading-tight tracking-[-0.02em]"
+                  />
+                  <TextReveal
+                    as="p"
+                    text="Tanyakan gizi, catat menu makan, atau unggah foto piring Anda."
+                    by="word"
+                    delay={180}
+                    stagger={28}
+                    duration={550}
+                    className="text-xs sm:text-sm text-[#47554B]"
+                  />
                 </div>
 
-                {/* Connected Tools Strip */}
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
-                  {["TKPI Kemenkes", "USDA", "Tavily Search", "Google Calendar", "OpenWA", "Telegram"].map((tool) => (
-                    <Badge key={tool} tone="neutral" size="sm" dot>
-                      {tool}
-                    </Badge>
-                  ))}
-                </div>
-
-                {/* 4 Starter Action Cards */}
-                <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
-                  {START_PROMPTS.map((item) => {
-                    const Icon = item.icon;
-                    return (
+                {/* Image 2 Style Elevated Composer Card */}
+                <div className="w-full rounded-[24px] bg-white/95 backdrop-blur-md border border-[#DCE8DF] shadow-[0_14px_40px_-18px_rgba(17,34,25,0.16)] overflow-hidden">
+                  {attachedImage && (
+                    <div className="px-4 pt-3 flex items-center gap-2.5">
+                      <img
+                        src={attachedImage.previewUrl}
+                        alt="Pratinjau foto makanan"
+                        className="w-10 h-10 rounded-lg object-cover border border-[#DCE8DF] shrink-0"
+                      />
+                      <span className="text-xs font-medium text-[#112219] truncate flex-1">
+                        {attachedImage.name}
+                      </span>
                       <button
-                        key={item.title}
                         type="button"
-                        onClick={() => handleSendAssistant(item.prompt)}
-                        className="group p-3.5 rounded-2xl bg-white hover:bg-white border border-[#DCE8DF] hover:border-[#15803D]/55 shadow-[0_1px_2px_rgba(17,34,25,0.03)] hover:shadow-[0_10px_24px_-14px_rgba(21,128,61,0.22)] transition-all text-left flex items-start gap-3"
+                        onClick={() => {
+                          setAttachedImage(null);
+                          if (fileInputRef.current) fileInputRef.current.value = "";
+                        }}
+                        aria-label="Hapus lampiran foto"
+                        className="p-1 rounded-lg text-[#5C6B60] hover:text-[#B91C1C]"
                       >
-                        <span className="w-9 h-9 rounded-xl bg-[#EEF6F0] group-hover:bg-[#15803D] text-[#15803D] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
-                          <Icon size={16} aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs sm:text-sm font-semibold text-[#112219] leading-snug">
-                            {item.title}
-                          </p>
-                          <p className="text-[11px] text-[#5C6B60] mt-0.5 leading-snug">
-                            {item.desc}
-                          </p>
-                        </div>
+                        <X size={14} />
                       </button>
-                    );
-                  })}
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSendAssistant(chatInput);
+                    }}
+                    className="p-4 pb-3 space-y-3"
+                  >
+                    <textarea
+                      rows={2}
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSendAssistant(chatInput);
+                        }
+                      }}
+                      placeholder="Ceritakan menu makan Anda, atau tanyakan sisa kalori..."
+                      aria-label="Kirim pesan ke asisten MBG"
+                      className="w-full resize-none bg-transparent text-sm text-[#112219] placeholder:text-[#8A998E] focus:outline-none leading-relaxed"
+                    />
+
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={sending}
+                          onClick={() => fileInputRef.current?.click()}
+                          title="Unggah foto makanan"
+                          aria-label="Unggah foto makanan"
+                          className="w-8 h-8 rounded-full text-[#5C6B60] hover:text-[#15803D] hover:bg-[#EEF6F0] flex items-center justify-center transition-colors"
+                        >
+                          <Plus size={18} />
+                        </button>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs text-[#5C6B60]">
+                          <Sparkles size={13} className="text-[#15803D]" />
+                          <span>Memori Aktif</span>
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-medium text-[#47554B] px-2">
+                          Auto
+                        </span>
+                        <button
+                          type="submit"
+                          disabled={sending || (!chatInput.trim() && !attachedImage)}
+                          aria-label="Kirim pertanyaan"
+                          className="w-9 h-9 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white flex items-center justify-center disabled:bg-[#E4ECE6] disabled:text-[#8A998E] transition-colors"
+                        >
+                          <ArrowUp size={16} strokeWidth={2.2} />
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+
+                  {/* Soft bottom tray matching Image 2 */}
+                  <div className="px-4 py-2.5 bg-[#F4FAF6] border-t border-[#E4EEE7] flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C6B60]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Database size={13} className="text-[#15803D]" />
+                      <span>Sumber: TKPI &amp; USDA</span>
+                    </span>
+                    <div className="inline-flex items-center gap-2.5">
+                      <span>Terhubung</span>
+                      <div className="inline-flex items-center gap-1.5">
+                        <img src={ICONS.calendar} alt="Google Calendar" title="Google Calendar" className="w-4 h-4 object-contain" />
+                        <img src={ICONS.whatsapp} alt="WhatsApp OpenWA" title="WhatsApp OpenWA" className="w-4 h-4 object-contain" />
+                        <img src={ICONS.telegram} alt="Telegram Bot" title="Telegram Bot" className="w-4 h-4 object-contain" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Two quiet centered quick-action rows (matching Image 2) */}
+                <div className="flex flex-col items-center gap-2 text-xs text-[#47554B]">
+                  <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+                    {[
+                      { icon: Utensils, label: "Catat makan siang", prompt: START_PROMPTS[0].prompt },
+                      { icon: Search, label: "Cek sisa kalori", prompt: START_PROMPTS[1].prompt },
+                      { icon: Database, label: "Alternatif nasi", prompt: START_PROMPTS[2].prompt },
+                      { icon: CalendarClock, label: "Pengingat makan", prompt: START_PROMPTS[3].prompt },
+                    ].map((act) => {
+                      const Icon = act.icon;
+                      return (
+                        <button
+                          key={act.label}
+                          type="button"
+                          onClick={() => handleSendAssistant(act.prompt)}
+                          className="inline-flex items-center gap-1.5 hover:text-[#15803D] transition-colors"
+                        >
+                          <Icon size={14} className="text-[#5C6B60]" aria-hidden="true" />
+                          <span>{act.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+                    {[
+                      { icon: Camera, label: "Analisis foto", onClick: () => fileInputRef.current?.click() },
+                      { icon: Globe, label: "Riset Tavily", onClick: () => handleSendAssistant("Carikan info gizi terbaru tentang chia seed dan oat") },
+                      { icon: Sparkles, label: "Ringkasan Telegram", onClick: () => handleSendAssistant("Kirim ringkasan gizi hari ini ke Telegram") },
+                    ].map((act) => {
+                      const Icon = act.icon;
+                      return (
+                        <button
+                          key={act.label}
+                          type="button"
+                          onClick={act.onClick}
+                          className="inline-flex items-center gap-1.5 hover:text-[#15803D] transition-colors"
+                        >
+                          <Icon size={14} className="text-[#5C6B60]" aria-hidden="true" />
+                          <span>{act.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
-            ) : (
-              messages.map((m) => {
-                const isAssistant = m.role === "assistant";
-                return (
-                  <div
-                    key={m.id}
-                    className={`flex items-start gap-2.5 max-w-4xl mx-auto w-full ${
-                      isAssistant ? "justify-start pr-2 sm:pr-10" : "justify-end pl-6 sm:pl-16"
-                    }`}
-                  >
-                    {isAssistant && (
-                      <GreenEyeTracker size={32} className="mt-0.5" />
-                    )}
-
-                    <div className={`min-w-0 max-w-full ${isAssistant ? "flex-1" : ""}`}>
-                      {/* Inline collapsible ToolCallCards (AI Chat / Agent Run style) */}
-                      {isAssistant && m.toolRuns && m.toolRuns.length > 0 && (
-                        <div className="mb-2 space-y-1.5">
-                          {m.toolRuns.map((run) => (
-                            <ToolCallCard
-                              key={run.id}
-                              name={run.toolName}
-                              summary={run.summary}
-                              status={run.status}
-                              startedAt={run.startedAt}
-                              duration={run.duration}
-                              result={run.result}
-                            />
-                          ))}
+            </div>
+          ) : (
+            /* Active Conversation Thread + Bottom Image 2 Style Composer */
+            <>
+              <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 py-5 space-y-4">
+                {messages.map((m) => {
+                  const isAssistant = m.role === "assistant";
+                  return (
+                    <div
+                      key={m.id}
+                      className={`flex items-start gap-2.5 max-w-4xl mx-auto w-full ${
+                        isAssistant ? "justify-start pr-2 sm:pr-10" : "justify-end pl-6 sm:pl-16"
+                      }`}
+                    >
+                      {isAssistant && (
+                        <div className="w-9 h-9 shrink-0 mt-0.5 flex items-center justify-center">
+                          <FrostCloud background={false} color="green" className="w-9 h-9" />
                         </div>
                       )}
 
-                      <div
-                        className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
-                          isAssistant
-                            ? "bg-[#F3F7F4] text-[#112219] border border-[#DCE8DF]"
-                            : "bg-[#112219] text-white"
-                        }`}
-                      >
-                        {isAssistant && !m.text && m.progress ? (
-                          <ChatProgressBlock progress={m.progress} />
-                        ) : (
-                          <>
-                            {isAssistant && m.completedSteps && m.completedSteps.length > 0 && (
-                              <div className="mb-2 pb-2 border-b border-[#DCE8DF] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5C6B60]">
-                                {m.completedSteps.map((step) => (
-                                  <span key={step} className="inline-flex items-center gap-1">
-                                    <Check className="size-3 text-[#15803D] shrink-0" />
-                                    <span>{step}</span>
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                            {m.imagePreviewUrl && (
-                              <img
-                                src={m.imagePreviewUrl}
-                                alt="Foto makanan yang dikirim"
-                                className="mb-2 max-h-48 w-auto rounded-xl object-cover border border-white/20"
+                      <div className={`min-w-0 max-w-full ${isAssistant ? "flex-1" : ""}`}>
+                        {isAssistant && m.toolRuns && m.toolRuns.length > 0 && (
+                          <div className="mb-2 space-y-1.5">
+                            {m.toolRuns.map((run) => (
+                              <ToolCallCard
+                                key={run.id}
+                                name={run.toolName}
+                                summary={run.summary}
+                                status={run.status}
+                                startedAt={run.startedAt}
+                                duration={run.duration}
+                                result={run.result}
                               />
-                            )}
-                            <p className="whitespace-pre-line">
-                              {m.text || (sending ? "..." : "")}
-                              {m.streaming && m.text && (
-                                <span
-                                  className="inline-block w-1.5 h-4 align-middle bg-[#15803D] animate-pulse ml-0.5 rounded-[2px] motion-reduce:animate-none"
-                                  aria-hidden="true"
+                            ))}
+                          </div>
+                        )}
+
+                        <div
+                          className={`p-3.5 sm:p-4 rounded-2xl text-xs sm:text-sm leading-relaxed ${
+                            isAssistant
+                              ? "bg-white/90 backdrop-blur-sm text-[#112219] border border-[#DCE8DF] shadow-[0_2px_10px_-6px_rgba(17,34,25,0.08)]"
+                              : "bg-[#112219] text-white"
+                          }`}
+                        >
+                          {isAssistant && !m.text && m.progress ? (
+                            <ChatProgressBlock progress={m.progress} />
+                          ) : (
+                            <>
+                              {isAssistant && m.completedSteps && m.completedSteps.length > 0 && (
+                                <div className="mb-2 pb-2 border-b border-[#DCE8DF] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5C6B60]">
+                                  {m.completedSteps.map((step) => (
+                                    <span key={step} className="inline-flex items-center gap-1">
+                                      <Check className="size-3 text-[#15803D] shrink-0" />
+                                      <span>{step}</span>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              {m.imagePreviewUrl && (
+                                <img
+                                  src={m.imagePreviewUrl}
+                                  alt="Foto makanan yang dikirim"
+                                  className="mb-2 max-h-48 w-auto rounded-xl object-cover border border-white/20"
                                 />
                               )}
-                            </p>
-                          </>
-                        )}
-                        {m.memorySavedNote && (
-                          <div className="mt-2">
-                            <Badge tone="success" size="sm" icon={<BookmarkCheck size={12} />}>
-                              {m.memorySavedNote}
-                            </Badge>
+                              <p className="whitespace-pre-line">
+                                {m.text || (sending ? "..." : "")}
+                                {m.streaming && m.text && (
+                                  <span
+                                    className="inline-block w-1.5 h-4 align-middle bg-[#15803D] animate-pulse ml-0.5 rounded-[2px] motion-reduce:animate-none"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </p>
+                            </>
+                          )}
+                          {m.memorySavedNote && (
+                            <div className="mt-2">
+                              <Badge tone="success" size="sm" icon={<BookmarkCheck size={12} />}>
+                                {m.memorySavedNote}
+                              </Badge>
+                            </div>
+                          )}
+                        </div>
+
+                        {isAssistant && m.text && !m.streaming && m.id !== "m1" && (
+                          <div className="mt-1 pl-1">
+                            <MessageActions text={m.text} actions={["copy", "feedback"]} />
                           </div>
                         )}
                       </div>
 
-                      {isAssistant && m.text && !m.streaming && m.id !== "m1" && (
-                        <div className="mt-1 pl-1">
-                          <MessageActions
-                            text={m.text}
-                            actions={["copy", "feedback"]}
-                          />
+                      {!isAssistant && (
+                        <div className="shrink-0 mt-0.5">
+                          <Avatar name={profile.name || "Pengguna"} size={32} />
                         </div>
                       )}
                     </div>
-
-                    {!isAssistant && (
-                      <div className="shrink-0 mt-0.5">
-                        <Avatar name={profile.name || "Pengguna"} size={32} />
-                      </div>
-                    )}
-                  </div>
-                );
-              })
-            )}
-            <div ref={scrollEndRef} />
-          </div>
-
-          {/* Quick Prompt Chips + Input */}
-          <div className="shrink-0 pt-3 border-t border-[#E2EAE3]/70 space-y-3">
-            <div className="flex flex-wrap gap-2">
-              {[
-                "Menu malam tinggi protein",
-                "Alternatif pengganti nasi",
-                "Saya suka ikan bakar, kurang suka pedas",
-                "Kirim ringkasan ke Telegram",
-              ].map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => handleSendAssistant(chip)}
-                  className="min-h-[34px] px-3.5 rounded-full bg-[#FAFCFA] border border-[#E2EAE3] text-xs font-medium text-[#47554B] hover:border-[#15803D] hover:text-[#112219] transition-colors"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
-
-            {attachedImage && (
-              <div className="flex items-center gap-2.5 p-2 rounded-xl bg-[#F3F7F4] border border-[#DCE8DF]">
-                <img
-                  src={attachedImage.previewUrl}
-                  alt="Pratinjau foto makanan"
-                  className="w-11 h-11 rounded-lg object-cover border border-[#DCE8DF] shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-[#112219] truncate">
-                    {attachedImage.name}
-                  </p>
-                  <p className="text-[11px] text-[#5C6B60]">
-                    Foto siap dianalisis dan dicatat otomatis ke log makanan
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAttachedImage(null);
-                    if (fileInputRef.current) fileInputRef.current.value = "";
-                  }}
-                  aria-label="Hapus lampiran foto"
-                  className="p-1.5 rounded-lg text-[#5C6B60] hover:text-[#B91C1C] hover:bg-white transition-colors"
-                >
-                  <X size={15} />
-                </button>
+                  );
+                })}
+                <div ref={scrollEndRef} />
               </div>
-            )}
 
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleSendAssistant(chatInput);
-              }}
-              className="flex gap-2"
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={(e) => handleSelectImageFile(e.target.files?.[0] ?? null)}
-                className="hidden"
-              />
-              <button
-                type="button"
-                disabled={sending}
-                onClick={() => fileInputRef.current?.click()}
-                title="Unggah foto makanan untuk dianalisis dan dicatat otomatis"
-                aria-label="Unggah foto makanan"
-                className="min-h-[46px] px-3.5 rounded-xl border border-[#DCE8DF] bg-[#FAFCFA] text-[#15803D] flex items-center justify-center hover:border-[#15803D] hover:bg-[#EBF2EC] disabled:opacity-60 transition-colors"
-              >
-                <ImagePlus size={18} />
-              </button>
-              <input
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder={
-                  attachedImage
-                    ? "Tambah catatan foto (opsional, mis. makan siang)..."
-                    : "Ceritakan selera, kebiasaan makan, atau kirim foto makanan..."
-                }
-                aria-label="Kirim pesan ke asisten MBG"
-                className="flex-1 min-h-[46px] px-4 rounded-xl border border-[#15803D]/60 bg-[#FAFCFA] text-sm focus:outline-none focus:border-[#15803D]"
-              />
-              <button
-                type="submit"
-                disabled={sending || (!chatInput.trim() && !attachedImage)}
-                aria-label="Kirim pertanyaan"
-                className="min-h-[46px] px-5 rounded-xl bg-[#15803D] text-white flex items-center justify-center hover:bg-[#166534] disabled:opacity-60 transition-colors"
-              >
-                <Send size={16} />
-              </button>
-            </form>
-          </div>
+              <div className="relative z-10 shrink-0 px-4 sm:px-8 pb-4 pt-2">
+                <div className="max-w-4xl mx-auto rounded-[22px] bg-white/95 backdrop-blur-md border border-[#DCE8DF] shadow-[0_10px_30px_-16px_rgba(17,34,25,0.14)] overflow-hidden">
+                  {attachedImage && (
+                    <div className="px-4 pt-3 flex items-center gap-2.5">
+                      <img
+                        src={attachedImage.previewUrl}
+                        alt="Pratinjau foto makanan"
+                        className="w-10 h-10 rounded-lg object-cover border border-[#DCE8DF] shrink-0"
+                      />
+                      <span className="text-xs font-medium text-[#112219] truncate flex-1">
+                        {attachedImage.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAttachedImage(null);
+                          if (fileInputRef.current) fileInputRef.current.value = "";
+                        }}
+                        aria-label="Hapus lampiran foto"
+                        className="p-1 rounded-lg text-[#5C6B60] hover:text-[#B91C1C]"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  )}
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSendAssistant(chatInput);
+                    }}
+                    className="px-3.5 py-2.5 flex items-center gap-2"
+                  >
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={() => fileInputRef.current?.click()}
+                      title="Unggah foto makanan"
+                      aria-label="Unggah foto makanan"
+                      className="w-9 h-9 rounded-full text-[#5C6B60] hover:text-[#15803D] hover:bg-[#EEF6F0] flex items-center justify-center shrink-0 transition-colors"
+                    >
+                      <Plus size={18} />
+                    </button>
+                    <input
+                      type="text"
+                      value={chatInput}
+                      onChange={(e) => setChatInput(e.target.value)}
+                      placeholder={
+                        attachedImage
+                          ? "Tambah catatan foto (opsional, mis. makan siang)..."
+                          : "Balas pesan atau kirim foto makanan..."
+                      }
+                      aria-label="Kirim pesan ke asisten MBG"
+                      className="flex-1 min-h-[38px] bg-transparent text-sm text-[#112219] placeholder:text-[#8A998E] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={sending || (!chatInput.trim() && !attachedImage)}
+                      aria-label="Kirim pertanyaan"
+                      className="w-9 h-9 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white flex items-center justify-center shrink-0 disabled:bg-[#E4ECE6] disabled:text-[#8A998E] transition-colors"
+                    >
+                      <ArrowUp size={16} strokeWidth={2.2} />
+                    </button>
+                  </form>
+                </div>
+              </div>
+            </>
+          )}
         </section>
 
         {/* Right Side Panel: AI Chat / Agent Run & Progress (flat full-height, no rounded outer card) */}
