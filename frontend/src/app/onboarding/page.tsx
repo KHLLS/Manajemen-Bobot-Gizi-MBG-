@@ -457,69 +457,6 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              {/* Generate Rekomendasi Action after Step 1-2 */}
-              <div className="pt-4 border-t border-[#E2EAE3] space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-[#112219]">
-                      Rekomendasi Otomatis (Dari Poin 1 & 2)
-                    </p>
-                    <p className="text-xs text-[#5C6B60]">
-                      {staleRec
-                        ? "Data tubuh baru saja diubah. Perbarui rekomendasi agar tetap sesuai."
-                        : "Hitung IMT dan saran tujuan diet sebelum memilih aktivitas di bawah."}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleGenerateRecommendation}
-                    disabled={generating}
-                    className="min-h-[44px] px-5 rounded-xl bg-[#112219] text-white text-xs font-semibold hover:bg-[#1C3729] transition-colors inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-60"
-                  >
-                    <RefreshCw size={14} className={generating ? "animate-spin" : ""} />
-                    <span>
-                      {generating
-                        ? "Menghitung..."
-                        : recommendation
-                          ? "Generate Ulang Rekomendasi"
-                          : "Generate Rekomendasi"}
-                    </span>
-                  </button>
-                </div>
-
-                {recommendation && (
-                  <div className="p-4 sm:p-5 rounded-2xl glass-well border border-[#15803D]/30 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-1 rounded-full bg-[#15803D] text-white text-xs font-semibold tabular-nums">
-                          IMT {recommendation.bmi}
-                        </span>
-                        <span className="px-2.5 py-1 rounded-full bg-white border border-[#E2EAE3] text-[#112219] text-xs font-semibold">
-                          {recommendation.bmiCategory}
-                        </span>
-                        <span className="text-xs text-[#47554B] tabular-nums">
-                          Ideal {recommendation.idealMinKg}-{recommendation.idealMaxKg} kg
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleApplyRecommendation}
-                        className="min-h-[38px] px-3.5 rounded-lg bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] transition-colors inline-flex items-center gap-1.5"
-                      >
-                        <Check size={13} />
-                        <span>
-                          {profile.goal === recommendation.recommendedGoal
-                            ? "Rekomendasi Diterapkan"
-                            : "Terapkan Rekomendasi"}
-                        </span>
-                      </button>
-                    </div>
-                    <p className="text-xs sm:text-sm text-[#24382C] leading-relaxed">
-                      {recommendation.rationale}
-                    </p>
-                  </div>
-                )}
-              </div>
             </section>
 
             {/* Step 3: Aktivitas & Tujuan Diet */}
@@ -573,6 +510,70 @@ export default function OnboardingPage() {
                     );
                   })}
                 </div>
+              </div>
+
+              {/* Generate Rekomendasi Action after Step 1-2 */}
+              <div className="space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-[#112219]">
+                      Rekomendasi Otomatis (Dari Poin 1 & 2)
+                    </p>
+                    <p className="text-xs text-[#5C6B60]">
+                      {staleRec
+                        ? "Data tubuh baru saja diubah. Perbarui rekomendasi agar tetap sesuai."
+                        : "Hitung IMT dan saran tujuan diet sebelum memilih mode di bawah."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleGenerateRecommendation}
+                    disabled={generating}
+                    className="min-h-[44px] px-5 rounded-xl bg-[#112219] text-white text-xs font-semibold hover:bg-[#1C3729] transition-colors inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-60"
+                  >
+                    <RefreshCw size={14} className={generating ? "animate-spin" : ""} />
+                    <span>
+                      {generating
+                        ? "Menghitung..."
+                        : recommendation
+                          ? "Generate Ulang Rekomendasi"
+                          : "Generate Rekomendasi"}
+                    </span>
+                  </button>
+                </div>
+
+                {recommendation && (
+                  <div className="p-4 sm:p-5 rounded-2xl glass-well border border-[#15803D]/30 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-1 rounded-full bg-[#15803D] text-white text-xs font-semibold tabular-nums">
+                          IMT {recommendation.bmi}
+                        </span>
+                        <span className="px-2.5 py-1 rounded-full bg-white border border-[#E2EAE3] text-[#112219] text-xs font-semibold">
+                          {recommendation.bmiCategory}
+                        </span>
+                        <span className="text-xs text-[#47554B] tabular-nums">
+                          Ideal {recommendation.idealMinKg}-{recommendation.idealMaxKg} kg
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleApplyRecommendation}
+                        className="min-h-[38px] px-3.5 rounded-lg bg-[#15803D] text-white text-xs font-semibold hover:bg-[#166534] transition-colors inline-flex items-center gap-1.5"
+                      >
+                        <Check size={13} />
+                        <span>
+                          {profile.goal === recommendation.recommendedGoal
+                            ? "Rekomendasi Diterapkan"
+                            : "Terapkan Rekomendasi"}
+                        </span>
+                      </button>
+                    </div>
+                    <p className="text-xs sm:text-sm text-[#24382C] leading-relaxed">
+                      {recommendation.rationale}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* MagneticSelect + Accessible Cards for Diet Goal */}
