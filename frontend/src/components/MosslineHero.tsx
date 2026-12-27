@@ -140,6 +140,14 @@ const OMPRENG_ITEMS: OmprengItem[] = [
   },
 ];
 
+const HERO_SCROLL_TUNING = {
+  headlineFadeStart: 0.01,
+  headlineFadeEnd: 0.085,
+  headlineLiftPx: 56,
+  lidOpenStart: 0.045,
+  lidOpenEnd: 0.19,
+} as const;
+
 const CHAPTERS = [
   { id: "01", label: "Pembuka", target: 0.0 },
   { id: "02", label: "Ringkasan", target: 0.21 },
@@ -234,7 +242,13 @@ export function MosslineHero() {
   // 4 (0.50-0.68): WHO Sugar, Sodium & Hydration Guard
   // 5 (0.68-0.84): Ecosystem cards (Vision TKPI, WA/TG Bot, Google Calendar)
   // 6 (0.84-1.00): Neraca Gizi Harian + final CTA buttons
-  const stage1Op = progress < 0.1 ? 1 : 1 - smoothstep(0.1, 0.17, progress);
+  const stage1Op =
+    1 -
+    smoothstep(
+      HERO_SCROLL_TUNING.headlineFadeStart,
+      HERO_SCROLL_TUNING.headlineFadeEnd,
+      progress
+    );
   const stage2Op = bandOpacity(progress, 0.13, 0.2, 0.27, 0.33);
   const stage3Op = bandOpacity(progress, 0.3, 0.37, 0.47, 0.53);
   const stage4Op = bandOpacity(progress, 0.5, 0.57, 0.65, 0.71);
@@ -243,7 +257,11 @@ export function MosslineHero() {
 
   // Default scroll behavior: closed at Stage 1, automatically opens past Stage 1.
   // Clicking the stainless lid toggles open/closed manually; crossing Stage 1 boundary resets to default.
-  const scrollLidOpen = smoothstep(0.03, 0.19, progress);
+  const scrollLidOpen = smoothstep(
+    HERO_SCROLL_TUNING.lidOpenStart,
+    HERO_SCROLL_TUNING.lidOpenEnd,
+    progress
+  );
   const isPastStage1 = progress >= 0.12;
 
   useEffect(() => {
@@ -254,6 +272,8 @@ export function MosslineHero() {
   }, [isPastStage1]);
 
   const lidOpenAmount = lidOverride === null ? scrollLidOpen : lidOverride ? 1 : 0;
+  const headlineOp = lidOverride === true ? 0 : stage1Op;
+  const headlineLift = smoothstep(0.0, 0.1, progress) * HERO_SCROLL_TUNING.headlineLiftPx;
 
   const handleToggleLid = () => {
     const currentlyOpen = lidOpenAmount >= 0.5;
@@ -315,12 +335,12 @@ export function MosslineHero() {
     if (progress < 0.16) {
       const t = smoothstep(0.0, 0.16, progress);
       viewOffsetX = 0;
-      viewOffsetY = lerp(0.19, 0.17, t);
+      viewOffsetY = lerp(0.19, 0.21, t);
       zoomScale = lerp(0.84, 0.74, t);
     } else if (progress < 0.35) {
       const t = smoothstep(0.24, 0.35, progress);
       viewOffsetX = lerp(0, 0.18, t);
-      viewOffsetY = lerp(0.17, 0.18, t);
+      viewOffsetY = lerp(0.21, 0.18, t);
       zoomScale = lerp(0.74, 0.68, t);
     } else if (progress < 0.55) {
       const t = smoothstep(0.46, 0.55, progress);
@@ -391,8 +411,8 @@ export function MosslineHero() {
         <div
           className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between pt-20 sm:pt-24 pb-8 px-5 sm:px-10 max-w-7xl mx-auto"
           style={{
-            opacity: stage1Op,
-            transform: `translate3d(0, ${-progress * 90}px, 0)`,
+            opacity: headlineOp,
+            transform: `translate3d(0, ${-headlineLift}px, 0)`,
           }}
         >
           <div className="text-center max-w-4xl mx-auto pt-2 sm:pt-4">

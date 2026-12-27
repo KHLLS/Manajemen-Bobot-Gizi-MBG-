@@ -7,15 +7,306 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
-// Brushed SUS 304 planar mirror shader: reflects real 3D food, tray & desk onto the open stainless lid
-// while keeping empty transparent sky invisible and preserving the embossed "MBG SUS 304" grain beneath.
+// ============================================================================
+// Scene Tuning Constants (adjust lighting, exposure, shadows & PBR easily)
+// ============================================================================
+const SCENE_TUNING = {
+  renderer: {
+    toneMappingExposure: 0.88,
+    environmentIntensity: 0.68,
+    maxPixelRatio: 2,
+  },
+  lights: {
+    hemi: { sky: 0xfafdf9, ground: 0x9ab29e, intensity: 0.52 },
+    key: {
+      color: 0xfff4df,
+      intensity: 1.65,
+      pos: [3.8, 7.2, 3.6] as [number, number, number],
+      shadowMapDesktop: 2048,
+      shadowMapMobile: 1024,
+      shadowBias: -0.0002,
+      shadowNormalBias: 0.022,
+      shadowRadius: 3.5,
+      frustum: 3.2,
+    },
+    rim: {
+      color: 0xdff6e8,
+      intensity: 0.58,
+      pos: [-4.2, 3.6, -3.6] as [number, number, number],
+    },
+    fill: {
+      color: 0xfff0d6,
+      intensity: 0.28,
+      pos: [-3.2, 2.8, 3.4] as [number, number, number],
+    },
+  },
+  contactShadows: {
+    yOffset: 0.004,
+    trayOpacity: 0.42,
+    milkOpacity: 0.40,
+    cutleryOpacity: 0.26,
+  },
+  lidReflector: {
+    opacity: 0.28,
+    blurStep1: 0.0028,
+    blurStep2: 0.0056,
+    textureSize: 512,
+    desktopOnly: true,
+    tintColor: 0xe6ece9,
+  },
+  materials: {
+    steel: {
+      metalness: 0.90,
+      roughnessMin: 0.24,
+      roughnessMax: 0.36,
+      bumpScale: 0.006,
+      lidEnvIntensity: 0.95,
+      trayEnvIntensity: 1.05,
+    },
+    wood: {
+      roughnessMin: 0.58,
+      roughnessMax: 0.80,
+      bumpScale: 0.014,
+      envIntensity: 0.38,
+    },
+    cookedMeat: {
+      roughness: 0.30,
+      envIntensity: 0.72,
+    },
+    tempe: {
+      roughness: 0.62,
+      bumpScale: 0.012,
+      envIntensity: 0.38,
+    },
+    rice: {
+      roughness: 0.84,
+      bumpScale: 0.008,
+      envIntensity: 0.30,
+    },
+    veggies: {
+      brocRoughness: 0.80,
+      carrotRoughness: 0.58,
+      bumpScale: 0.010,
+      sheen: 0.22,
+      sheenRoughness: 0.75,
+      envIntensity: 0.35,
+    },
+    fruit: {
+      fleshRoughness: 0.34,
+      rindRoughness: 0.78,
+      sheen: 0.18,
+      sheenRoughness: 0.68,
+      envIntensity: 0.42,
+    },
+    milkCarton: {
+      roughness: 0.86,
+      bumpScale: 0.006,
+      envIntensity: 0.28,
+    },
+    straw: {
+      roughness: 0.32,
+      transmission: 0.18,
+      thickness: 0.06,
+      ior: 1.46,
+      sheen: 0.15,
+      sheenRoughness: 0.6,
+      envIntensity: 0.55,
+    },
+  },
+} as const;
+
+// Deterministic fast pseudo-random hash for procedural CanvasTextures
+function hash2d(x: number, y: number): number {
+  const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+  return s - Math.floor(s);
+}
+
+function createWoodGrainMaps(minR: number, maxR: number) {
+  const size = 256;
+  const roughCanvas = document.createElement("canvas");
+  const bumpCanvas = document.createElement("canvas");
+  roughCanvas.width = bumpCanvas.width = size;
+  roughCanvas.height = bumpCanvas.height = size;
+  const rCtx = roughCanvas.getContext("2d")!;
+  const bCtx = bumpCanvas.getContext("2d")!;
+  const rImg = rCtx.createImageData(size, size);
+  const bImg = bCtx.createImageData(size, size);
+
+  for (let y = 0; y < size; y++) {
+    const band = Math.sin(y * 0.23) * 0.5 + 0.5;
+    const fineBand = Math.sin(y * 1.15 + band * 2.4) * 0.5 + 0.5;
+    for (let x = 0; x < size; x++) {
+      const streak = Math.sin(x * 0.035 + band * 3.1) * 0.5 + 0.5;
+      const pore = hash2d(Math.floor(x / 3), y) > 0.90 ? 0.22 : 0.0;
+      const h = Math.min(1, Math.max(0, band * 0.42 + fineBand * 0.30 + streak * 0.20 + hash2d(x, y) * 0.08 - pore));
+      const rough = minR + (maxR - minR) * (1 - h * 0.68 + pore * 0.7);
+      const rByte = Math.round(Math.min(1, Math.max(0, rough)) * 255);
+      const bByte = Math.round(h * 255);
+      const idx = (y * size + x) * 4;
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rByte;
+      rImg.data[idx + 3] = 255;
+      bImg.data[idx] = bImg.data[idx + 1] = bImg.data[idx + 2] = bByte;
+      bImg.data[idx + 3] = 255;
+    }
+  }
+  rCtx.putImageData(rImg, 0, 0);
+  bCtx.putImageData(bImg, 0, 0);
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  for (const tex of [roughnessMap, bumpMap]) {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    tex.colorSpace = THREE.NoColorSpace;
+  }
+  return { roughnessMap, bumpMap };
+}
+
+function createBrushedSteelMaps(minR: number, maxR: number) {
+  const size = 256;
+  const roughCanvas = document.createElement("canvas");
+  const bumpCanvas = document.createElement("canvas");
+  roughCanvas.width = bumpCanvas.width = size;
+  roughCanvas.height = bumpCanvas.height = size;
+  const rCtx = roughCanvas.getContext("2d")!;
+  const bCtx = bumpCanvas.getContext("2d")!;
+  const rImg = rCtx.createImageData(size, size);
+  const bImg = bCtx.createImageData(size, size);
+
+  for (let y = 0; y < size; y++) {
+    const rowLine = hash2d(1, y);
+    const wave = Math.sin(y * 0.45) * 0.15;
+    for (let x = 0; x < size; x++) {
+      const micro = hash2d(Math.floor(x / 8), y) * 0.25;
+      const h = Math.min(1, Math.max(0, rowLine * 0.65 + micro + wave + 0.1));
+      const rough = minR + (maxR - minR) * h;
+      const rByte = Math.round(rough * 255);
+      const bByte = Math.round(h * 255);
+      const idx = (y * size + x) * 4;
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rByte;
+      rImg.data[idx + 3] = 255;
+      bImg.data[idx] = bImg.data[idx + 1] = bImg.data[idx + 2] = bByte;
+      bImg.data[idx + 3] = 255;
+    }
+  }
+  rCtx.putImageData(rImg, 0, 0);
+  bCtx.putImageData(bImg, 0, 0);
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  for (const tex of [roughnessMap, bumpMap]) {
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    tex.colorSpace = THREE.NoColorSpace;
+  }
+  return { roughnessMap, bumpMap };
+}
+
+function createMatteNoiseBumpMap() {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  const img = ctx.createImageData(size, size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const n = hash2d(x, y) * 0.6 + hash2d(Math.floor(x / 2), Math.floor(y / 2)) * 0.4;
+      const byte = Math.round(n * 255);
+      const idx = (y * size + x) * 4;
+      img.data[idx] = img.data[idx + 1] = img.data[idx + 2] = byte;
+      img.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+}
+
+function createContactShadowTexture(roundness = 0.25) {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.clearRect(0, 0, size, size);
+
+  // Build a soft rounded-rect radial AO falloff in warm dark umber
+  const pad = size * 0.12;
+  const innerW = size - pad * 2;
+  const innerH = size - pad * 2;
+  const radius = Math.min(innerW, innerH) * roundness;
+
+  const layers = [
+    { grow: 0.10, alpha: 0.10 },
+    { grow: 0.06, alpha: 0.18 },
+    { grow: 0.03, alpha: 0.26 },
+    { grow: 0.0, alpha: 0.42 },
+  ];
+
+  ctx.filter = "blur(14px)";
+  for (const l of layers) {
+    const g = size * l.grow;
+    const x = pad - g;
+    const y = pad - g;
+    const w = innerW + g * 2;
+    const h = innerH + g * 2;
+    const r = Math.min(radius + g * 0.5, w * 0.5, h * 0.5);
+    ctx.fillStyle = `rgba(28, 18, 10, ${l.alpha})`;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.filter = "none";
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function upgradeToPhysical(
+  src: THREE.MeshStandardMaterial,
+  overrides: THREE.MeshPhysicalMaterialParameters
+): THREE.MeshPhysicalMaterial {
+  const phys = new THREE.MeshPhysicalMaterial({
+    name: src.name,
+    color: src.color.clone(),
+    map: src.map,
+    normalMap: src.normalMap,
+    normalScale: src.normalScale.clone(),
+    roughnessMap: src.roughnessMap,
+    metalnessMap: src.metalnessMap,
+    emissive: src.emissive.clone(),
+    emissiveIntensity: src.emissiveIntensity,
+    metalness: src.metalness,
+    roughness: src.roughness,
+    side: src.side,
+    ...overrides,
+  });
+  src.dispose();
+  return phys;
+}
+
+// Brushed SUS 304 planar reflection shader (softened so the inner lid reads as real satin brushed steel)
 const STAINLESS_REFLECTOR_SHADER = {
   name: "StainlessReflectorShader",
   uniforms: {
     color: { value: null },
     tDiffuse: { value: null },
     textureMatrix: { value: null },
-    uOpacity: { value: 0.52 },
+    uOpacity: { value: SCENE_TUNING.lidReflector.opacity },
+    uBlur1: { value: SCENE_TUNING.lidReflector.blurStep1 },
+    uBlur2: { value: SCENE_TUNING.lidReflector.blurStep2 },
   },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix;
@@ -36,6 +327,8 @@ const STAINLESS_REFLECTOR_SHADER = {
     uniform vec3 color;
     uniform sampler2D tDiffuse;
     uniform float uOpacity;
+    uniform float uBlur1;
+    uniform float uBlur2;
     varying vec4 vUv;
     varying vec2 vPlaneUv;
 
@@ -44,24 +337,22 @@ const STAINLESS_REFLECTOR_SHADER = {
     void main() {
       #include <logdepthbuf_fragment>
 
-      // Crisp 5-tap micro-brushed SUS 304 stainless mirror reflection
+      // Softer 5-tap horizontal brushed-steel blur
       vec2 projUv = vUv.xy / max(0.0001, vUv.w);
       vec4 c0 = texture2D(tDiffuse, projUv);
-      vec4 c1 = texture2D(tDiffuse, projUv + vec2(0.0010, 0.0002));
-      vec4 c2 = texture2D(tDiffuse, projUv - vec2(0.0010, 0.0002));
-      vec4 c3 = texture2D(tDiffuse, projUv + vec2(0.0020, -0.0002));
-      vec4 c4 = texture2D(tDiffuse, projUv - vec2(0.0020, -0.0002));
-      vec4 base = c0 * 0.48 + (c1 + c2) * 0.18 + (c3 + c4) * 0.08;
+      vec4 c1 = texture2D(tDiffuse, projUv + vec2(uBlur1, 0.0005));
+      vec4 c2 = texture2D(tDiffuse, projUv - vec2(uBlur1, 0.0005));
+      vec4 c3 = texture2D(tDiffuse, projUv + vec2(uBlur2, -0.0004));
+      vec4 c4 = texture2D(tDiffuse, projUv - vec2(uBlur2, -0.0004));
+      vec4 base = c0 * 0.34 + (c1 + c2) * 0.21 + (c3 + c4) * 0.12;
 
-      // Soft rounded-rectangle edge feathering + smooth vertical falloff from hinge upward
-      // (eliminates any harsh horizontal cutoff line where the desk edge ends)
+      // Soft rounded-rectangle edge feathering + gentle vertical falloff from hinge upward
       vec2 edgeDist = min(vPlaneUv, 1.0 - vPlaneUv);
-      float maskX = smoothstep(0.0, 0.12, edgeDist.x);
-      float maskBottom = smoothstep(0.0, 0.08, vPlaneUv.y);
-      float maskTop = smoothstep(0.88, 0.22, vPlaneUv.y);
+      float maskX = smoothstep(0.0, 0.14, edgeDist.x);
+      float maskBottom = smoothstep(0.0, 0.10, vPlaneUv.y);
+      float maskTop = smoothstep(0.84, 0.20, vPlaneUv.y);
       float edgeMask = maskX * maskBottom * maskTop;
 
-      // Clean cool silver SUS 304 reflection tint + keep alpha proportional to reflected geometry
       vec3 steelRefl = base.rgb * color;
       float alpha = clamp(base.a, 0.0, 1.0) * edgeMask * uOpacity;
       if (alpha < 0.005) discard;
@@ -206,22 +497,39 @@ export function BowlScene3D({
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const isMobileViewport = window.innerWidth < 768;
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, SCENE_TUNING.renderer.maxPixelRatio));
     renderer.setSize(container.clientWidth || 640, container.clientHeight || 420);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.00;
+    renderer.toneMappingExposure = SCENE_TUNING.renderer.toneMappingExposure;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
 
-    // Crisp studio environment reflection for realistic brushed SUS 304 stainless steel
+    // Lightweight studio environment reflection for realistic brushed SUS 304 stainless steel
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.86;
+    scene.environmentIntensity = SCENE_TUNING.renderer.environmentIntensity;
+
+    // Procedural PBR textures created once and disposed on unmount
+    const woodMaps = createWoodGrainMaps(
+      SCENE_TUNING.materials.wood.roughnessMin,
+      SCENE_TUNING.materials.wood.roughnessMax
+    );
+    const steelMaps = createBrushedSteelMaps(
+      SCENE_TUNING.materials.steel.roughnessMin,
+      SCENE_TUNING.materials.steel.roughnessMax
+    );
+    const matteBump = createMatteNoiseBumpMap();
+    const trayAoTex = createContactShadowTexture(0.14);
+    const milkAoTex = createContactShadowTexture(0.22);
+    const cutleryAoTex = createContactShadowTexture(0.45);
+    const contactShadowDisposables: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
 
     const camera = new THREE.PerspectiveCamera(
       34,
@@ -253,32 +561,48 @@ export function BowlScene3D({
     controls.addEventListener("start", onControlStart);
     controls.addEventListener("end", onControlEnd);
 
-    // Studio food-photography 3-point lighting rig (warm key + cool sage rim + soft bounce fill)
-    const hemiLight = new THREE.HemisphereLight(0xfafdf9, 0xa8beac, 0.68);
+    // Studio food-photography 3-point lighting rig (dominant angled overhead key matching light-beam vibe)
+    const hemiLight = new THREE.HemisphereLight(
+      SCENE_TUNING.lights.hemi.sky,
+      SCENE_TUNING.lights.hemi.ground,
+      SCENE_TUNING.lights.hemi.intensity
+    );
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.85);
-    keyLight.position.set(4.4, 6.6, 4.2);
+    const keyLight = new THREE.DirectionalLight(
+      SCENE_TUNING.lights.key.color,
+      SCENE_TUNING.lights.key.intensity
+    );
+    keyLight.position.set(...SCENE_TUNING.lights.key.pos);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(2048, 2048);
-    keyLight.shadow.radius = 3;
-    keyLight.shadow.bias = -0.00025;
-    keyLight.shadow.normalBias = 0.018;
+    const shadowMapDim = isMobileViewport
+      ? SCENE_TUNING.lights.key.shadowMapMobile
+      : SCENE_TUNING.lights.key.shadowMapDesktop;
+    keyLight.shadow.mapSize.set(shadowMapDim, shadowMapDim);
+    keyLight.shadow.radius = SCENE_TUNING.lights.key.shadowRadius;
+    keyLight.shadow.bias = SCENE_TUNING.lights.key.shadowBias;
+    keyLight.shadow.normalBias = SCENE_TUNING.lights.key.shadowNormalBias;
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 18;
-    const d = 3.2;
+    const d = SCENE_TUNING.lights.key.frustum;
     keyLight.shadow.camera.left = -d;
     keyLight.shadow.camera.right = d;
     keyLight.shadow.camera.top = d;
     keyLight.shadow.camera.bottom = -d;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xdff6e8, 0.72);
-    rimLight.position.set(-4.2, 3.6, -3.6);
+    const rimLight = new THREE.DirectionalLight(
+      SCENE_TUNING.lights.rim.color,
+      SCENE_TUNING.lights.rim.intensity
+    );
+    rimLight.position.set(...SCENE_TUNING.lights.rim.pos);
     scene.add(rimLight);
 
-    const fillLight = new THREE.DirectionalLight(0xfff0d6, 0.36);
-    fillLight.position.set(-3.2, 2.8, 3.4);
+    const fillLight = new THREE.DirectionalLight(
+      SCENE_TUNING.lights.fill.color,
+      SCENE_TUNING.lights.fill.intensity
+    );
+    fillLight.position.set(...SCENE_TUNING.lights.fill.pos);
     scene.add(fillLight);
 
     const ingredientMeshes: { mesh: THREE.Mesh; id: BowlIngredientId; baseY: number }[] = [];
@@ -332,15 +656,11 @@ export function BowlScene3D({
           }
           if ((child as THREE.Mesh).isMesh) {
             const mesh = child as THREE.Mesh;
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-            if (Array.isArray(mesh.material)) {
-              mesh.material = mesh.material.map((m) => m.clone());
-            } else if (mesh.material) {
-              mesh.material = mesh.material.clone();
-            }
             const parentName = (mesh.parent?.name || "").toLowerCase();
             const isDeskPart = cname.includes("desk") || parentName.includes("desk");
+            // Prevent tabletop self-shadow acne while receiving crisp shadows from all objects on top
+            mesh.castShadow = !isDeskPart;
+            mesh.receiveShadow = true;
             if (isDeskPart) {
               deskMeshes.push(mesh);
             }
@@ -352,33 +672,157 @@ export function BowlScene3D({
               cname.includes("cutlery") ||
               parentName.includes("cutlery");
 
-            const clonedMats = Array.isArray(mesh.material)
-              ? mesh.material
+            const sourceMats = Array.isArray(mesh.material)
+              ? mesh.material.map((m) => m.clone())
               : mesh.material
-              ? [mesh.material]
+              ? [mesh.material.clone()]
               : [];
-            for (const mat of clonedMats) {
-              const std = mat as THREE.MeshStandardMaterial;
-              if (!std) continue;
+
+            const tunedMats = sourceMats.map((rawMat) => {
+              const std = rawMat as THREE.MeshStandardMaterial;
+              if (!std) return rawMat;
+              const mName = (std.name || "").toLowerCase();
               if (std.map) std.map.anisotropy = maxAniso;
               if (std.normalMap) std.normalMap.anisotropy = maxAniso;
-              if (isLid || parentName.startsWith("ompreng_lid")) {
-                // Keep lid pure cool brushed SUS 304 silver (food mirror is handled by planar Reflector)
-                std.metalness = 0.90;
-                std.roughness = 0.16;
-                std.envMap = envTex;
-                std.envMapIntensity = 1.15;
+
+              // Wooden desk: satin-to-matte wood grain bump + roughness variation (0.58-0.80)
+              if (mName.includes("oak") || mName.includes("desk") || isDeskPart) {
+                std.metalness = 0.0;
+                std.roughness = 1.0; // multiplied by roughnessMap (0.58-0.80)
+                std.roughnessMap = woodMaps.roughnessMap;
+                std.bumpMap = woodMaps.bumpMap;
+                std.bumpScale = SCENE_TUNING.materials.wood.bumpScale;
+                std.envMapIntensity = SCENE_TUNING.materials.wood.envIntensity;
                 std.needsUpdate = true;
-              } else if (isSteelPart || (std.metalness ?? 0) > 0.5) {
-                std.metalness = 0.93;
-                std.roughness = 0.10;
-                std.envMap = cubeRenderTarget.texture;
-                std.envMapIntensity = 1.25;
-                std.needsUpdate = true;
-              } else {
-                std.envMapIntensity = 0.62;
+                return std;
               }
-            }
+
+              // SUS 304 stainless steel (lid, tray, cutlery): brushed bump + roughness variation (0.24-0.36)
+              if (
+                isLid ||
+                parentName.startsWith("ompreng_lid") ||
+                mName.includes("lidsteel")
+              ) {
+                std.metalness = SCENE_TUNING.materials.steel.metalness;
+                std.roughness = 1.0; // multiplied by roughnessMap (0.24-0.36)
+                std.roughnessMap = steelMaps.roughnessMap;
+                std.bumpMap = steelMaps.bumpMap;
+                std.bumpScale = SCENE_TUNING.materials.steel.bumpScale;
+                std.envMap = envTex;
+                std.envMapIntensity = SCENE_TUNING.materials.steel.lidEnvIntensity;
+                std.needsUpdate = true;
+                return std;
+              }
+              if (isSteelPart || mName.includes("steel") || (std.metalness ?? 0) > 0.5) {
+                std.metalness = SCENE_TUNING.materials.steel.metalness;
+                std.roughness = 1.0; // multiplied by roughnessMap (0.24-0.36)
+                std.roughnessMap = steelMaps.roughnessMap;
+                std.bumpMap = steelMaps.bumpMap;
+                std.bumpScale = SCENE_TUNING.materials.steel.bumpScale;
+                std.envMap = cubeRenderTarget.texture;
+                std.envMapIntensity = SCENE_TUNING.materials.steel.trayEnvIntensity;
+                std.needsUpdate = true;
+                return std;
+              }
+
+              // Cooked meat (Ayam Panggang): fresh appetizing glazed sheen
+              if (mName.includes("ayam") || mName.includes("chicken")) {
+                std.roughness = SCENE_TUNING.materials.cookedMeat.roughness;
+                std.envMapIntensity = SCENE_TUNING.materials.cookedMeat.envIntensity;
+                std.needsUpdate = true;
+                return std;
+              }
+
+              // Tempe Goreng: crisp matte-satin surface with subtle noise bump
+              if (mName.includes("tempe")) {
+                std.roughness = SCENE_TUNING.materials.tempe.roughness;
+                std.bumpMap = matteBump;
+                std.bumpScale = SCENE_TUNING.materials.tempe.bumpScale;
+                std.envMapIntensity = SCENE_TUNING.materials.tempe.envIntensity;
+                std.needsUpdate = true;
+                return std;
+              }
+
+              // White rice: matte organic grains (no plastic specular)
+              if (mName.includes("rice")) {
+                std.roughness = SCENE_TUNING.materials.rice.roughness;
+                std.bumpMap = matteBump;
+                std.bumpScale = SCENE_TUNING.materials.rice.bumpScale;
+                std.envMapIntensity = SCENE_TUNING.materials.rice.envIntensity;
+                std.needsUpdate = true;
+                return std;
+              }
+
+              // White plastic straw: subtle MeshPhysicalMaterial translucency + sheen
+              if (mName.includes("straw")) {
+                return upgradeToPhysical(std, {
+                  roughness: SCENE_TUNING.materials.straw.roughness,
+                  transmission: SCENE_TUNING.materials.straw.transmission,
+                  thickness: SCENE_TUNING.materials.straw.thickness,
+                  ior: SCENE_TUNING.materials.straw.ior,
+                  sheen: SCENE_TUNING.materials.straw.sheen,
+                  sheenRoughness: SCENE_TUNING.materials.straw.sheenRoughness,
+                  sheenColor: new THREE.Color(0xffffff),
+                  envMapIntensity: SCENE_TUNING.materials.straw.envIntensity,
+                });
+              }
+
+              // UHT cardboard milk carton: matte paper finish
+              if (mName.includes("milkcarton") || cname.includes("susu")) {
+                std.roughness = SCENE_TUNING.materials.milkCarton.roughness;
+                std.bumpMap = matteBump;
+                std.bumpScale = SCENE_TUNING.materials.milkCarton.bumpScale;
+                std.envMapIntensity = SCENE_TUNING.materials.milkCarton.envIntensity;
+                std.needsUpdate = true;
+                return std;
+              }
+
+              // Fresh broccoli & veggies: matte with soft organic sheen
+              if (mName.includes("broccoli") || mName.includes("lettuce")) {
+                return upgradeToPhysical(std, {
+                  roughness: SCENE_TUNING.materials.veggies.brocRoughness,
+                  bumpMap: matteBump,
+                  bumpScale: SCENE_TUNING.materials.veggies.bumpScale,
+                  sheen: SCENE_TUNING.materials.veggies.sheen,
+                  sheenRoughness: SCENE_TUNING.materials.veggies.sheenRoughness,
+                  sheenColor: new THREE.Color(0xdcf5df),
+                  envMapIntensity: SCENE_TUNING.materials.veggies.envIntensity,
+                });
+              }
+              if (mName.includes("carrot")) {
+                std.roughness = SCENE_TUNING.materials.veggies.carrotRoughness;
+                std.bumpMap = matteBump;
+                std.bumpScale = SCENE_TUNING.materials.veggies.bumpScale;
+                std.envMapIntensity = SCENE_TUNING.materials.veggies.envIntensity;
+                std.needsUpdate = true;
+                return std;
+              }
+
+              // Fresh fruits: juicy flesh sheen vs matte rind
+              if (mName.includes("watermelonflesh") || mName.includes("orangeflesh")) {
+                return upgradeToPhysical(std, {
+                  roughness: SCENE_TUNING.materials.fruit.fleshRoughness,
+                  sheen: SCENE_TUNING.materials.fruit.sheen,
+                  sheenRoughness: SCENE_TUNING.materials.fruit.sheenRoughness,
+                  sheenColor: new THREE.Color(0xfff1eb),
+                  envMapIntensity: SCENE_TUNING.materials.fruit.envIntensity,
+                });
+              }
+              if (mName.includes("watermelon") || mName.includes("orangerind")) {
+                std.roughness = SCENE_TUNING.materials.fruit.rindRoughness;
+                std.bumpMap = matteBump;
+                std.bumpScale = SCENE_TUNING.materials.veggies.bumpScale;
+                std.envMapIntensity = SCENE_TUNING.materials.fruit.envIntensity;
+                std.needsUpdate = true;
+                return std;
+              }
+
+              std.envMapIntensity = 0.50;
+              std.needsUpdate = true;
+              return std;
+            });
+
+            mesh.material = Array.isArray(mesh.material) ? tunedMats : tunedMats[0];
             if (isSteelPart) {
               steelMeshes.push(mesh);
             }
@@ -394,16 +838,66 @@ export function BowlScene3D({
           }
         });
 
-        // Attach a perspective-accurate real-time planar mirror inside the recessed underside of the stainless lid!
-        if (lidObject) {
+        // Grounding contact AO shadow decals under tray, milk carton, and cutlery
+        const addContactShadow = (
+          tex: THREE.Texture,
+          width: number,
+          depth: number,
+          x: number,
+          z: number,
+          opacity: number,
+          rotY = 0
+        ) => {
+          const geo = new THREE.PlaneGeometry(width, depth);
+          const mat = new THREE.MeshBasicMaterial({
+            map: tex,
+            transparent: true,
+            opacity,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -1,
+          });
+          const plane = new THREE.Mesh(geo, mat);
+          plane.rotation.x = -Math.PI / 2;
+          plane.rotation.z = rotY;
+          plane.position.set(x, SCENE_TUNING.contactShadows.yOffset, z);
+          plane.renderOrder = 1;
+          model.add(plane);
+          contactShadowDisposables.push({ geo, mat });
+        };
+
+        addContactShadow(trayAoTex, 2.38, 1.90, -0.18, 0.0, SCENE_TUNING.contactShadows.trayOpacity);
+        addContactShadow(
+          milkAoTex,
+          0.56,
+          0.46,
+          1.24,
+          -0.16,
+          SCENE_TUNING.contactShadows.milkOpacity,
+          -0.22
+        );
+        addContactShadow(
+          cutleryAoTex,
+          0.48,
+          0.96,
+          1.22,
+          0.35,
+          SCENE_TUNING.contactShadows.cutleryOpacity
+        );
+
+        // Softened brushed-SUS-304 planar reflection inside the recessed lid underside (desktop only for 60 FPS mobile)
+        const shouldMountReflector =
+          Boolean(lidObject) && !(SCENE_TUNING.lidReflector.desktopOnly && isMobileViewport);
+        if (lidObject && shouldMountReflector) {
           const mirrorGeo = new THREE.PlaneGeometry(1.78, 1.32);
           lidMirror = new Reflector(mirrorGeo, {
             clipBias: 0.004,
-            textureWidth: 1024,
-            textureHeight: 1024,
-            color: 0xeaf0ee,
+            textureWidth: SCENE_TUNING.lidReflector.textureSize,
+            textureHeight: SCENE_TUNING.lidReflector.textureSize,
+            color: SCENE_TUNING.lidReflector.tintColor,
             shader: STAINLESS_REFLECTOR_SHADER,
-            multisample: 2,
+            multisample: 0,
           });
           lidMirror.name = "ompreng_lid_mirror";
           const mirrorMat = lidMirror.material as THREE.ShaderMaterial;
@@ -414,8 +908,7 @@ export function BowlScene3D({
           lidMirror.rotation.x = Math.PI / 2;
           lidMirror.renderOrder = 2;
 
-          // Hide the lid itself (and desk) during the planar mirror pass so "MBG / SUS 304" NEVER reflects onto itself
-          // and no orange desk edge cuts across the middle of the lid!
+          // Hide the lid itself (and desk) during the planar pass so "MBG / SUS 304" never reflects onto itself
           const origBeforeRender = lidMirror.onBeforeRender;
           const targetLid = lidObject;
           lidMirror.onBeforeRender = function (r, s, c, geo, mat, grp) {
@@ -632,6 +1125,18 @@ export function BowlScene3D({
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      for (const item of contactShadowDisposables) {
+        item.geo.dispose();
+        item.mat.dispose();
+      }
+      woodMaps.roughnessMap.dispose();
+      woodMaps.bumpMap.dispose();
+      steelMaps.roughnessMap.dispose();
+      steelMaps.bumpMap.dispose();
+      matteBump.dispose();
+      trayAoTex.dispose();
+      milkAoTex.dispose();
+      cutleryAoTex.dispose();
       if (lidMirror) {
         lidMirror.geometry.dispose();
         lidMirror.dispose();
