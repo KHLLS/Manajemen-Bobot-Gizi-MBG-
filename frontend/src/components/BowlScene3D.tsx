@@ -658,8 +658,8 @@ export function BowlScene3D({
             const mesh = child as THREE.Mesh;
             const parentName = (mesh.parent?.name || "").toLowerCase();
             const isDeskPart = cname.includes("desk") || parentName.includes("desk");
-            // Prevent tabletop self-shadow acne while receiving crisp shadows from all objects on top
-            mesh.castShadow = !isDeskPart;
+            // Tabletop must cast shadows so light and object shadows never bleed through to the under-desk shelf
+            mesh.castShadow = true;
             mesh.receiveShadow = true;
             if (isDeskPart) {
               deskMeshes.push(mesh);
