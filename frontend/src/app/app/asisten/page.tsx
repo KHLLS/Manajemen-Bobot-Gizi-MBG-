@@ -24,7 +24,9 @@ import {
 } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
 import { LagoonGradient } from "@/components/LagoonGradient";
+import { MbgChatVisualCard } from "@/components/MbgChatVisualCard";
 import { ICONS } from "@/components/MbgStackDiagram";
+import { extractMbgChatVisual } from "@/lib/mbg-chat-visuals";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { FrostCloud } from "@/components/ui/frost-cloud";
@@ -1417,6 +1419,8 @@ export default function AppAsistenPage() {
               <div className="relative z-10 flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 py-5 space-y-4">
                 {messages.map((m) => {
                   const isAssistant = m.role === "assistant";
+                  const visual =
+                    isAssistant && m.text && !m.streaming ? extractMbgChatVisual(m.text) : null;
                   return (
                     <div
                       key={m.id}
@@ -1471,6 +1475,13 @@ export default function AppAsistenPage() {
                             </div>
                           )}
                         </div>
+
+                        {visual && (
+                          <MbgChatVisualCard
+                            visual={visual}
+                            onSendFollowUp={(prompt) => handleSendAssistant(prompt)}
+                          />
+                        )}
 
                         {isAssistant && m.text && !m.streaming && m.id !== "m1" && (
                           <div className="mt-1 pl-1">
