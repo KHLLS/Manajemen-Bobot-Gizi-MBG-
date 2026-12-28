@@ -28,7 +28,6 @@ import { MbgChatVisualCard } from "@/components/MbgChatVisualCard";
 import { ICONS } from "@/components/MbgStackDiagram";
 import { extractMbgChatVisual } from "@/lib/mbg-chat-visuals";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { FrostCloud } from "@/components/ui/frost-cloud";
 import { MessageActions } from "@/components/ui/message-actions";
 import { TextReveal } from "@/components/ui/text-reveal";
@@ -1058,7 +1057,7 @@ export default function AppAsistenPage() {
           <span>Proses Run</span>
         </span>
         {sessionToolRuns.length > 0 && (
-          <span className="px-1.5 py-0.5 rounded-full bg-[#15803D]/12 text-[#15803D] text-[10px] font-semibold tabular-nums">
+          <span className="text-[11px] font-semibold tabular-nums text-[#5C6B60]">
             {sessionToolRuns.length}
           </span>
         )}
@@ -1468,11 +1467,10 @@ export default function AppAsistenPage() {
                             </>
                           )}
                           {m.memorySavedNote && (
-                            <div className="mt-2">
-                              <Badge tone="success" size="sm" icon={<BookmarkCheck size={12} />}>
-                                {m.memorySavedNote}
-                              </Badge>
-                            </div>
+                            <p className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-[#15803D]">
+                              <BookmarkCheck size={12} aria-hidden="true" />
+                              <span>{m.memorySavedNote}</span>
+                            </p>
                           )}
                         </div>
 
@@ -1606,13 +1604,13 @@ export default function AppAsistenPage() {
               {sending ? (
                 <ThinkingLoader phases={["Memproses permintaan..."]} variant="plain" size="sm" />
               ) : sessionToolRuns.length > 0 ? (
-                <Badge tone="success" size="sm" dot>
+                <span className="text-[11px] font-medium text-[#15803D]">
                   Semua langkah selesai
-                </Badge>
+                </span>
               ) : (
-                <Badge tone="neutral" size="sm" dot>
+                <span className="text-[11px] font-medium text-[#5C6B60]">
                   Menunggu instruksi
-                </Badge>
+                </span>
               )}
               <span className="text-[10px] font-mono text-[#5C6B60] tabular-nums">
                 {sessionToolRuns.length} tool
@@ -1650,13 +1648,9 @@ export default function AppAsistenPage() {
               <p className="text-[10px] font-semibold uppercase tracking-widest text-[#5C6B60]">
                 Kanal &amp; Sumber Data Aktif
               </p>
-              <div className="flex flex-wrap gap-1.5">
-                {["TKPI", "USDA", "Tavily", "Google Calendar", "OpenWA", "Telegram", "Supabase"].map((src) => (
-                  <Badge key={src} tone="success" size="sm" dot>
-                    {src}
-                  </Badge>
-                ))}
-              </div>
+              <p className="text-[11px] leading-relaxed text-[#5C6B60]">
+                {["TKPI", "USDA", "Tavily", "Google Calendar", "OpenWA", "Telegram", "Supabase"].join(" · ")}
+              </p>
             </div>
           </aside>
         )}

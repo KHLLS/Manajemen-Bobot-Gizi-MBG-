@@ -8,7 +8,6 @@ import { AdminAiConfigSection } from "@/components/AdminAiConfigSection";
 import { Seek } from "@/components/bencho/seek/Seek";
 import { SlideConfirm } from "@/components/bencho/slide-confirm/SlideConfirm";
 import { ToastStack } from "@/components/bencho/toast-stack/ToastStack";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
@@ -183,13 +182,15 @@ export default function AdminConsolePage() {
         <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             {backendLive ? (
-              <Badge tone="success" size="md" dot live icon={<CheckCircle2 size={13} />} className="mb-2">
-                Terhubung Live ke Backend & Supabase
-              </Badge>
+              <p className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#15803D]">
+                <CheckCircle2 size={13} aria-hidden="true" />
+                <span>Terhubung Live ke Backend & Supabase</span>
+              </p>
             ) : (
-              <Badge tone="warning" size="md" dot icon={<ShieldAlert size={13} />} className="mb-2">
-                Mode Fallback Lokal (Backend Tidak Aktif)
-              </Badge>
+              <p className="mb-2 inline-flex items-center gap-1.5 text-xs font-medium text-[#B45309]">
+                <ShieldAlert size={13} aria-hidden="true" />
+                <span>Mode Fallback Lokal (Backend Tidak Aktif)</span>
+              </p>
             )}
             <h1 className="font-editorial text-3xl sm:text-4xl font-normal text-[#112219]">
               Panel Admin & Dataset Gizi
@@ -358,9 +359,9 @@ export default function AdminConsolePage() {
                     key: "source",
                     header: "Sumber",
                     cell: (item) => (
-                      <Badge tone="success" size="sm">
+                      <span className="text-xs font-medium text-[#47554B]">
                         {item.source}
-                      </Badge>
+                      </span>
                     ),
                   },
                   {
@@ -409,9 +410,9 @@ export default function AdminConsolePage() {
                       <p className="text-[11px] text-[#5C6B60]">{row.route}</p>
                     </div>
                     <div className="text-right shrink-0">
-                      <Badge tone="success" size="sm" dot>
+                      <p className="text-[11px] font-medium text-[#15803D]">
                         {row.status}
-                      </Badge>
+                      </p>
                       <p className="text-[11px] text-[#5C6B60] tabular-nums mt-0.5">
                         {row.latency}
                       </p>
@@ -471,9 +472,10 @@ export default function AdminConsolePage() {
                   onConfirm={() => setRestartNotice(true)}
                 />
                 {restartNotice && (
-                  <Badge tone="success" size="sm" icon={<Check size={12} />}>
-                    Simulasi restart sesi OpenWA selesai.
-                  </Badge>
+                  <p className="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803D]">
+                    <Check size={12} aria-hidden="true" />
+                    <span>Simulasi restart sesi OpenWA selesai.</span>
+                  </p>
                 )}
               </div>
             </Card>

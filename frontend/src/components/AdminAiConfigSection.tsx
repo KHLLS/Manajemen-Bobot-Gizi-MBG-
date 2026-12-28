@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, Lock, RefreshCw, ShieldAlert } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -240,9 +239,13 @@ export function AdminAiConfigSection({ apiBaseUrl }: { apiBaseUrl: string }) {
             dengan penyamaran otomatis seperti di AA Studio.
           </p>
         </div>
-        <Badge tone={live ? "success" : "warning"} size="md" dot>
+        <span
+          className={`text-xs font-medium shrink-0 ${
+            loading ? "text-[#5C6B60]" : live ? "text-[#15803D]" : "text-[#B45309]"
+          }`}
+        >
           {loading ? "Memuat..." : live ? STORAGE_LABEL[settings.storage_mode] : "Mode Pratinjau"}
-        </Badge>
+        </span>
       </div>
 
       {loadNote && (
@@ -535,11 +538,15 @@ export function AdminAiConfigSection({ apiBaseUrl }: { apiBaseUrl: string }) {
               className="flex flex-wrap items-center justify-between gap-3 py-4"
             >
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-baseline gap-2">
                   <p className="text-sm font-semibold text-[#112219]">{item.label}</p>
-                  <Badge tone={item.configured ? "success" : "neutral"} size="sm" dot>
+                  <span
+                    className={`text-[11px] font-medium ${
+                      item.configured ? "text-[#15803D]" : "text-[#5C6B60]"
+                    }`}
+                  >
                     {item.configured ? "Tersimpan" : "Belum diisi"}
-                  </Badge>
+                  </span>
                 </div>
                 <p className="text-xs text-[#5C6B60] mt-0.5">
                   {item.configured
