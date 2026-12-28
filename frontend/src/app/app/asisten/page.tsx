@@ -8,14 +8,18 @@ import {
   CalendarClock,
   Camera,
   Check,
+  CheckCircle2,
+  ChevronDown,
   Database,
   Globe,
+  Loader2,
   PanelRight,
   Plus,
   Search,
   Sparkles,
   Trash2,
   Utensils,
+  Wrench,
   X,
 } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
@@ -94,30 +98,259 @@ function buildProgressTrace(completedSteps: readonly string[]): string[] {
   });
 }
 
+function formatDurationMs(ms?: number): string {
+  if (typeof ms !== "number" || !Number.isFinite(ms) || ms <= 0) return "<0,1d";
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(1).replace(".", ",")}d`;
+}
+
 function ChatProgressBlock({ progress }: { progress: ChatProgressState }) {
-  const emptyRows = Math.max(0, MAX_TRACE_ROWS - progress.trace.length);
   return (
-    <div>
-      <div className="flex min-h-5 items-center gap-2" role="status" aria-live="polite" aria-atomic="true">
-        <ThinkingLoader phases={[progress.label]} variant="plain" size="sm" />
-      </div>
-      <div className="mt-2.5 flex flex-col gap-1 border-t border-[#DCE8DF] pt-2" aria-hidden="true">
-        {progress.trace.length === 0
-          ? SKELETON_WIDTHS.map((w) => (
-              <div key={w} className="flex h-4 items-center">
-                <span className={`h-2 animate-pulse rounded-full bg-[#DCE8DF] motion-reduce:animate-none ${w}`} />
+    <div className="flex min-h-5 items-center" role="status" aria-live="polite" aria-atomic="true">
+      <ThinkingLoader variant="plain" size="sm" phases={[progress.label]} phase={0} />
+    </div>
+  );
+}
+
+function ToolCallsTree({ runs }: { runs: ToolRunEntry[] }) {
+  const [open, setOpen] = useState(false);
+  if (runs.length === 0) return null;
+  const totalMs = runs.reduce((sum, r) => sum + (r.duration ?? 0), 0);
+
+  return (
+    <div className="mb-1.5">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11.5px] font-medium text-[#5C6B60] border border-[#DCE8DF] shadow-[0_1px_2px_rgba(17,34,25,0.04)] transition hover:text-[#112219]"
+      >
+        <Activity className="h-3 w-3 text-[#15803D]" aria-hidden="true" />
+        <span className="tabular-nums">
+          {runs.length} langkah · {formatDurationMs(totalMs)}
+        </span>
+        <ChevronDown
+          className={`h-3 w-3 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open && (
+        <div className="mt-2 rounded-xl bg-white/95 p-3 border border-[#DCE8DF] shadow-[0_2px_8px_-2px_rgba(17,34,25,0.06)]">
+          <div className="flex flex-col items-start">
+            <div className="inline-flex items-center gap-2 rounded-lg bg-[#F7FBF8] px-2.5 py-1.5 text-[11.5px] font-semibold text-[#112219] border border-[#DCE8DF]">
+              <span className="h-2 w-2 rounded-full bg-[#15803D]" aria-hidden="true" />
+              <span>Asisten MBG</span>
+              <span className="tabular-nums text-[10.5px] font-normal text-[#5C6B60]">
+                {formatDurationMs(totalMs)}
+              </span>
+            </div>
+
+            <div className="ml-3.5 mt-1.5 border-l border-[#15803D]/30 pl-3.5">
+              <div className="flex flex-wrap gap-2 py-1">
+                {runs.map((run) => {
+                  const isDbTool =
+                    run.toolName.includes("nutrisi") ||
+                    run.toolName.includes("profil") ||
+                    run.toolName.includes("catat");
+                  const Icon = isDbTool ? Database : Wrench;
+                  return (
+                    <div
+                      key={run.id}
+                      className="flex min-w-[168px] max-w-[260px] items-center gap-2 rounded-lg bg-white px-2.5 py-2 border border-[#DCE8DF] shadow-[0_1px_2px_rgba(17,34,25,0.04)]"
+                    >
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-[#DCE8DF] bg-[#F7FBF8] text-[#112219]">
+                        <Icon className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[11px] font-medium leading-tight text-[#112219]">
+                          {run.summary}
+                        </p>
+                        <p className="mt-0.5 tabular-nums text-[10px] leading-tight text-[#5C6B60] truncate">
+                          {run.toolName} · {run.status === "running" ? "jalan..." : formatDurationMs(run.duration)}
+                        </p>
+                      </div>
+                      {run.status === "running" ? (
+                        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#15803D]" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#15803D]" aria-hidden="true" />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            ))
-          : progress.trace.map((line) => (
-              <div key={line} className="flex h-4 items-center gap-1.5 text-[11px] leading-4 text-[#5C6B60]">
-                <Check className="size-3 shrink-0 text-[#15803D]" />
-                <span className="min-w-0 flex-1 truncate">{line}</span>
-              </div>
-            ))}
-        {Array.from({ length: emptyRows }, (_, idx) => (
-          <div key={`empty-${idx}`} className="h-4" />
-        ))}
-      </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type TableAlign = "left" | "center" | "right";
+type MdBlock =
+  | { kind: "text"; content: string }
+  | { kind: "table"; header: string[]; align: TableAlign[]; rows: string[][] };
+
+function splitTableCells(line: string): string[] {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((c) => c.trim());
+}
+
+function isTableRow(line: string): boolean {
+  const trimmed = line.trim();
+  return trimmed.includes("|") && splitTableCells(trimmed).length >= 2;
+}
+
+function isTableSeparator(line: string): boolean {
+  const cells = splitTableCells(line);
+  return cells.length >= 2 && cells.every((c) => /^:?-{3,}:?$/.test(c));
+}
+
+function parseTableAlign(line: string): TableAlign[] {
+  return splitTableCells(line).map((cell) => {
+    const l = cell.startsWith(":");
+    const r = cell.endsWith(":");
+    if (l && r) return "center";
+    if (r) return "right";
+    return "left";
+  });
+}
+
+function parseMarkdownBlocks(text: string): MdBlock[] {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const blocks: MdBlock[] = [];
+  let buf: string[] = [];
+
+  const flush = () => {
+    if (buf.length === 0) return;
+    blocks.push({ kind: "text", content: buf.join("\n") });
+    buf = [];
+  };
+
+  let i = 0;
+  while (i < lines.length) {
+    const cur = lines[i];
+    const next = lines[i + 1];
+    if (next !== undefined && isTableRow(cur) && isTableSeparator(next)) {
+      flush();
+      const header = splitTableCells(cur);
+      const align = parseTableAlign(next);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && lines[i].trim() !== "" && isTableRow(lines[i])) {
+        const cells = splitTableCells(lines[i]);
+        while (cells.length < header.length) cells.push("");
+        rows.push(cells.slice(0, header.length));
+        i += 1;
+      }
+      blocks.push({ kind: "table", header, align, rows });
+      continue;
+    }
+    buf.push(cur);
+    i += 1;
+  }
+  flush();
+  return blocks;
+}
+
+function renderInlineMd(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g);
+  if (parts.length === 1) return text;
+  return parts.map((seg, idx) => {
+    if (seg.startsWith("**") && seg.endsWith("**") && seg.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-[#112219]">
+          {seg.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (seg.startsWith("`") && seg.endsWith("`") && seg.length > 2) {
+      return (
+        <code key={idx} className="rounded bg-[#EBF3ED] px-1 py-0.5 font-mono text-[12px] text-[#112219]">
+          {seg.slice(1, -1)}
+        </code>
+      );
+    }
+    return seg;
+  });
+}
+
+const ALIGN_CLS: Record<TableAlign, string> = {
+  left: "text-left",
+  center: "text-center",
+  right: "text-right",
+};
+
+function renderAssistantMarkdown(text: string, streamingCursor?: boolean): React.ReactNode {
+  const cursor = streamingCursor ? (
+    <span
+      className="inline-block w-1.5 h-4 align-middle bg-[#15803D] animate-pulse ml-0.5 rounded-[2px] motion-reduce:animate-none"
+      aria-hidden="true"
+    />
+  ) : null;
+
+  const blocks = parseMarkdownBlocks(text);
+  if (blocks.length === 1 && blocks[0].kind === "text") {
+    return (
+      <p className="whitespace-pre-line">
+        {renderInlineMd(blocks[0].content)}
+        {cursor}
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-2.5">
+      {blocks.map((block, idx) => {
+        const isLast = idx === blocks.length - 1;
+        if (block.kind === "text") {
+          const clean = block.content.replace(/^\n+|\n+$/g, "");
+          if (!clean) return isLast ? cursor : null;
+          return (
+            <div key={idx} className="whitespace-pre-line">
+              {renderInlineMd(clean)}
+              {isLast ? cursor : null}
+            </div>
+          );
+        }
+        return (
+          <div key={idx} className="w-full overflow-x-auto rounded-lg border border-[#DCE8DF] bg-white">
+            <table className="w-full border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#DCE8DF] bg-[#F7FBF8]">
+                  {block.header.map((col, colIdx) => (
+                    <th
+                      key={colIdx}
+                      className={`whitespace-nowrap px-2.5 py-1.5 font-semibold text-[#112219] ${ALIGN_CLS[block.align[colIdx] ?? "left"]}`}
+                    >
+                      {renderInlineMd(col)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DCE8DF]">
+                {block.rows.map((row, rowIdx) => (
+                  <tr key={rowIdx}>
+                    {row.map((cell, colIdx) => (
+                      <td
+                        key={colIdx}
+                        className={`px-2.5 py-1.5 align-top text-[#24382C] ${ALIGN_CLS[block.align[colIdx] ?? "left"]}`}
+                      >
+                        {renderInlineMd(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -657,9 +890,8 @@ export default function AppAsistenPage() {
                 }
               }
 
-              if (toolStr || stageStr === "photo" || stageStr === "composing") {
-                const stepName =
-                  toolStr ?? (stageStr === "photo" ? "analisis_foto_makanan" : "susun_jawaban_gizi");
+              if (toolStr || stageStr === "photo") {
+                const stepName = toolStr ?? "analisis_foto_makanan";
                 runSeq += 1;
                 activeToolRuns.push({
                   id: `run-${streamBotId}-${runSeq}`,
@@ -668,9 +900,6 @@ export default function AppAsistenPage() {
                   status: "running",
                   startedAt: nowMs,
                 });
-                if (toolStr || stageStr === "photo") {
-                  setRunPanelOpen(true);
-                }
               }
 
               if (nextLabel !== currentStepLabel) {
@@ -1203,19 +1432,7 @@ export default function AppAsistenPage() {
 
                       <div className={`min-w-0 max-w-full ${isAssistant ? "flex-1" : ""}`}>
                         {isAssistant && m.toolRuns && m.toolRuns.length > 0 && (
-                          <div className="mb-2 space-y-1.5">
-                            {m.toolRuns.map((run) => (
-                              <ToolCallCard
-                                key={run.id}
-                                name={run.toolName}
-                                summary={run.summary}
-                                status={run.status}
-                                startedAt={run.startedAt}
-                                duration={run.duration}
-                                result={run.result}
-                              />
-                            ))}
-                          </div>
+                          <ToolCallsTree runs={m.toolRuns} />
                         )}
 
                         <div
@@ -1229,16 +1446,6 @@ export default function AppAsistenPage() {
                             <ChatProgressBlock progress={m.progress} />
                           ) : (
                             <>
-                              {isAssistant && m.completedSteps && m.completedSteps.length > 0 && (
-                                <div className="mb-2 pb-2 border-b border-[#DCE8DF] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#5C6B60]">
-                                  {m.completedSteps.map((step) => (
-                                    <span key={step} className="inline-flex items-center gap-1">
-                                      <Check className="size-3 text-[#15803D] shrink-0" />
-                                      <span>{step}</span>
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
                               {m.imagePreviewUrl && (
                                 <img
                                   src={m.imagePreviewUrl}
@@ -1246,15 +1453,14 @@ export default function AppAsistenPage() {
                                   className="mb-2 max-h-48 w-auto rounded-xl object-cover border border-white/20"
                                 />
                               )}
-                              <p className="whitespace-pre-line">
-                                {m.text || (sending ? "..." : "")}
-                                {m.streaming && m.text && (
-                                  <span
-                                    className="inline-block w-1.5 h-4 align-middle bg-[#15803D] animate-pulse ml-0.5 rounded-[2px] motion-reduce:animate-none"
-                                    aria-hidden="true"
-                                  />
-                                )}
-                              </p>
+                              {isAssistant ? (
+                                renderAssistantMarkdown(
+                                  m.text || (sending ? "..." : ""),
+                                  Boolean(m.streaming && m.text)
+                                )
+                              ) : (
+                                <p className="whitespace-pre-line">{m.text}</p>
+                              )}
                             </>
                           )}
                           {m.memorySavedNote && (
