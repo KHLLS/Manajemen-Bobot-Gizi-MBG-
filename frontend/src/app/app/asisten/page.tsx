@@ -16,7 +16,7 @@ import {
   PanelRight,
   Plus,
   Search,
-  Sparkles,
+  Send,
   Trash2,
   Utensils,
   Wrench,
@@ -161,8 +161,8 @@ function ToolCallsTree({ runs }: { runs: ToolRunEntry[] }) {
                       key={run.id}
                       className="flex min-w-[168px] max-w-[260px] items-center gap-2 rounded-lg bg-white px-2.5 py-2 border border-[#DCE8DF] shadow-[0_1px_2px_rgba(17,34,25,0.04)]"
                     >
-                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-[#DCE8DF] bg-[#F7FBF8] text-[#112219]">
-                        <Icon className="h-3.5 w-3.5 text-[#15803D]" aria-hidden="true" />
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md border border-[#DCE8DF] bg-white text-[#47554B]">
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[11px] font-medium leading-tight text-[#112219]">
@@ -1394,7 +1394,7 @@ export default function AppAsistenPage() {
                     {[
                       { icon: Camera, label: "Analisis foto", onClick: () => fileInputRef.current?.click() },
                       { icon: Globe, label: "Riset Tavily", onClick: () => handleSendAssistant("Carikan info gizi terbaru tentang chia seed dan oat") },
-                      { icon: Sparkles, label: "Ringkasan Telegram", onClick: () => handleSendAssistant("Kirim ringkasan gizi hari ini ke Telegram") },
+                      { icon: Send, label: "Ringkasan Telegram", onClick: () => handleSendAssistant("Kirim ringkasan gizi hari ini ke Telegram") },
                     ].map((act) => {
                       const Icon = act.icon;
                       return (

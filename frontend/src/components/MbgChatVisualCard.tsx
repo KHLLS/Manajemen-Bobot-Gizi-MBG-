@@ -7,7 +7,6 @@ import {
   ArrowUpRight,
   CalendarClock,
   RefreshCw,
-  Sparkles,
   Wallet,
 } from "lucide-react";
 import type {
@@ -47,7 +46,7 @@ function FollowUpChips({
           onClick={() => onSend(prompt)}
           className="inline-flex items-center gap-1 rounded-full border border-[#DCE8DF] bg-white/90 px-2.5 py-1 text-[11px] font-medium text-[#24382C] transition hover:border-[#15803D]/50 hover:bg-[#F1F8F3] hover:text-[#15803D]"
         >
-          <Sparkles className="h-3 w-3 text-[#15803D]/80 shrink-0" aria-hidden="true" />
+          <ArrowUpRight className="h-3 w-3 text-[#5C6B60] shrink-0" aria-hidden="true" />
           <span>{prompt}</span>
         </button>
       ))}
@@ -205,9 +204,7 @@ function BudgetCard({
       <div className="rounded-xl border border-[#DCE8DF] bg-white/95 p-3.5 shadow-[0_1px_2px_rgba(17,34,25,0.04)] space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#EBF5EE] text-[#15803D]">
-              <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
+            <Wallet className="h-4 w-4 text-[#47554B] shrink-0" aria-hidden="true" />
             <p className="text-[12.5px] font-semibold text-[#112219]">{visual.title}</p>
           </div>
           <div className="text-right">
@@ -277,9 +274,7 @@ function WorkflowCard({
       <div className="rounded-xl border border-[#DCE8DF] bg-white/95 p-3.5 shadow-[0_1px_2px_rgba(17,34,25,0.04)] space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#EBF5EE] text-[#15803D]">
-              <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
+            <CalendarClock className="h-4 w-4 text-[#47554B] shrink-0" aria-hidden="true" />
             <div>
               <p className="text-[12.5px] font-semibold text-[#112219]">{visual.title}</p>
               <p className="text-[10.5px] text-[#5C6B60]">{visual.subtitle}</p>
@@ -326,9 +321,7 @@ function FixConnectionCard({
     <div className="mt-2.5 rounded-xl border border-[#F59E0B]/35 bg-[#FFFBEB] p-3.5 shadow-[0_1px_2px_rgba(17,34,25,0.04)]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-start gap-2.5 min-w-0">
-          <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#FEF3C7] text-[#B45309]">
-            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-          </span>
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" aria-hidden="true" />
           <div className="min-w-0">
             <p className="text-xs font-semibold text-[#78350F]">{visual.title}</p>
             <p className="mt-0.5 text-[11.5px] leading-relaxed text-[#92400E]">{visual.detail}</p>
