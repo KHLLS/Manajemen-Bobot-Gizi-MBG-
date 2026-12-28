@@ -8,7 +8,8 @@ import os
 import re
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Literal
+from urllib.parse import urlparse
 from uuid import UUID
 
 import httpx
@@ -28,7 +29,7 @@ from .calendar_oauth import (
     refresh_calendar_access_token,
     verify_and_consume_calendar_state,
 )
-from .config import get_settings
+from .config import get_ai_settings_snapshot, get_settings, update_ai_settings
 from .food_analyzer import ImageValidationError, analyze_food_photo, analyze_food_text
 from .llm import LLMGatewayError
 from .nutrition import calculate_nutrition_targets, generate_diet_recommendation
@@ -142,6 +143,29 @@ class AdminNutritionItemPayload(BaseModel):
     carbs_g: float = Field(default=0.0, ge=0.0, le=500.0)
     fat_g: float = Field(default=0.0, ge=0.0, le=500.0)
     fiber_g: float = Field(default=0.0, ge=0.0, le=500.0)
+
+
+class AdminAiSettingsPayload(BaseModel):
+    provider_mode: str | None = None
+    base_url: str | None = None
+    model: str | None = None
+    guardrail_model: str | None = None
+    session_id: str | None = None
+    api_key: str | None = None
+    fallback_base_url: str | None = None
+    fallback_model: str | None = None
+    fallback_guardrail_model: str | None = None
+    embedding_model: str | None = None
+    fallback_api_key: str | None = None
+    tavily_api_key: str | None = None
+
+
+class AdminAiTestPayload(BaseModel):
+    target: Literal["primary", "fallback"] = "primary"
+    provider_mode: str | None = None
+    base_url: str | None = None
+    model: str | None = None
+    api_key: str | None = None
 
 
 _SAFE_ASK_CONTEXT_KEYS = frozenset(
@@ -1120,3 +1144,123 @@ def admin_delete_nutrition(
 @app.get("/api/admin/audit")
 def admin_audit(admin: AuthenticatedUser = Depends(require_admin)) -> dict[str, Any]:
     return {"events": get_audit_events()}
+
+
+@app.get("/api/admin/ai-settings")
+def admin_get_ai_settings(
+    admin: AuthenticatedUser = Depends(require_admin),
+) -> dict[str, Any]:
+    check_rate_limit(f"admin-ai:{admin.user_id}", max_requests=20, window_s=60)
+    return get_ai_settings_snapshot()
+
+
+@app.put("/api/admin/ai-settings")
+def admin_update_ai_settings(
+    payload: AdminAiSettingsPayload,
+    admin: AuthenticatedUser = Depends(require_admin),
+) -> dict[str, Any]:
+    check_rate_limit(f"admin-ai:{admin.user_id}", max_requests=20, window_s=60)
+    try:
+        return update_ai_settings(payload.model_dump(exclude_none=True))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/admin/ai-settings/test")
+def admin_test_ai_settings(
+    payload: AdminAiTestPayload,
+    admin: AuthenticatedUser = Depends(require_admin),
+) -> dict[str, Any]:
+    check_rate_limit(f"admin-ai:{admin.user_id}", max_requests=20, window_s=60)
+    saved = get_ai_settings_snapshot(include_raw_secrets=True)
+
+    if payload.target == "fallback":
+        saved_base_url = str(saved.get("fallback_base_url") or "").strip().rstrip("/")
+        saved_model = str(saved.get("fallback_model") or "").strip()
+        saved_key = str(saved.get("fallback_api_key") or "").strip()
+    else:
+        saved_base_url = str(saved.get("base_url") or "").strip().rstrip("/")
+        saved_model = str(saved.get("model") or "").strip()
+        saved_key = str(saved.get("api_key") or "").strip()
+
+    base_url = (payload.base_url or saved_base_url).strip().rstrip("/")
+    model = (payload.model or saved_model).strip()
+    raw_key = (payload.api_key or "").strip()
+    mode = (payload.provider_mode or str(saved.get("provider_mode") or "opencode")).strip().lower()
+
+    if not base_url or not model:
+        raise HTTPException(status_code=400, detail="Alamat server AI dan nama model wajib diisi.")
+
+    parsed_target = urlparse(base_url)
+    parsed_saved = urlparse(saved_base_url)
+    if parsed_target.scheme not in ("http", "https") or not parsed_target.netloc:
+        raise HTTPException(status_code=400, detail="Alamat server AI wajib diawali http:// atau https://.")
+
+    same_origin = (
+        bool(parsed_saved.netloc)
+        and parsed_target.scheme.lower() == parsed_saved.scheme.lower()
+        and parsed_target.netloc.lower() == parsed_saved.netloc.lower()
+    )
+    if not raw_key or raw_key.startswith("****"):
+        if not same_origin:
+            raise HTTPException(
+                status_code=400,
+                detail="Masukkan API Key baru saat menguji alamat server AI yang berbeda.",
+            )
+        api_key = saved_key
+    else:
+        api_key = raw_key
+
+    if not api_key:
+        raise HTTPException(status_code=400, detail="API Key wajib diisi sebelum tes koneksi.")
+
+    if base_url.endswith("/chat/completions"):
+        endpoint = base_url
+    elif payload.target == "fallback" and not base_url.endswith("/v1"):
+        endpoint = f"{base_url}/v1/chat/completions"
+    else:
+        endpoint = f"{base_url}/chat/completions"
+
+    is_local = parsed_target.hostname in {"localhost", "127.0.0.1"}
+    headers: dict[str, str] = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "User-Agent": "mbg-nutrition/1.0",
+    }
+    req_body: dict[str, Any] = {
+        "model": model,
+        "messages": [{"role": "user", "content": "ok"}],
+        "max_tokens": 5,
+    }
+    if payload.target == "primary" and mode == "opencode":
+        headers["x-opencode-session"] = str(saved.get("session_id") or "mbg-nutrition-session")
+        req_body["reasoning_effort"] = "none"
+
+    start = time.perf_counter()
+    try:
+        with httpx.Client(trust_env=not is_local, timeout=15.0) as client:
+            resp = client.post(endpoint, headers=headers, json=req_body)
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Gagal terhubung ke server AI: {exc}") from exc
+
+    latency_ms = round((time.perf_counter() - start) * 1000)
+    if resp.status_code >= 400:
+        detail = ""
+        try:
+            err_body = resp.json()
+            err_obj = err_body.get("error")
+            detail = err_obj.get("message", "") if isinstance(err_obj, dict) else str(err_obj or "")
+        except ValueError:
+            detail = resp.text[:160]
+        msg = f"Server AI menolak permintaan ({resp.status_code})"
+        if detail:
+            msg += f": {detail}"
+        raise HTTPException(status_code=502, detail=msg)
+
+    return {
+        "ok": True,
+        "target": payload.target,
+        "latency_ms": latency_ms,
+        "model": model,
+        "message": f"Koneksi berhasil ({latency_ms} ms)",
+    }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Check, CheckCircle2, Pencil, ShieldAlert, X } from "lucide-react";
 import { AppShellSidebar } from "@/components/AppShellSidebar";
+import { AdminAiConfigSection } from "@/components/AdminAiConfigSection";
 import { Seek } from "@/components/bencho/seek/Seek";
 import { SlideConfirm } from "@/components/bencho/slide-confirm/SlideConfirm";
 import { ToastStack } from "@/components/bencho/toast-stack/ToastStack";
@@ -241,6 +242,9 @@ export default function AdminConsolePage() {
             sparkline={[1.9, 1.8, 1.7, 1.6, 1.5, 1.5, 1.4]}
           />
         </section>
+
+        {/* AI Connection & Model Settings (AA Studio style) */}
+        <AdminAiConfigSection apiBaseUrl={API_BASE_URL} />
 
         {/* Main 7/5 Grid */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

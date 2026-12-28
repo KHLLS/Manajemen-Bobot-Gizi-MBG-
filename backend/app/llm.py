@@ -80,8 +80,9 @@ def chat_completion(
             "messages": messages,
             "temperature": temperature,
             "max_tokens": max_tokens,
-            "reasoning_effort": "none",
         }
+        if cfg.llm_provider_mode == "opencode":
+            payload["reasoning_effort"] = "none"
         if tools:
             payload["tools"] = tools
 
@@ -89,8 +90,9 @@ def chat_completion(
             "Authorization": f"Bearer {cfg.opencode_api_key}",
             "Content-Type": "application/json",
             "User-Agent": USER_AGENT,
-            SESSION_HEADER: cfg.opencode_session,
         }
+        if cfg.llm_provider_mode == "opencode":
+            headers[SESSION_HEADER] = cfg.opencode_session
         try:
             data = post(cfg.opencode_chat_url, payload, headers, CHAT_TIMEOUT_SECONDS)
             return _extract_choice_message(data)

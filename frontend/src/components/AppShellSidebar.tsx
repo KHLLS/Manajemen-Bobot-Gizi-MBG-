@@ -40,6 +40,7 @@ const APP_ITEMS: ShellNavItem[] = [
 
 const ADMIN_ITEMS: ShellNavItem[] = [
   { id: "admin", label: "Ringkasan Sistem", href: "/admin", icon: "admin" },
+  { id: "ai-config", label: "Koneksi & Model AI", href: "/admin#ai-config", icon: "account" },
   { id: "dataset", label: "Dataset Nutrisi TKPI", href: "/admin#dataset", icon: "dataset" },
   { id: "audit", label: "Audit jev & OpenWA", href: "/admin#audit", icon: "audit" },
   { id: "dashboard", label: "Kembali ke App", href: "/app", icon: "dashboard" },
