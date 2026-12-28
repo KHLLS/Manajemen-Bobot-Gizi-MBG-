@@ -325,7 +325,32 @@ function extractAnalystCard(text: string): MbgVisualAnalyst | null {
     }
   }
 
-  // 2. Fallback to bullet / numbered nutrition lines ("Label: 120 kkal" or "Protein: 26 g")
+  // 2. Calorie-first prose bullet extractor ("- Nasi putih kukus sekitar 200 gram, memberi sekitar 260 kkal...")
+  const kcalRe = /(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(?:kkal|kcal|kalori)\b/i;
+  const anyBulletRe = /^\s*(?:[-*•]|\d+[.)])\s+(.+)$/;
+  const kcalItems: { label: string; value: number; valueText: string; unit?: string }[] = [];
+  for (const raw of lines) {
+    const bm = raw.match(anyBulletRe);
+    if (!bm) continue;
+    const cleaned = bm[1].replace(/[*`]/g, "").trim();
+    const km = cleaned.match(kcalRe);
+    if (!km) continue;
+    const value = parseNumberId(km[1]);
+    if (value === null || value <= 0) continue;
+
+    let label = cleaned
+      .split(/\s*(?::|\(|,| - |\bsekitar\b|\bmemberi\b|\bmengandung\b|\bdengan\b|\bkurang\s+lebih\b)\s*/i)[0]
+      .replace(/\s+\d+(?:[.,]\d+)?\s*(?:gram|gr|g|ml|buah|potong|porsi|sdm|sdt)\b.*$/i, "")
+      .trim();
+    if (!label || label.length > 48 || /^(?:total|sisa)\b/i.test(label)) continue;
+    kcalItems.push({ label, value, valueText: formatNumberId(value, "kkal"), unit: "kkal" });
+  }
+  if (kcalItems.length >= 2) {
+    const built = buildAnalyst(kcalItems, "Kalori per Menu");
+    if (built) return built;
+  }
+
+  // 3. Fallback to bullet / numbered nutrition lines ("Label: 120 kkal" or "Protein: 26 g")
   const bulletItems: { label: string; value: number; valueText: string; unit?: string }[] = [];
   const lineRe = /^\s*(?:[-*•]|\d+[.)])\s+\**([^:\n*-]+?)\**\s*[:\-]\s*(.+)$/;
   for (const raw of lines) {
