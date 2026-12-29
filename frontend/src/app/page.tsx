@@ -182,6 +182,9 @@ export default function LandingPage() {
                 Menggabungkan kalkulasi gizi deterministik, agen AI ber-memori, dan kanal pesan
                 sehari-hari dalam satu sistem yang terukur.
               </p>
+              <p className="text-xs font-medium text-[#15803D] mt-2.5">
+                Kelas: 3AIDA2 · Group 7
+              </p>
             </div>
 
             <div className="space-y-3 pt-1">
@@ -203,6 +206,15 @@ export default function LandingPage() {
                   </div>
                 </div>
               ))}
+
+              <div className="glass-card rounded-2xl p-3.5">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-[#5C6B60]">
+                  Project Supervisor
+                </p>
+                <p className="font-editorial text-lg text-[#112219] leading-tight mt-0.5">
+                  M. Riza Iqbal Latief, S.T.
+                </p>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 text-xs pt-1">
