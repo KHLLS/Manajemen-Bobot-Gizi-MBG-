@@ -1,47 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { ArrowRight, CalendarCheck, MessageSquareText } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, MessageSquareText } from "lucide-react";
 import { PrismNav } from "@/components/PrismNav";
 import { MbgLogo } from "@/components/MbgLogo";
 import { ICONS, MbgStackDiagram, STACK_ITEMS } from "@/components/MbgStackDiagram";
 import { MbgIntegrationFlow } from "@/components/MbgIntegrationFlow";
+import { MbgScreenReveal } from "@/components/MbgScreenReveal";
 import { Marquee } from "@/components/Marquee";
 import { MosslineHero } from "@/components/MosslineHero";
 import { AnimatedMetricsBar } from "@/components/AnimatedMetricsBar";
-import { StackedBars } from "@/components/bencho/stacked-bars/StackedBars";
-import { ContextMeter } from "@/components/bencho/context-meter/ContextMeter";
-import { Seek } from "@/components/bencho/seek/Seek";
-import { Scrub } from "@/components/bencho/time-scrubber/Scrub";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
-import { FOOD_CATALOG } from "@/lib/nutrition";
 
 export default function LandingPage() {
-  const [tkpiQuery, setTkpiQuery] = useState("");
-  const [mealTimeMin, setMealTimeMin] = useState(750);
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
-
-  const filteredFoods = useMemo(() => {
-    const q = tkpiQuery.trim().toLowerCase();
-    if (!q) return FOOD_CATALOG.slice(0, 3);
-    return FOOD_CATALOG.filter(
-      (f) =>
-        f.name.toLowerCase().includes(q) ||
-        f.portionLabel.toLowerCase().includes(q) ||
-        f.source.toLowerCase().includes(q),
-    ).slice(0, 3);
-  }, [tkpiQuery]);
-
-  const formattedMealTime = useMemo(() => {
-    const h = Math.floor(mealTimeMin / 60) % 24;
-    const m = mealTimeMin % 60;
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-  }, [mealTimeMin]);
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,126 +76,7 @@ export default function LandingPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Card 1: StackedBars */}
-          <Card as="article" className="p-6 sm:p-7 flex flex-col justify-between gap-6">
-            <CardHeader
-              title="Analitik Kalori & Makronutrien"
-              description="Geser atau sentuh tiap batang harian dan mingguan untuk melihat komposisi Protein, Karbohidrat, Lemak, dan Serat secara presisi."
-              action={<Badge tone="success" size="sm" dot>Live</Badge>}
-            />
-            <CardContent className="p-0">
-              <div className="rounded-xl bg-[#F4FAF6] border border-[#DCE8DF] p-4 flex justify-center overflow-x-auto">
-                <StackedBars
-                  title="Asupan Kalori"
-                  unit="kkal"
-                  categories={["Protein", "Karbo", "Lemak", "Serat"]}
-                  dayLabel="Hari"
-                  weekLabel="Minggu"
-                  overLabel="Surplus"
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Card 2: ContextMeter Field */}
-          <Card as="article" className="p-6 sm:p-7 flex flex-col justify-between gap-6">
-            <CardHeader
-              title="Peta Anggaran Porsi Harian"
-              description="Visualisasikan sisa anggaran kalori Anda dalam matriks titik yang responsif dan uji simulasi penghematan porsi makan siang."
-              action={<Badge tone="info" size="sm">Simulasi</Badge>}
-            />
-            <CardContent className="p-0">
-              <div className="rounded-xl bg-[#F4FAF6] border border-[#DCE8DF] p-4 flex justify-center overflow-x-auto">
-                <ContextMeter
-                  style="Field"
-                  title="Matriks Kalori"
-                  total={1850}
-                  unit="kkal"
-                  actionLabel="Hemat Porsi"
-                  undoLabel="Pulihkan"
-                  kinds={[
-                    { id: "sys", name: "Sarapan", k: 380 },
-                    { id: "chat", name: "Makan Siang", k: 640 },
-                    { id: "tools", name: "Camilan", k: 180 },
-                    { id: "files", name: "Makan Malam", k: 420 },
-                    { id: "mem", name: "Serat", k: 90 },
-                  ]}
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Card 3: Seek Live TKPI Search */}
-          <Card as="article" className="p-6 sm:p-7 flex flex-col justify-between gap-6">
-            <CardHeader
-              title="Pencarian Pangan Lokal TKPI"
-              description="Temukan nilai energi, protein, karbohidrat, dan sumber bahan pangan Indonesia secara instan sebelum dicatat ke log harian."
-              action={<Badge tone="success" size="sm">1.146 item</Badge>}
-            />
-            <CardContent className="p-0">
-              <div className="rounded-xl bg-[#F4FAF6] border border-[#DCE8DF] p-5 flex flex-col gap-4">
-                <div className="flex justify-center">
-                  <Seek
-                    defaultOpen
-                    width={260}
-                    value={tkpiQuery}
-                    onQueryChange={setTkpiQuery}
-                    placeholder="Cari tempe, nasi, ayam..."
-                  />
-                </div>
-                <div className="space-y-2">
-                  {filteredFoods.length === 0 ? (
-                    <EmptyState
-                      bare
-                      title="Tidak ada pangan cocok"
-                      text='Coba kata kunci "tempe", "nasi", atau "ikan".'
-                    />
-                  ) : (
-                    filteredFoods.map((food) => (
-                      <div
-                        key={food.id}
-                        className="px-3.5 py-2.5 rounded-xl bg-white border border-[#DCE8DF] flex items-center justify-between text-xs shadow-[0_1px_2px_rgba(17,34,25,0.03)]"
-                      >
-                        <div className="min-w-0">
-                          <span className="font-semibold text-[#112219]">{food.name}</span>
-                          <span className="ml-2 text-[#5C6B60]">
-                            {food.gramsDefault} g · {food.source}
-                          </span>
-                        </div>
-                        <Badge tone="success" size="sm">
-                          {food.kcalPer100g} kkal
-                        </Badge>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Card 4: Scrub Meal Prep Scheduler */}
-          <Card as="article" className="p-6 sm:p-7 flex flex-col justify-between gap-6">
-            <CardHeader
-              title="Penjadwalan Meal Prep & Pengingat"
-              description="Geser penggaris waktu untuk menjadwalkan pengingat makan malam atau sesi belanja bahan ke Google Calendar dan WhatsApp."
-              action={<Badge tone="neutral" size="sm">Calendar</Badge>}
-            />
-            <CardContent className="p-0">
-              <div className="rounded-xl bg-[#F4FAF6] border border-[#DCE8DF] p-4 flex flex-col items-center gap-3">
-                <Scrub
-                  format="24h"
-                  step="15"
-                  start={mealTimeMin}
-                  onMinutesChange={setMealTimeMin}
-                />
-                <Badge tone="success" size="md" icon={<CalendarCheck size={13} />}>
-                  Pengingat terjadwal pukul {formattedMealTime} WIB
-                </Badge>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <MbgScreenReveal />
       </section>
 
       {/* Section 02: Inspirasi Porsi Gizi Indonesia */}
@@ -535,11 +390,9 @@ export default function LandingPage() {
               </Button>
             </form>
             {subscribed && (
-              <div className="mt-2">
-                <Badge tone="success" size="sm" dot>
-                  Tersimpan di prototipe lokal (tidak mengirim jaringan eksternal).
-                </Badge>
-              </div>
+              <p className="mt-2 text-xs font-medium text-[#15803D]">
+                Tersimpan di prototipe lokal (tidak mengirim jaringan eksternal).
+              </p>
             )}
           </div>
         </div>
