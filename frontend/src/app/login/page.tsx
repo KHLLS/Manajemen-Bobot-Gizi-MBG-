@@ -146,10 +146,7 @@ function LoginFormContent() {
     <div className="w-full max-w-md mx-auto">
       <Card className="p-6 sm:p-8 shadow-[0_24px_60px_rgba(17,34,25,0.08)]">
         <div className="flex items-center gap-2.5 mb-4">
-          <MbgLogo
-            size={38}
-            className="shrink-0 rounded-full shadow-[0_4px_12px_rgba(17,34,25,0.24)]"
-          />
+          <MbgLogo size={34} className="shrink-0" />
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#15803D]">
               Akun Personal MBG

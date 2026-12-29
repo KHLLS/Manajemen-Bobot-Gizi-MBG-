@@ -1,21 +1,38 @@
-"use client";
-
-import { useId } from "react";
-
 export type MbgLogoProps = {
   size?: number;
+  variant?: "mark" | "seal";
   className?: string;
   decorative?: boolean;
 };
 
 /**
- * Tunas Neraca MBG: custom geometric brand mark uniting a forest seal,
- * a balanced portion bowl/scale arc, twin symmetrical leaves forming an "M",
- * and a mint equilibrium point representing ideal weight balance & 3 macros.
+ * Monogram Neraca M: clean, classic architectural emblem for MBG.
+ * Twin upright pillars (energy intake & expenditure), a precision horizon base
+ * (deterministic calculation), and a single emerald fulcrum beneath the "M" valley.
  */
-export function MbgLogo({ size = 32, className = "", decorative = true }: MbgLogoProps) {
-  const uid = useId().replace(/:/g, "");
-  const gradId = `mbg-logo-grad-${uid}`;
+export function MbgLogo({
+  size = 28,
+  variant = "mark",
+  className = "",
+  decorative = true,
+}: MbgLogoProps) {
+  const isSeal = variant === "seal";
+  const fg = isSeal ? "#FFFFFF" : "#112219";
+  const accent = isSeal ? "#4ADE80" : "#15803D";
+
+  const paths = (
+    <>
+      {/* Monogram arsitektural "M": dua pilar tegak (asupan vs kebutuhan energi) */}
+      <path
+        d="M 4.5 5.5 H 7.5 L 16 15.6 L 24.5 5.5 H 27.5 V 21 H 24.5 V 9.2 L 16 19.3 L 7.5 9.2 V 21 H 4.5 Z"
+        fill={fg}
+      />
+      {/* Garis horizon neraca: presisi perhitungan deterministik */}
+      <rect x="4.5" y="24.4" width="23" height="2.1" fill={fg} />
+      {/* Titik tumpu ekuilibrium: poros keseimbangan bobot ideal */}
+      <path d="M 16 20.9 L 18.9 24.4 H 13.1 Z" fill={accent} />
+    </>
+  );
 
   return (
     <svg
@@ -29,45 +46,14 @@ export function MbgLogo({ size = 32, className = "", decorative = true }: MbgLog
       role={decorative ? undefined : "img"}
       aria-label={decorative ? undefined : "Logo MBG"}
     >
-      <defs>
-        <linearGradient id={gradId} x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#16803C" />
-          <stop offset="100%" stopColor="#0F3D24" />
-        </linearGradient>
-      </defs>
-
-      {/* Lingkaran segel hutan */}
-      <rect x="1" y="1" width="30" height="30" rx="15" fill={`url(#${gradId})`} />
-      <rect
-        x="1.5"
-        y="1.5"
-        width="29"
-        height="29"
-        rx="14.5"
-        stroke="#FFFFFF"
-        strokeOpacity="0.18"
-      />
-
-      {/* Titik inti ekuilibrium (poros bobot ideal & pilar ke-3 makronutrien) */}
-      <circle cx="16" cy="8" r="1.95" fill="#86EFAC" />
-
-      {/* Dua daun simetris membentuk siluet monogram "M" */}
-      <path
-        d="M 14.9 16.2 C 14.9 11.4 12.1 8.6 8.1 8.7 C 8.2 13.0 10.9 16.2 14.9 16.2 Z"
-        fill="#FFFFFF"
-      />
-      <path
-        d="M 17.1 16.2 C 17.1 11.4 19.9 8.6 23.9 8.7 C 23.8 13.0 21.1 16.2 17.1 16.2 Z"
-        fill="#FFFFFF"
-      />
-
-      {/* Mangkuk porsi terukur sekaligus lengan neraca yang stabil */}
-      <path
-        d="M 8.7 19.2 A 7.3 5.6 0 0 0 23.3 19.2"
-        stroke="#FFFFFF"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-      />
+      {isSeal ? (
+        <>
+          <rect width="32" height="32" rx="7" fill="#112219" />
+          <g transform="translate(3.2 3.2) scale(0.8)">{paths}</g>
+        </>
+      ) : (
+        paths
+      )}
     </svg>
   );
 }

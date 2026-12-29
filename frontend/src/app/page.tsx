@@ -481,7 +481,7 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-8">
           <div className="md:col-span-4">
             <div className="flex items-center gap-2.5">
-              <MbgLogo size={34} className="shrink-0 rounded-full" />
+              <MbgLogo size={30} className="shrink-0" />
               <div>
                 <p className="font-editorial text-2xl leading-none text-[#112219]">MBG</p>
                 <p className="text-xs font-semibold text-[#15803D] mt-0.5">

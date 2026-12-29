@@ -125,7 +125,7 @@ export function AppShellSidebar({
       {/* Mobile Header Bar */}
       <div className="lg:hidden sticky top-0 z-40 h-14 px-4 glass-sidebar border-b flex items-center justify-between">
         <Link href={homeHref} className="flex items-center gap-2">
-          <MbgLogo size={28} className="shrink-0 rounded-full" />
+          <MbgLogo size={24} className="shrink-0" />
           <span className="font-editorial text-lg font-medium text-[#112219]">
             MBG
           </span>
@@ -157,7 +157,7 @@ export function AppShellSidebar({
             <div>
               <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#E2EAE3]">
                 <Link href={homeHref} onClick={() => setDrawerOpen(false)} className="flex items-center gap-2.5">
-                  <MbgLogo size={32} className="shrink-0 rounded-full" />
+                  <MbgLogo size={28} className="shrink-0" />
                   <span className="font-editorial text-lg font-medium text-[#112219]">
                     MBG
                   </span>
@@ -235,10 +235,7 @@ export function AppShellSidebar({
             }
           >
             <Link href={homeHref} className="flex items-center gap-2.5 overflow-hidden">
-              <MbgLogo
-                size={32}
-                className="shrink-0 rounded-full shadow-[0_2px_8px_rgba(17,34,25,0.22)]"
-              />
+              <MbgLogo size={28} className="shrink-0" />
               {!collapsed && (
                 <div className="flex flex-col">
                   <span className="font-editorial text-lg font-medium leading-none text-[#112219]">

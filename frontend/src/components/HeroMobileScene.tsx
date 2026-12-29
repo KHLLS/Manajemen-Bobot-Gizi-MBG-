@@ -183,10 +183,7 @@ export function HeroMobileScene() {
             className="absolute left-[184px] xl:left-[208px] top-[214px] w-20 h-20 rounded-full glass-card flex flex-col items-center justify-center shadow-[0_18px_40px_rgba(21,128,61,0.22)] mbg-hub-pulse"
             style={{ transform: "translateZ(40px)" }}
           >
-            <MbgLogo
-              size={32}
-              className="shrink-0 rounded-full shadow-[0_4px_14px_rgba(17,34,25,0.28)]"
-            />
+            <MbgLogo size={28} className="shrink-0" />
             <span className="text-[10px] font-bold tracking-wider text-[#112219] mt-0.5">
               MBG
             </span>
@@ -302,7 +299,7 @@ function PhoneFrame({
         {/* App Header + Interactive Tab Switch */}
         <div className="px-4 py-3 bg-white/65 backdrop-blur-md border-b border-white/80 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <MbgLogo size={28} className="shrink-0 rounded-full" />
+            <MbgLogo size={24} className="shrink-0" />
             <div>
               <p className="text-xs font-bold text-[#112219] leading-none">
                 Asisten MBG

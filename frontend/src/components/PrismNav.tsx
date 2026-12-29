@@ -26,10 +26,7 @@ export function PrismNav({ activeHref }: { activeHref?: string }) {
             href="/"
             className="flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-full hover:bg-[#F3F7F4] transition-colors"
           >
-            <MbgLogo
-              size={32}
-              className="shrink-0 rounded-full shadow-[0_2px_8px_rgba(17,34,25,0.22)]"
-            />
+            <MbgLogo size={28} className="shrink-0" />
             <span className="font-editorial text-lg font-medium tracking-tight text-[#112219]">
               MBG
             </span>

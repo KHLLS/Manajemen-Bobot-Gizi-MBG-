@@ -320,10 +320,9 @@ export function MbgIntegrationFlow() {
                 {activeItem.subtitle}
               </p>
             </div>
-            <MbgLogo
-              size={44}
-              className="relative z-10 shrink-0 rounded-full shadow-[0_4px_14px_rgba(17,34,25,0.28)]"
-            />
+            <span className="relative z-10 w-11 h-11 rounded-full bg-white border border-[#DCE8DF] flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(17,34,25,0.08)]">
+              <MbgLogo size={24} />
+            </span>
           </div>
         </div>
 
