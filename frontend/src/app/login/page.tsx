@@ -3,7 +3,8 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowRight, CalendarCheck, CheckCircle2, Info, Leaf, Mail } from "lucide-react";
+import { ArrowRight, CalendarCheck, CheckCircle2, Info, Mail } from "lucide-react";
+import { MbgLogo } from "@/components/MbgLogo";
 import { PrismNav } from "@/components/PrismNav";
 import { LabelInput } from "@/components/bencho/label-input/LabelInput";
 import { Button } from "@/components/ui/button";
@@ -145,9 +146,10 @@ function LoginFormContent() {
     <div className="w-full max-w-md mx-auto">
       <Card className="p-6 sm:p-8 shadow-[0_24px_60px_rgba(17,34,25,0.08)]">
         <div className="flex items-center gap-2.5 mb-4">
-          <span className="w-9 h-9 rounded-full bg-[#15803D] text-white flex items-center justify-center shadow-[0_4px_12px_rgba(21,128,61,0.28)]">
-            <Leaf size={18} strokeWidth={2.2} aria-hidden="true" />
-          </span>
+          <MbgLogo
+            size={38}
+            className="shrink-0 rounded-full shadow-[0_4px_12px_rgba(17,34,25,0.24)]"
+          />
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#15803D]">
               Akun Personal MBG

@@ -1,5 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="16" fill="#15803d" />
-  <path d="M10 21c0-6 5-10 12-10-1 7-5 11-11 11h-1z" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M10 21l6-6" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <defs>
+    <linearGradient id="mbg-fav-grad" x1="4" y1="2" x2="28" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#16803C" />
+      <stop offset="100%" stop-color="#0F3D24" />
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="30" height="30" rx="15" fill="url(#mbg-fav-grad)" />
+  <rect x="1.5" y="1.5" width="29" height="29" rx="14.5" stroke="#FFFFFF" stroke-opacity="0.18" />
+  <circle cx="16" cy="8" r="1.95" fill="#86EFAC" />
+  <path d="M 14.9 16.2 C 14.9 11.4 12.1 8.6 8.1 8.7 C 8.2 13.0 10.9 16.2 14.9 16.2 Z" fill="#FFFFFF" />
+  <path d="M 17.1 16.2 C 17.1 11.4 19.9 8.6 23.9 8.7 C 23.8 13.0 21.1 16.2 17.1 16.2 Z" fill="#FFFFFF" />
+  <path d="M 8.7 19.2 A 7.3 5.6 0 0 0 23.3 19.2" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" />
 </svg>

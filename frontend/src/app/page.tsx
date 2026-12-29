@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowRight, CalendarCheck, MessageSquareText } from "lucide-react";
 import { PrismNav } from "@/components/PrismNav";
+import { MbgLogo } from "@/components/MbgLogo";
 import { ICONS, MbgStackDiagram, STACK_ITEMS } from "@/components/MbgStackDiagram";
 import { MbgIntegrationFlow } from "@/components/MbgIntegrationFlow";
 import { Marquee } from "@/components/Marquee";
@@ -479,10 +480,15 @@ export default function LandingPage() {
       <footer id="kontak" className="border-t border-white/75 bg-white/55 backdrop-blur-xl py-12 px-4 sm:px-6 scroll-mt-24">
         <div className="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-8">
           <div className="md:col-span-4">
-            <p className="font-editorial text-2xl text-[#112219]">MBG</p>
-            <p className="text-xs font-semibold text-[#15803D] mt-0.5">
-              Manajemen Bobot &amp; Gizi
-            </p>
+            <div className="flex items-center gap-2.5">
+              <MbgLogo size={34} className="shrink-0 rounded-full" />
+              <div>
+                <p className="font-editorial text-2xl leading-none text-[#112219]">MBG</p>
+                <p className="text-xs font-semibold text-[#15803D] mt-0.5">
+                  Manajemen Bobot &amp; Gizi
+                </p>
+              </div>
+            </div>
             <p className="text-sm text-[#47554B] mt-2 leading-relaxed">
               Prototipe antarmuka asisten gizi personal dengan arsitektur hibrida
               deterministik, RAG resep Indonesia, WhatsApp, Telegram, dan Google Calendar.

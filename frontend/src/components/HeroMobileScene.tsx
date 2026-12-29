@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CalendarCheck, Check, Droplets, Leaf, MessageCircle } from "lucide-react";
+import { CalendarCheck, Check, Droplets, MessageCircle } from "lucide-react";
+import { MbgLogo } from "@/components/MbgLogo";
 
 type PhoneTab = "chat" | "summary";
 
@@ -182,9 +183,10 @@ export function HeroMobileScene() {
             className="absolute left-[184px] xl:left-[208px] top-[214px] w-20 h-20 rounded-full glass-card flex flex-col items-center justify-center shadow-[0_18px_40px_rgba(21,128,61,0.22)] mbg-hub-pulse"
             style={{ transform: "translateZ(40px)" }}
           >
-            <div className="w-8 h-8 rounded-full bg-[#15803D] text-white flex items-center justify-center shadow-[0_4px_14px_rgba(21,128,61,0.35)]">
-              <Leaf size={16} strokeWidth={2.2} />
-            </div>
+            <MbgLogo
+              size={32}
+              className="shrink-0 rounded-full shadow-[0_4px_14px_rgba(17,34,25,0.28)]"
+            />
             <span className="text-[10px] font-bold tracking-wider text-[#112219] mt-0.5">
               MBG
             </span>
@@ -300,9 +302,7 @@ function PhoneFrame({
         {/* App Header + Interactive Tab Switch */}
         <div className="px-4 py-3 bg-white/65 backdrop-blur-md border-b border-white/80 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="w-7 h-7 rounded-full bg-[#15803D] text-white flex items-center justify-center">
-              <Leaf size={13} />
-            </span>
+            <MbgLogo size={28} className="shrink-0 rounded-full" />
             <div>
               <p className="text-xs font-bold text-[#112219] leading-none">
                 Asisten MBG

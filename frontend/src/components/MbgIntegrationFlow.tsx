@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import {
   Database,
   Globe,
-  Leaf,
   Package,
   Search,
   type LucideIcon,
 } from "lucide-react";
 import { ICONS } from "./MbgStackDiagram";
+import { MbgLogo } from "./MbgLogo";
 
 type IntegrationItem = {
   id: string;
@@ -320,9 +320,10 @@ export function MbgIntegrationFlow() {
                 {activeItem.subtitle}
               </p>
             </div>
-            <span className="relative z-10 w-11 h-11 rounded-full bg-[#15803D] text-white flex items-center justify-center shrink-0 shadow-[0_4px_14px_rgba(21,128,61,0.34)]">
-              <Leaf size={20} strokeWidth={2.2} aria-hidden="true" />
-            </span>
+            <MbgLogo
+              size={44}
+              className="relative z-10 shrink-0 rounded-full shadow-[0_4px_14px_rgba(17,34,25,0.28)]"
+            />
           </div>
         </div>
 
