@@ -3,28 +3,53 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
+  ArrowRight,
   ArrowUp,
   Calculator,
+  CalendarClock,
   CalendarDays,
+  Camera,
+  Check,
   ChevronDown,
+  ChevronRight,
+  Clock,
+  Database,
+  Droplets,
+  Globe,
+  Info,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  MessageCircle,
   PanelRight,
   Plus,
+  RefreshCw,
+  Scale,
   Search,
-  LayoutDashboard,
-  MessageCircle,
+  Send,
+  Settings,
+  ShieldCheck,
+  SlidersHorizontal,
+  Utensils,
   type LucideIcon,
 } from "lucide-react";
+import { LagoonGradient } from "@/components/LagoonGradient";
 import { MbgLogo } from "@/components/MbgLogo";
-import { MbgChatVisualCard } from "@/components/MbgChatVisualCard";
+import { ICONS } from "@/components/MbgStackDiagram";
 import { FrostCloud } from "@/components/ui/frost-cloud";
 import {
   WeightForecastChart,
   type WeightActualPoint,
   type WeightForecastPoint,
 } from "@/components/WeightForecastChart";
-import type { MbgChatVisual } from "@/lib/mbg-chat-visuals";
 
-type RevealTabId = "progres" | "dashboard" | "asisten" | "jadwal" | "profil";
+type RevealTabId =
+  | "dashboard"
+  | "progres"
+  | "profil"
+  | "jadwal"
+  | "asisten"
+  | "akun";
 
 type RevealTab = {
   id: RevealTabId;
@@ -32,12 +57,14 @@ type RevealTab = {
   Icon: LucideIcon;
 };
 
+// Exact order from AppShellSidebar.tsx
 const REVEAL_TABS: RevealTab[] = [
-  { id: "progres", label: "Progres & Bobot", Icon: Activity },
   { id: "dashboard", label: "Dashboard Harian", Icon: LayoutDashboard },
-  { id: "asisten", label: "Asisten MBG", Icon: MessageCircle },
+  { id: "progres", label: "Progres & Bobot", Icon: Activity },
+  { id: "profil", label: "Ubah Profil & Target", Icon: Calculator },
   { id: "jadwal", label: "Jadwal Makan", Icon: CalendarDays },
-  { id: "profil", label: "Profil & Target", Icon: Calculator },
+  { id: "asisten", label: "Asisten MBG", Icon: MessageCircle },
+  { id: "akun", label: "Pengaturan Akun", Icon: Settings },
 ];
 
 const ACTUAL_BY_RANGE: Record<7 | 30 | 90, WeightActualPoint[]> = {
@@ -65,71 +92,69 @@ const ACTUAL_BY_RANGE: Record<7 | 30 | 90, WeightActualPoint[]> = {
 
 const FORECAST_PTS: WeightForecastPoint[] = [
   { label: "29 Des", weight: 74.2 },
-  { label: "+4 Mg", weight: 72.5 },
-  { label: "+8 Mg", weight: 70.9 },
-  { label: "+12 Mg", weight: 69.4 },
+  { label: "+4 Mg", weight: 72.4 },
+  { label: "+8 Mg", weight: 70.6 },
+  { label: "+12 Mg", weight: 68.8 },
 ];
 
-const WEIGH_HISTORY = [
-  { date: "29 Des", weight: "74,2 kg", delta: "-0,3 kg", note: "Pagi sebelum sarapan" },
-  { date: "27 Des", weight: "74,5 kg", delta: "-0,3 kg", note: "Pagi sebelum sarapan" },
-  { date: "25 Des", weight: "74,8 kg", delta: "-0,3 kg", note: "Sesuai target defisit" },
-  { date: "22 Des", weight: "75,1 kg", delta: "-0,3 kg", note: "Rutin mingguan" },
-  { date: "19 Des", weight: "75,4 kg", delta: "-0,4 kg", note: "Latihan kardio 3x" },
-  { date: "15 Des", weight: "75,8 kg", delta: "-0,3 kg", note: "Pagi sebelum sarapan" },
-  { date: "12 Des", weight: "76,1 kg", delta: "-0,2 kg", note: "Awal program Mr. owo" },
-];
-
-const DAILY_MACROS = [
+const DASHBOARD_MACROS = [
   { label: "Protein", current: 112, target: 135, unit: "g", color: "#15803D" },
-  { label: "Karbohidrat", current: 174, target: 230, unit: "g", color: "#0F766E" },
-  { label: "Lemak", current: 48, target: 65, unit: "g", color: "#D97706" },
-  { label: "Serat", current: 22, target: 28, unit: "g", color: "#2E8B57" },
+  { label: "Karbohidrat", current: 174, target: 230, unit: "g", color: "#4D7C0F" },
+  { label: "Lemak", current: 48, target: 65, unit: "g", color: "#B45309" },
+  { label: "Gula (WHO)", current: 18, target: 50, unit: "g", color: "#15803D" },
+  { label: "Garam/Natrium", current: 1420, target: 2000, unit: "mg", color: "#0F766E" },
+  { label: "Serat (WHO)", current: 22, target: 28, unit: "g", color: "#15803D" },
 ];
 
-const TODAY_MEALS = [
-  { slot: "Sarapan", time: "07:05 WIB", menu: "Rolled oats, 2 telur rebus, pisang kepok", kcal: 420 },
-  { slot: "Makan Siang", time: "12:40 WIB", menu: "Dada ayam panggang 150 g, nasi merah, brokoli", kcal: 615 },
-  { slot: "Camilan", time: "16:10 WIB", menu: "Tempe kukus 80 g & apel malang", kcal: 230 },
-  { slot: "Makan Malam", time: "19:00 WIB", menu: "Rencana: Ikan kembung bakar & tumis kangkung", kcal: 250 },
+const MINI_TREND_BARS = [
+  { h1: 18, h2: 12, h3: 8 },
+  { h1: 24, h2: 14, h3: 10 },
+  { h1: 20, h2: 16, h3: 7 },
+  { h1: 26, h2: 15, h3: 9 },
+  { h1: 22, h2: 13, h3: 11 },
+  { h1: 14, h2: 10, h3: 6 },
 ];
 
-const ASSISTANT_HISTORY = [
-  { title: "Sisa kalori makan malam...", time: "29 Des, 18:10", active: true },
-  { title: "Alternatif pengganti nasi", time: "28 Des, 12:30", active: false },
-  { title: "Menu tinggi protein hemat", time: "27 Des, 19:05", active: false },
-  { title: "Jadwal pengingat makan", time: "26 Des, 08:20", active: false },
-];
-
-const ASSISTANT_VISUAL: MbgChatVisual = {
-  kind: "analyst",
-  title: "Perbandingan Kalori per Menu",
-  items: [
-    { label: "Ikan Kembung", value: 240, valueText: "240 kkal", unit: "kkal", color: "#15803D" },
-    { label: "Nasi Merah", value: 180, valueText: "180 kkal", unit: "kkal", color: "#0F766E" },
-    { label: "Tumis Kangkung", value: 85, valueText: "85 kkal", unit: "kkal", color: "#2E8B57" },
-  ],
-  total: 505,
-  sources: ["TKPI Kemenkes", "USDA / Profil Harian"],
-  followUps: [],
-};
-
-const MEAL_SCHEDULE = [
-  { time: "07:00 WIB", title: "Sarapan Tinggi Protein", menu: "Oats, 2 telur rebus, pisang", budget: "450 kkal", sync: "Google Calendar · OpenWA" },
-  { time: "12:30 WIB", title: "Makan Siang Nusantara", menu: "Dada ayam, nasi merah, brokoli", budget: "700 kkal", sync: "Google Calendar · Telegram" },
-  { time: "16:00 WIB", title: "Camilan Serat & Buah", menu: "Tempe kukus & apel malang", budget: "250 kkal", sync: "OpenWA" },
-  { time: "19:00 WIB", title: "Makan Malam Ringan", menu: "Ikan kembung bakar & kangkung", budget: "550 kkal", sync: "Google Calendar · OpenWA" },
+const SIMULATION_MODES = [
+  { label: "Sesuai Pola Aktual", sub: "-500 kkal/hari", active: true },
+  { label: "Defisit Terkendali", sub: "-500 kkal/hari", active: false },
+  { label: "Defisit Ringan", sub: "-300 kkal/hari", active: false },
+  { label: "Maintenance", sub: "0 kkal/hari", active: false },
+  { label: "Surplus Massa Otot", sub: "+300 kkal/hari", active: false },
 ];
 
 const ACTIVITY_LEVELS = [
-  { id: "sedentary", label: "Sedentary", desc: "Kerja meja, minim olahraga", factor: "x1.2", active: false },
-  { id: "light", label: "Aktivitas Ringan", desc: "Olahraga 1-3x/minggu", factor: "x1.375", active: false },
-  { id: "moderate", label: "Aktivitas Sedang", desc: "Olahraga teratur 3-5x/minggu", factor: "x1.55", active: true },
-  { id: "active", label: "Aktif", desc: "Latihan intens 6-7x/minggu", factor: "x1.725", active: false },
+  { label: "Sedentary", desc: "Kerja meja, minim olahraga", factor: "x1.2", active: false },
+  { label: "Aktivitas Ringan", desc: "Jalan santai / olahraga 1-3x/minggu", factor: "x1.375", active: false },
+  { label: "Aktivitas Sedang", desc: "Olahraga teratur 3-5x/minggu", factor: "x1.55", active: true },
+  { label: "Aktif", desc: "Latihan intens 6-7x/minggu", factor: "x1.725", active: false },
 ];
 
+const SCHEDULE_SLOTS = [
+  { title: "Sarapan Tinggi Protein", meta: "Pukul 07:30 WIB · 25% anggaran", selected: false },
+  { title: "Makan Siang Nusantara", meta: "Pukul 12:30 WIB · 35% anggaran", selected: false },
+  { title: "Camilan Sore", meta: "Pukul 16:00 WIB · 10% anggaran", selected: false },
+  { title: "Makan Malam Seimbang", meta: "Pukul 19:00 WIB · 30% anggaran", selected: true },
+];
+
+const ASSISTANT_HISTORY = [
+  { title: "Chat Baru", meta: "29 Des, 10:49 · 0 pesan", active: true },
+  { title: "Berapa sisa kalori dan prote...", meta: "28 Des, 15:23 · 1 pesan", active: false },
+  { title: "Berikan alternatif karbohidr...", meta: "27 Des, 02:13 · 1 pesan", active: false },
+  { title: "Catat makan siang saya: na...", meta: "27 Des, 01:33 · 1 pesan", active: false },
+];
+
+const QUICK_ADD_ITEMS = [
+  "Alpukat Segar",
+  "Apel Merah",
+  "Bayam Rebus",
+  "Brokoli Kukus",
+];
+
+const RULER_TICKS = Array.from({ length: 21 }, (_, i) => i);
+
 export function MbgScreenReveal() {
-  const [activeTab, setActiveTab] = useState<RevealTabId>("progres");
+  const [activeTab, setActiveTab] = useState<RevealTabId>("dashboard");
   const [rangeDays, setRangeDays] = useState<7 | 30 | 90>(30);
   const [filmState, setFilmState] = useState<"wait" | "run" | "done">("wait");
   const windowRef = useRef<HTMLDivElement | null>(null);
@@ -174,7 +199,11 @@ export function MbgScreenReveal() {
   );
 
   return (
-    <div className={`mbg-sr-root ${filmState === "run" ? "is-film-run" : ""} ${filmState === "wait" ? "is-film-wait" : ""}`}>
+    <div
+      className={`mbg-sr-root ${filmState === "run" ? "is-film-run" : ""} ${
+        filmState === "wait" ? "is-film-wait" : ""
+      }`}
+    >
       <div className="mbg-sr-lib">
         {/* Left Tab Rail (exact hermesUI .lp-lib__side / .lp-lib__menu) */}
         <div className="mbg-sr-side">
@@ -208,61 +237,505 @@ export function MbgScreenReveal() {
         <div className="mbg-sr-body">
           <div ref={windowRef} className="mbg-sr-window">
             <div className="mbg-sr-frame">
-              <div key={activeTab} className="mbg-sr-view" role="tabpanel" aria-label={activeMeta.label}>
-                {/* Authentic Collapsed MBG AppShellSidebar Rail */}
-                <aside className="w-14 shrink-0 border-r border-[#E2EAE3] bg-[#F7FBF8] flex flex-col items-center py-4 gap-5">
-                  <div className="mbg-sr-rail-item" style={{ ["--ri" as string]: 0 }}>
-                    <MbgLogo size={22} />
+              <div
+                key={activeTab}
+                className="mbg-sr-view"
+                role="tabpanel"
+                aria-label={activeMeta.label}
+              >
+                {/* Authentic Collapsed MBG AppShellSidebar Rail (matches Image 1 & Image 7) */}
+                <aside className="w-14 shrink-0 border-r border-[#DCE8DF] bg-[#F7FBF8] flex flex-col items-center py-3.5 justify-between">
+                  <div className="flex flex-col items-center gap-3">
+                    <div className="mbg-sr-rail-item" style={{ ["--ri" as string]: 0 }}>
+                      <MbgLogo size={22} />
+                    </div>
+                    <span
+                      className="w-7 h-7 rounded-lg border border-[#DCE8DF] bg-white text-[#5C6B60] flex items-center justify-center"
+                      aria-hidden="true"
+                    >
+                      <ChevronRight size={13} />
+                    </span>
+                    <div className="flex flex-col items-center gap-1.5 pt-1">
+                      {REVEAL_TABS.map((tab, idx) => {
+                        const Icon = tab.Icon;
+                        const active = tab.id === activeTab;
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => handleSelectTab(tab.id)}
+                            title={tab.label}
+                            aria-label={tab.label}
+                            style={{ ["--ri" as string]: idx + 1 }}
+                            className={`mbg-sr-rail-item w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+                              active
+                                ? "bg-[#112219] text-white shadow-sm"
+                                : "text-[#5C6B60] hover:bg-[#EBF2EC] hover:text-[#112219]"
+                            }`}
+                          >
+                            <Icon size={16} strokeWidth={1.85} aria-hidden="true" />
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="w-6 h-px bg-[#DCE8DF]" aria-hidden="true" />
-                  <div className="flex flex-col items-center gap-2">
-                    {REVEAL_TABS.map((tab, idx) => {
-                      const Icon = tab.Icon;
-                      const active = tab.id === activeTab;
-                      return (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => handleSelectTab(tab.id)}
-                          title={tab.label}
-                          aria-label={tab.label}
-                          style={{ ["--ri" as string]: idx + 1 }}
-                          className={`mbg-sr-rail-item w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
-                            active
-                              ? "bg-[#112219] text-white"
-                              : "text-[#5C6B60] hover:bg-[#EBF2EC] hover:text-[#112219]"
-                          }`}
-                        >
-                          <Icon size={16} strokeWidth={1.9} aria-hidden="true" />
-                        </button>
-                      );
-                    })}
-                  </div>
+
+                  <span
+                    className="w-9 h-9 rounded-xl border border-[#DCE8DF] bg-white text-[#5C6B60] flex items-center justify-center"
+                    aria-hidden="true"
+                  >
+                    <LogOut size={15} />
+                  </span>
                 </aside>
 
                 {/* Native 1104px MBG App Screen Content */}
-                <div className="flex-1 min-w-0 bg-[#FAFCFA]">
-                  {/* TAB 1: PROGRES & BOBOT (1:1 /app/progres) */}
-                  {activeTab === "progres" && (
-                    <div className="p-5 space-y-3.5">
-                      <header className="mbg-sr-title flex items-end justify-between gap-4 border-b border-[#EAF0EC] pb-3">
+                <div className="flex-1 min-w-0 bg-[#EDF7F0]">
+                  {/* TAB 1: DASHBOARD HARIAN (1:1 Image 2) */}
+                  {activeTab === "dashboard" && (
+                    <div className="p-5 space-y-4">
+                      <header className="mbg-sr-title flex items-center justify-between gap-4">
                         <div>
-                          <p className="text-[11px] font-semibold uppercase tracking-widest text-[#15803D]">
-                            Progres &amp; Proyeksi Bobot
+                          <p className="text-[10.5px] font-semibold uppercase tracking-widest text-[#15803D]">
+                            WORKSPACE GIZI HARIAN
                           </p>
-                          <h3 className="font-editorial text-[28px] leading-tight text-[#112219] mt-0.5">
-                            Progres Berat Badan Mr. owo
+                          <h3 className="font-editorial text-[30px] leading-tight text-[#112219]">
+                            Halo, Mr. owo
                           </h3>
+                          <p className="text-xs text-[#47554B] mt-0.5 tabular-nums">
+                            Anggaran 2.150 kkal · Protein target 135 g · Tanpa pantangan alergi
+                          </p>
                         </div>
-                        <p className="text-xs text-[#5C6B60] tabular-nums">
-                          Target 70,0 kg · Laju -0,45 kg/minggu
-                        </p>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span className="inline-flex items-center gap-2 h-9 px-3 rounded-full bg-white border border-[#DCE8DF] text-xs font-medium text-[#112219] tabular-nums">
+                            <CalendarDays size={13} className="text-[#15803D]" aria-hidden="true" />
+                            <span>12/29/2026</span>
+                          </span>
+                          <span className="w-9 h-9 rounded-full bg-white border border-[#DCE8DF] flex items-center justify-center text-[#47554B]">
+                            <Search size={14} aria-hidden="true" />
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white border border-[#DCE8DF] text-xs font-semibold text-[#112219]">
+                            <Plus size={13} aria-hidden="true" />
+                            <span>Catat Cepat</span>
+                          </span>
+                        </div>
                       </header>
 
-                      <div className="grid grid-cols-12 gap-5 items-start">
-                        <div className="mbg-sr-rise col-span-8 min-w-0" style={{ ["--si" as string]: 0 }}>
+                      {/* Top 3-column bento matching Image 2 */}
+                      <div className="grid grid-cols-3 gap-4 items-stretch">
+                        {/* Card 1: Kalori Terpakai & Porsi Waktu Makan */}
+                        <div
+                          className="mbg-sr-rise rounded-2xl border border-[#DCE8DF] bg-white p-4 flex flex-col justify-between gap-3"
+                          style={{ ["--si" as string]: 0 }}
+                        >
+                          <div className="flex items-center gap-3.5">
+                            <div className="relative w-16 h-16 shrink-0">
+                              <svg viewBox="0 0 64 64" className="w-full h-full -rotate-90" aria-hidden="true">
+                                <circle cx="32" cy="32" r="26" fill="none" stroke="#EAF0EC" strokeWidth="6" />
+                                <circle
+                                  cx="32"
+                                  cy="32"
+                                  r="26"
+                                  fill="none"
+                                  stroke="#15803D"
+                                  strokeWidth="6"
+                                  strokeLinecap="round"
+                                  strokeDasharray="163.36"
+                                  strokeDashoffset="49"
+                                />
+                              </svg>
+                              <span className="absolute inset-0 flex items-center justify-center text-xs font-bold text-[#112219] tabular-nums">
+                                70%
+                              </span>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5C6B60]">
+                                KALORI TERPAKAI
+                              </p>
+                              <p className="text-xl font-bold text-[#112219] tabular-nums leading-tight mt-0.5">
+                                1.515 kkal
+                              </p>
+                              <p className="text-[11px] font-medium text-[#15803D] mt-0.5 tabular-nums">
+                                Sisa 635 kkal hari ini
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            <p className="text-xs font-medium text-[#112219]">Porsi Waktu Makan</p>
+                            <p className="text-2xl font-bold text-[#112219] tabular-nums leading-none">
+                              1.515{" "}
+                              <span className="text-xs font-normal text-[#5C6B60]">
+                                dari 2.150 kkal
+                              </span>
+                            </p>
+                            <div className="h-5 rounded-md overflow-hidden flex gap-0.5 bg-[#EAF0EC]">
+                              <div className="h-full bg-[#15803D]" style={{ width: "26%" }} />
+                              <div className="h-full bg-[#D97706]" style={{ width: "20%" }} />
+                              <div className="h-full bg-[#2E8B57]" style={{ width: "24%" }} />
+                              <div className="h-full bg-[#86C59C]" style={{ width: "10%" }} />
+                              <div className="h-full bg-[#E5EEE8]" style={{ width: "20%" }} />
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 pt-0.5 text-[10.5px] text-[#47554B]">
+                              {[
+                                { label: "Sisa Kalori", color: "#E5EEE8" },
+                                { label: "Sarapan", color: "#D97706" },
+                                { label: "Makan Siang", color: "#15803D" },
+                                { label: "Camilan", color: "#2E8B57" },
+                                { label: "Makan Malam", color: "#86C59C" },
+                              ].map((chip) => (
+                                <span
+                                  key={chip.label}
+                                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F5F9F6] border border-[#E4EEE7]"
+                                >
+                                  <span
+                                    className="w-2 h-2 rounded-[2px] shrink-0"
+                                    style={{ backgroundColor: chip.color }}
+                                  />
+                                  <span>{chip.label}</span>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Card 2: Progres Nutrisi & Hidrasi */}
+                        <div
+                          className="mbg-sr-rise rounded-2xl border border-[#DCE8DF] bg-white p-4 flex flex-col justify-between gap-2.5"
+                          style={{ ["--si" as string]: 1 }}
+                        >
+                          <div>
+                            <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5C6B60]">
+                              MAKRONUTRIEN &amp; AIR
+                            </p>
+                            <h4 className="font-editorial text-lg text-[#112219] leading-tight">
+                              Progres Nutrisi
+                            </h4>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            {DASHBOARD_MACROS.map((m) => {
+                              const pct = Math.min(100, Math.round((m.current / m.target) * 100));
+                              return (
+                                <div key={m.label} className="space-y-0.5">
+                                  <div className="flex items-center justify-between text-[11px]">
+                                    <span className="font-medium text-[#112219]">{m.label}</span>
+                                    <span className="tabular-nums text-[#47554B]">
+                                      <strong className="text-[#112219]">{m.current}</strong> /{" "}
+                                      {m.target} {m.unit}
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 rounded-full bg-[#EDF3EE] overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full"
+                                      style={{ width: `${pct}%`, backgroundColor: m.color }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="rounded-xl bg-[#F4F9F5] border border-[#E4EEE7] px-3 py-2 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Droplets size={14} className="text-[#15803D] shrink-0" aria-hidden="true" />
+                              <div className="leading-tight">
+                                <p className="text-[11px] font-semibold text-[#112219] tabular-nums">
+                                  1.75 L / 2.5 L
+                                </p>
+                                <p className="text-[10px] text-[#5C6B60]">Hidrasi harian</p>
+                              </div>
+                            </div>
+                            <span className="px-2 py-1 rounded-lg bg-white border border-[#DCE8DF] text-[10.5px] font-semibold text-[#112219] tabular-nums">
+                              +250 ml
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Card 3: Tren Asupan 20 Hari & Timbangan Terbaru */}
+                        <div
+                          className="mbg-sr-rise rounded-2xl border border-[#DCE8DF] bg-white p-4 flex flex-col justify-between gap-3"
+                          style={{ ["--si" as string]: 2 }}
+                        >
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold text-[#112219]">
+                                Tren Asupan 20 Hari
+                              </p>
+                              <div className="inline-flex rounded-full bg-[#F1F6F2] p-0.5 text-[10.5px]">
+                                <span className="px-2 py-0.5 text-[#5C6B60]">Hari</span>
+                                <span className="px-2 py-0.5 rounded-full bg-white text-[#112219] font-semibold shadow-xs">
+                                  Minggu
+                                </span>
+                              </div>
+                            </div>
+                            <p className="text-2xl font-bold text-[#112219] tabular-nums leading-none">
+                              14.820{" "}
+                              <span className="text-xs font-normal text-[#5C6B60]">kkal</span>
+                            </p>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <div className="h-24 border-b border-[#EAF0EC] flex items-end justify-end gap-2 px-2 pb-1">
+                              {MINI_TREND_BARS.map((bar, i) => (
+                                <div key={i} className="w-2.5 flex flex-col gap-0.5 items-stretch">
+                                  <div
+                                    className="rounded-xs bg-[#B45309]"
+                                    style={{ height: `${bar.h3}px` }}
+                                  />
+                                  <div
+                                    className="rounded-xs bg-[#4D7C0F]"
+                                    style={{ height: `${bar.h2}px` }}
+                                  />
+                                  <div
+                                    className="rounded-xs bg-[#15803D]"
+                                    style={{ height: `${bar.h1}px` }}
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                            <div className="flex items-center justify-between text-[10px] text-[#5C6B60] tabular-nums">
+                              <span>12 Agu</span>
+                              <span>29 Des</span>
+                            </div>
+                          </div>
+
+                          <div className="pt-2 border-t border-[#EAF0EC] flex items-center justify-between gap-2">
+                            <div className="min-w-0 leading-tight">
+                              <p className="text-[10.5px] text-[#5C6B60]">
+                                Timbangan Terbaru{" "}
+                                <span className="font-semibold text-[#15803D]">
+                                  Grafik &amp; Forecast
+                                </span>
+                              </p>
+                              <p className="text-xs font-semibold text-[#112219] tabular-nums mt-0.5">
+                                74.2 kg (6 catatan)
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="h-7 w-11 px-2 rounded-lg border border-[#DCE8DF] bg-[#FAFCFA] text-[11px] text-[#8A998E] flex items-center">
+                                kg
+                              </span>
+                              <span className="h-7 px-2.5 rounded-lg bg-[#7CB68E] text-white text-[11px] font-semibold flex items-center">
+                                Catat
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Bottom 7/5 Grid matching Image 2 */}
+                      <div className="grid grid-cols-12 gap-4 items-start">
+                        <div className="col-span-7 rounded-2xl border border-[#DCE8DF] bg-white p-4 space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <h4 className="font-editorial text-xl text-[#112219] leading-tight">
+                                Log Makan Hari Ini
+                              </h4>
+                              <p className="text-[11px] text-[#5C6B60]">
+                                Ketik menu sendiri, unggah foto makanan, atau pilih menu cepat di bawah.
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 text-[11px]">
+                            {["Semua", "Sarapan", "Makan Siang", "Camilan", "Makan Malam"].map(
+                              (slot, idx) => (
+                                <span
+                                  key={slot}
+                                  className={`px-2.5 py-1 rounded-lg font-medium ${
+                                    idx === 0
+                                      ? "bg-white border border-[#DCE8DF] text-[#112219] font-semibold shadow-2xs"
+                                      : "text-[#5C6B60]"
+                                  }`}
+                                >
+                                  {slot}
+                                </span>
+                              )
+                            )}
+                          </div>
+
+                          <div className="rounded-xl border border-[#E4EEE7] bg-[#FAFCFA] p-3 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-[11.5px] font-semibold text-[#112219]">
+                                Catat Makanan Sendiri / Foto
+                              </p>
+                              <div className="inline-flex items-center gap-1 rounded-lg bg-[#EFF5F0] p-0.5 text-[10.5px]">
+                                <span className="px-2 py-0.5 rounded-md bg-white text-[#112219] font-semibold inline-flex items-center gap-1">
+                                  <Utensils size={11} aria-hidden="true" />
+                                  <span>Ketik Makanan</span>
+                                </span>
+                                <span className="px-2 py-0.5 text-[#5C6B60] inline-flex items-center gap-1">
+                                  <Camera size={11} aria-hidden="true" />
+                                  <span>Upload Foto</span>
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-12 gap-2 text-[11px]">
+                              <div className="col-span-8 h-8 px-2.5 rounded-lg border border-[#DCE8DF] bg-white text-[#8A998E] flex items-center truncate">
+                                Mis. Telur balado 2 sama nasi uduk 2 sendok nasi
+                              </div>
+                              <div className="col-span-4 h-8 px-2.5 rounded-lg border border-[#DCE8DF] bg-white text-[#8A998E] flex items-center">
+                                Auto
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-12 gap-2 text-[11px]">
+                              <div className="col-span-4 h-8 px-2.5 rounded-lg border border-[#DCE8DF] bg-white text-[#112219] font-semibold flex items-center justify-between">
+                                <span className="text-[#5C6B60]">-</span>
+                                <span>1x</span>
+                                <span className="text-[#5C6B60]">+</span>
+                              </div>
+                              <div className="col-span-5 h-8 px-2.5 rounded-lg border border-[#DCE8DF] bg-white text-[#112219] flex items-center justify-between">
+                                <span>Makan Siang</span>
+                                <ChevronDown size={12} className="text-[#5C6B60]" aria-hidden="true" />
+                              </div>
+                              <div className="col-span-3 h-8 rounded-lg bg-[#5A9E72] text-white font-semibold flex items-center justify-center">
+                                Catat
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-[#47554B]">
+                            <span className="text-[#5C6B60]">Tambah cepat:</span>
+                            {QUICK_ADD_ITEMS.map((item) => (
+                              <span
+                                key={item}
+                                className="px-2 py-0.5 rounded-full border border-[#DCE8DF] bg-white text-[#112219] font-medium"
+                              >
+                                + {item}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="col-span-5 space-y-3">
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white p-4 space-y-2.5">
+                            <div>
+                              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#15803D]">
+                                TARGET PERILAKU HARIAN
+                              </p>
+                              <h4 className="font-editorial text-lg text-[#112219] leading-tight">
+                                Checklist Kebiasaan Baik
+                              </h4>
+                            </div>
+                            <div className="space-y-2 text-xs">
+                              <div className="flex items-center gap-2 text-[#8A998E] line-through">
+                                <span className="w-4 h-4 rounded-sm bg-[#112219] text-white flex items-center justify-center shrink-0">
+                                  <Check size={11} />
+                                </span>
+                                <span>Sarapan tinggi protein (&gt;= 15g)</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-[#112219]">
+                                <span className="w-4 h-4 rounded-sm border border-[#C6D5CA] shrink-0" />
+                                <span>Minum 2.5 L air putih</span>
+                              </div>
+                              <div className="flex items-center gap-2 text-[#112219]">
+                                <span className="w-4 h-4 rounded-sm border border-[#C6D5CA] shrink-0" />
+                                <span>Makan malam &lt;= 19:00 WIB</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white px-4 py-3 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <CalendarDays size={15} className="text-[#15803D] shrink-0" aria-hidden="true" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-[#112219]">
+                                  Jadwal Makan &amp; Calendar
+                                </p>
+                                <p className="text-[10.5px] text-[#5C6B60] truncate">
+                                  Atur jam pengingat harian ke Google Calendar
+                                </p>
+                              </div>
+                            </div>
+                            <ArrowRight size={14} className="text-[#5C6B60] shrink-0" aria-hidden="true" />
+                          </div>
+
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white px-4 py-3 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <MessageCircle size={15} className="text-[#15803D] shrink-0" aria-hidden="true" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-[#112219]">
+                                  Asisten MBG (WA &amp; Telegram)
+                                </p>
+                                <p className="text-[10.5px] text-[#5C6B60] truncate">
+                                  Tanya rekomendasi menu dari sisa kalori Anda
+                                </p>
+                              </div>
+                            </div>
+                            <ArrowRight size={14} className="text-[#5C6B60] shrink-0" aria-hidden="true" />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 2: PROGRES & BOBOT (1:1 Image 3) */}
+                  {activeTab === "progres" && (
+                    <div className="p-5 space-y-4">
+                      <header className="flex items-end justify-between gap-4">
+                        <div>
+                          <p className="text-[10.5px] font-semibold uppercase tracking-widest text-[#15803D]">
+                            MONITORING BOBOT &amp; PROYEKSI
+                          </p>
+                          <h3 className="font-editorial text-[30px] leading-tight text-[#112219]">
+                            Progres Berat Badan
+                          </h3>
+                          <p className="text-xs text-[#47554B]">
+                            Pantau rata-rata 7 hari dan estimasi pencapaian target berbasis tren nyata &amp; neraca kalori.
+                          </p>
+                        </div>
+                        <div className="inline-flex items-center gap-1 rounded-full bg-white border border-[#DCE8DF] p-1 text-xs shrink-0">
+                          {([7, 30, 90] as const).map((d) => (
+                            <button
+                              key={d}
+                              type="button"
+                              onClick={() => setRangeDays(d)}
+                              className={`px-3 py-1 rounded-full font-medium transition-colors ${
+                                rangeDays === d
+                                  ? "bg-[#112219] text-white"
+                                  : "text-[#47554B] hover:text-[#112219]"
+                              }`}
+                            >
+                              {d} Hari
+                            </button>
+                          ))}
+                        </div>
+                      </header>
+
+                      {/* 4 KPI cards matching Image 3 */}
+                      <div className="grid grid-cols-4 gap-3">
+                        {[
+                          { label: "BERAT TERKINI", value: "74.2 kg", sub: "-1.9 kg (30 hari)", accent: false },
+                          { label: "IMT ASIA-PASIFIK", value: "24.2", sub: "Normal (Ideal 18.5-24.9)", accent: false },
+                          { label: "LAJU FORECAST", value: "-0.45 kg/mg", sub: "-500 kkal/hari", accent: false },
+                          { label: "ESTIMASI TARGET", value: "9 Minggu", sub: "Est. 02 Mar · Mr. owo", accent: true },
+                        ].map((kpi) => (
+                          <div key={kpi.label} className="rounded-2xl border border-[#DCE8DF] bg-white p-3.5">
+                            <div className="flex items-center justify-between">
+                              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5C6B60]">
+                                {kpi.label}
+                              </p>
+                              <Info size={12} className="text-[#8A998E]" aria-hidden="true" />
+                            </div>
+                            <p
+                              className={`mt-1.5 text-xl font-bold tabular-nums ${
+                                kpi.accent ? "text-[#15803D]" : "text-[#112219]"
+                              }`}
+                            >
+                              {kpi.value}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[#5C6B60] tabular-nums">{kpi.sub}</p>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* 8/4 split matching Image 3 */}
+                      <div className="grid grid-cols-12 gap-4 items-start">
+                        <div className="col-span-8 min-w-0">
                           <WeightForecastChart
-                            title="Proyeksi Berat Mr. owo 2026"
+                            title="Kurva Bobot & Forecast 12 Minggu"
                             actualPts={ACTUAL_BY_RANGE[rangeDays]}
                             forecastPts={FORECAST_PTS}
                             targetWeightKg={70.0}
@@ -273,34 +746,52 @@ export function MbgScreenReveal() {
                           />
                         </div>
 
-                        <div className="mbg-sr-rise col-span-4 space-y-4" style={{ ["--si" as string]: 1 }}>
-                          <div className="rounded-2xl border border-[#DCE8DF] bg-white p-4">
-                            <div className="flex items-center justify-between pb-3 border-b border-[#EAF0EC]">
-                              <p className="text-sm font-semibold text-[#112219]">
-                                Riwayat Timbangan
+                        <div className="col-span-4 space-y-3">
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white p-4 space-y-2.5">
+                            <div>
+                              <h4 className="font-editorial text-lg text-[#112219]">
+                                Simulasi Pola Kalori
+                              </h4>
+                              <p className="text-[11px] text-[#5C6B60]">
+                                Pilih pola defisit/surplus untuk melihat dampak proyeksi 12 minggu ke depan.
                               </p>
-                              <span className="text-[11px] text-[#5C6B60] tabular-nums">
-                                Mr. owo · 7 catatan
-                              </span>
                             </div>
-                            <div className="divide-y divide-[#F0F4F1]">
-                              {WEIGH_HISTORY.map((row) => (
+                            <div className="rounded-xl border border-[#E4EEE7] divide-y divide-[#F0F4F1] overflow-hidden">
+                              {SIMULATION_MODES.map((m) => (
                                 <div
-                                  key={row.date}
-                                  className="py-2.5 flex items-center justify-between gap-2 text-xs"
+                                  key={m.label}
+                                  className={`px-3 py-2 flex items-center gap-2.5 text-xs ${
+                                    m.active ? "bg-[#F5F9F6]" : "bg-white"
+                                  }`}
                                 >
-                                  <div className="min-w-0">
-                                    <p className="font-medium text-[#112219]">{row.date}</p>
-                                    <p className="text-[11px] text-[#5C6B60] truncate">{row.note}</p>
-                                  </div>
-                                  <div className="text-right tabular-nums shrink-0">
-                                    <p className="font-semibold text-[#112219]">{row.weight}</p>
-                                    <p className="text-[10.5px] font-medium text-[#15803D]">
-                                      {row.delta}
-                                    </p>
+                                  <span
+                                    className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                                      m.active ? "border-[#15803D]" : "border-[#C6D5CA]"
+                                    }`}
+                                  >
+                                    {m.active && <span className="w-2 h-2 rounded-full bg-[#15803D]" />}
+                                  </span>
+                                  <div className="leading-tight">
+                                    <p className="font-semibold text-[#112219] text-[11.5px]">{m.label}</p>
+                                    <p className="text-[10px] text-[#5C6B60] tabular-nums">{m.sub}</p>
                                   </div>
                                 </div>
                               ))}
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white p-4 space-y-2">
+                            <div className="flex items-center gap-2">
+                              <Scale size={14} className="text-[#15803D]" aria-hidden="true" />
+                              <h4 className="font-editorial text-base text-[#112219]">
+                                Catat Timbangan
+                              </h4>
+                            </div>
+                            <div className="h-8 px-3 rounded-lg border border-[#DCE8DF] bg-[#FAFCFA] text-[11px] text-[#8A998E] flex items-center">
+                              Berat badan (kg), mis. 74.0
+                            </div>
+                            <div className="h-8 rounded-lg bg-[#7CB68E] text-white text-xs font-semibold flex items-center justify-center">
+                              Simpan Timbangan
                             </div>
                           </div>
                         </div>
@@ -308,335 +799,591 @@ export function MbgScreenReveal() {
                     </div>
                   )}
 
-                  {/* TAB 2: DASHBOARD HARIAN (1:1 /app) */}
-                  {activeTab === "dashboard" && (
-                    <div className="p-6 space-y-5">
-                      <header className="flex items-center justify-between gap-4 border-b border-[#EAF0EC] pb-4">
-                        <div>
-                          <p className="text-[11px] font-semibold uppercase tracking-widest text-[#15803D]">
-                            Workspace Gizi Harian
+                  {/* TAB 3: UBAH PROFIL & TARGET (1:1 Images 4 & 5) */}
+                  {activeTab === "profil" && (
+                    <div className="p-5 space-y-4">
+                      <header className="flex items-start justify-between gap-4">
+                        <div className="max-w-[680px]">
+                          <p className="text-[10.5px] font-semibold uppercase tracking-widest text-[#15803D]">
+                            ONBOARDING PROFIL &amp; KEBUTUHAN KALORI
                           </p>
-                          <h3 className="font-editorial text-[32px] leading-tight text-[#112219] mt-0.5">
-                            Halo, Mr. owo
+                          <h3 className="font-editorial text-[30px] leading-tight text-[#112219]">
+                            Hitung anggaran gizi harian Anda
                           </h3>
-                          <p className="text-xs text-[#47554B] mt-1 tabular-nums">
-                            Anggaran 2.150 kkal · Protein target 135 g · Tanpa pantangan alergi
+                          <p className="text-xs text-[#47554B] mt-0.5">
+                            Sesuaikan data tubuh dan tujuan diet. Kalkulator langsung menghitung BMR (Mifflin-St Jeor), TDEE, dan target makronutrien secara deterministik.
                           </p>
                         </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white border border-[#DCE8DF] text-xs font-medium text-[#112219] tabular-nums">
-                            <CalendarDays size={13} className="text-[#15803D]" aria-hidden="true" />
-                            <span>29 Des 2026</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-white border border-[#DCE8DF] text-xs text-[#5C6B60] w-44">
-                            <Search size={13} aria-hidden="true" />
-                            <span>Cari menu TKPI...</span>
-                          </span>
-                          <span className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full bg-[#15803D] text-white text-xs font-semibold">
-                            <Plus size={13} aria-hidden="true" />
-                            <span>Catat Cepat</span>
-                          </span>
+                        <div className="rounded-2xl border border-[#DCE8DF] bg-white px-3.5 py-2.5 text-center shrink-0">
+                          <div className="flex items-center justify-center gap-1.5 mb-1">
+                            <span className="w-2 h-2 rounded-full bg-[#112219]" />
+                            <span className="w-6 h-1.5 rounded-full bg-[#DCE8DF]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#DCE8DF]" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#DCE8DF]" />
+                          </div>
+                          <p className="text-[10.5px] text-[#47554B]">
+                            Tahap 2/4: <strong className="text-[#112219]">Antropometri</strong>
+                          </p>
                         </div>
                       </header>
 
-                      <div className="grid grid-cols-4 gap-3.5">
-                        {[
-                          { label: "Kalori Masuk", value: "1.515", unit: "kkal", sub: "70% dari target 2.150 kkal" },
-                          { label: "Sisa Anggaran", value: "635", unit: "kkal", sub: "Mode Defisit Terkendali" },
-                          { label: "Protein Harian", value: "112", unit: "/ 135 g", sub: "83% target otot terpenuhi" },
-                          { label: "Batas WHO", value: "Aman", unit: "", sub: "Gula 18 g · Natrium 1.420 mg" },
-                        ].map((kpi) => (
-                          <div key={kpi.label} className="rounded-2xl border border-[#DCE8DF] bg-white p-4">
-                            <p className="text-xs text-[#5C6B60]">{kpi.label}</p>
-                            <p className="mt-1.5 text-2xl font-semibold text-[#112219] tabular-nums">
-                              {kpi.value}{" "}
-                              {kpi.unit && (
-                                <span className="text-xs font-normal text-[#5C6B60]">{kpi.unit}</span>
-                              )}
-                            </p>
-                            <p className="mt-1 text-[11px] text-[#5C6B60]">{kpi.sub}</p>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="grid grid-cols-12 gap-5">
-                        <div className="col-span-7 rounded-2xl border border-[#DCE8DF] bg-white p-5">
-                          <div className="flex items-center justify-between pb-3 border-b border-[#EAF0EC]">
-                            <h4 className="font-editorial text-xl text-[#112219]">
-                              Log Makan Hari Ini
+                      <div className="grid grid-cols-12 gap-4 items-start">
+                        <div className="col-span-7 space-y-3">
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white p-4 space-y-2.5">
+                            <h4 className="font-editorial text-lg text-[#112219]">
+                              1. Profil Dasar &amp; Jenis Kelamin
                             </h4>
-                            <span className="text-xs text-[#5C6B60] tabular-nums">
-                              4 waktu makan · Mr. owo
+                            <div className="grid grid-cols-2 gap-3 text-xs">
+                              <div>
+                                <p className="text-[11px] font-medium text-[#47554B] mb-1">
+                                  Nama Panggilan
+                                </p>
+                                <div className="h-9 px-3 rounded-xl border border-[#DCE8DF] bg-[#FAFCFA] text-[#112219] font-medium flex items-center">
+                                  Mr. owo
+                                </div>
+                              </div>
+                              <div>
+                                <p className="text-[11px] font-medium text-[#47554B] mb-1">
+                                  Jenis Kelamin
+                                </p>
+                                <div className="grid grid-cols-2 gap-1.5 h-9 p-1 rounded-xl border border-[#DCE8DF] bg-[#F4F9F5]">
+                                  <span className="rounded-lg bg-white text-[#112219] font-semibold flex items-center justify-center gap-1.5 text-[11px]">
+                                    <span className="w-2.5 h-2.5 rounded-full border-2 border-[#15803D]" />
+                                    Laki-laki
+                                  </span>
+                                  <span className="text-[#5C6B60] flex items-center justify-center text-[11px]">
+                                    Perempuan
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white p-4 space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <h4 className="font-editorial text-lg text-[#112219]">
+                                2. Antropometri Tubuh
+                              </h4>
+                              <span className="text-[10.5px] text-[#5C6B60]">Ketik angka langsung</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2.5 text-xs">
+                              {[
+                                { label: "Usia", value: "27", unit: "tahun", hint: "Rentang 10 - 110 tahun" },
+                                { label: "Berat Badan", value: "74", unit: "kg", hint: "Rentang 25 - 300 kg" },
+                                { label: "Tinggi Badan", value: "175", unit: "cm", hint: "Rentang 90 - 250 cm" },
+                              ].map((f) => (
+                                <div key={f.label} className="rounded-xl border border-[#E4EEE7] bg-[#FAFCFA] p-2.5">
+                                  <p className="text-[10.5px] font-medium text-[#47554B]">{f.label}</p>
+                                  <div className="mt-1.5 flex items-center gap-1.5">
+                                    <span className="h-7 px-2.5 rounded-lg border border-[#DCE8DF] bg-white font-semibold text-[#112219] tabular-nums flex items-center flex-1">
+                                      {f.value}
+                                    </span>
+                                    <span className="text-[10.5px] text-[#5C6B60]">{f.unit}</span>
+                                  </div>
+                                  <p className="mt-1 text-[9.5px] text-[#8A998E]">{f.hint}</p>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white p-4 space-y-2.5">
+                            <h4 className="font-editorial text-lg text-[#112219]">
+                              3. Aktivitas Harian &amp; Tujuan Diet
+                            </h4>
+                            <div className="grid grid-cols-2 gap-2">
+                              {ACTIVITY_LEVELS.map((act) => (
+                                <div
+                                  key={act.label}
+                                  className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+                                    act.active
+                                      ? "bg-[#F1F8F3] border-[#15803D] text-[#112219]"
+                                      : "bg-white border-[#E4EEE7] text-[#112219]"
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <p className="font-semibold text-[11.5px]">{act.label}</p>
+                                    <p className="text-[10px] text-[#5C6B60] truncate">{act.desc}</p>
+                                  </div>
+                                  <span className="text-[11px] font-semibold text-[#15803D] tabular-nums shrink-0">
+                                    {act.factor}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+
+                            <div className="pt-2 border-t border-[#EAF0EC] flex items-center justify-between gap-3">
+                              <div>
+                                <p className="text-[11.5px] font-semibold text-[#112219]">
+                                  Rekomendasi Otomatis (Dari Poin 1 &amp; 2)
+                                </p>
+                                <p className="text-[10px] text-[#5C6B60]">
+                                  Hitung IMT dan saran tujuan diet sebelum memilih mode di bawah.
+                                </p>
+                              </div>
+                              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#112219] text-white text-[11px] font-semibold shrink-0">
+                                <RefreshCw size={11} aria-hidden="true" />
+                                <span>Generate Rekomendasi</span>
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Right Live Nutrition Result Card matching Image 4 & 5 */}
+                        <div className="col-span-5 rounded-2xl border border-[#DCE8DF] bg-white p-4 space-y-3">
+                          <div className="relative h-24 rounded-xl overflow-hidden border border-[#E4EEE7]">
+                            <img
+                              src="/images/meal-prep-fresh.jpg"
+                              alt="Ilustrasi meal prep seimbang"
+                              className="w-full h-full object-cover"
+                            />
+                            <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-white/95 text-[10px] font-semibold text-[#112219]">
+                              Mifflin-St Jeor · Deterministik
                             </span>
                           </div>
-                          <div className="divide-y divide-[#F0F4F1]">
-                            {TODAY_MEALS.map((meal) => (
-                              <div key={meal.slot} className="py-3 flex items-center justify-between gap-4">
-                                <div>
-                                  <p className="text-sm font-semibold text-[#112219]">
-                                    {meal.slot}{" "}
-                                    <span className="text-xs font-normal text-[#5C6B60] tabular-nums">
-                                      · {meal.time}
-                                    </span>
-                                  </p>
-                                  <p className="text-xs text-[#5C6B60] mt-0.5">{meal.menu}</p>
+
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#15803D]">
+                                HASIL KALKULATOR GIZI
+                              </p>
+                              <h4 className="font-editorial text-xl text-[#112219]">
+                                Anggaran Kalori Mr. owo
+                              </h4>
+                            </div>
+                            <span className="text-xs font-semibold text-[#15803D] tabular-nums">
+                              -500 kkal
+                            </span>
+                          </div>
+
+                          <div className="rounded-xl border border-[#E4EEE7] bg-[#FAFCFA] py-3 text-center">
+                            <p className="text-3xl font-bold text-[#112219] tabular-nums leading-none">
+                              2.150
+                            </p>
+                            <p className="mt-1 text-[11px] text-[#5C6B60] tabular-nums">
+                              kkal / hari · BMR 1.715 · TDEE 2.658
+                            </p>
+                          </div>
+
+                          <div className="space-y-2 text-[11px]">
+                            {[
+                              { label: "Protein", val: "135 g (25%)", pct: 58, color: "#15803D" },
+                              { label: "Karbohidrat", val: "230 g (43%)", pct: 74, color: "#4D7C0F" },
+                              { label: "Lemak Sehat", val: "65 g (27%)", pct: 46, color: "#B45309" },
+                            ].map((m) => (
+                              <div key={m.label} className="space-y-1">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[#47554B]">{m.label}</span>
+                                  <span className="font-semibold text-[#112219] tabular-nums">{m.val}</span>
                                 </div>
-                                <span className="text-sm font-semibold text-[#112219] tabular-nums shrink-0">
-                                  {meal.kcal} kkal
+                                <div className="h-1.5 rounded-full bg-[#EDF3EE] overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full"
+                                    style={{ width: `${m.pct}%`, backgroundColor: m.color }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2.5 text-xs">
+                            <div className="rounded-xl border border-[#E4EEE7] bg-[#FAFCFA] p-2.5">
+                              <p className="text-[10.5px] text-[#5C6B60]">Target Serat</p>
+                              <p className="font-semibold text-[#112219] tabular-nums">30 g/hari</p>
+                            </div>
+                            <div className="rounded-xl border border-[#E4EEE7] bg-[#FAFCFA] p-2.5">
+                              <p className="text-[10.5px] text-[#5C6B60]">Kebutuhan Air</p>
+                              <p className="font-semibold text-[#112219] tabular-nums">2.5 L/hari</p>
+                            </div>
+                          </div>
+
+                          <div className="h-11 rounded-full border border-[#DCE8DF] bg-[#F4F9F5] p-1 flex items-center gap-3">
+                            <span className="w-9 h-9 rounded-full bg-[#112219] text-white flex items-center justify-center shrink-0">
+                              <ArrowRight size={15} />
+                            </span>
+                            <span className="text-xs font-medium text-[#47554B]">
+                              Geser simpan ke dashboard
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 4: JADWAL MAKAN (1:1 Image 6) */}
+                  {activeTab === "jadwal" && (
+                    <div className="p-5 space-y-4">
+                      <header>
+                        <p className="text-[10.5px] font-semibold uppercase tracking-widest text-[#15803D]">
+                          PENJADWALAN &amp; GOOGLE CALENDAR
+                        </p>
+                        <h3 className="font-editorial text-[30px] leading-tight text-[#112219]">
+                          Jadwal Makan &amp; Pengingat Harian
+                        </h3>
+                        <p className="text-xs text-[#47554B] mt-0.5">
+                          Pilih slot makan untuk mengatur jamnya, lalu simpan agar otomatis masuk ke Google Calendar Anda.
+                        </p>
+                      </header>
+
+                      <div className="grid grid-cols-12 gap-4 items-start">
+                        <div className="col-span-7 rounded-2xl border border-[#DCE8DF] bg-white p-5 space-y-3.5">
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <h4 className="font-editorial text-xl text-[#112219]">
+                                Slot Makan Terjadwal
+                              </h4>
+                              <p className="text-[11.5px] text-[#5C6B60] mt-0.5">
+                                Klik slot untuk mengubah jam di panel kanan, dan aktifkan slot yang ingin masuk ke Google Calendar.
+                              </p>
+                            </div>
+                            <span className="text-xs font-semibold text-[#15803D] shrink-0 tabular-nums">
+                              4 Aktif
+                            </span>
+                          </div>
+
+                          <div className="space-y-2.5">
+                            {SCHEDULE_SLOTS.map((slot) => (
+                              <div
+                                key={slot.title}
+                                className={`px-3.5 py-3 rounded-xl border flex items-center justify-between gap-3 ${
+                                  slot.selected
+                                    ? "bg-[#EFF8F2] border-[#15803D]"
+                                    : "bg-[#FAFCFA] border-[#E4EEE7]"
+                                }`}
+                              >
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <span
+                                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                                      slot.selected
+                                        ? "bg-[#15803D] text-white"
+                                        : "bg-white border border-[#DCE8DF] text-[#15803D]"
+                                    }`}
+                                  >
+                                    <Clock size={15} aria-hidden="true" />
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-[#112219]">
+                                      {slot.title}
+                                    </p>
+                                    <p className="text-[11px] text-[#5C6B60] tabular-nums">
+                                      {slot.meta}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span className="w-9 h-5 rounded-full bg-[#15803D] p-0.5 flex items-center justify-end shrink-0">
+                                  <span className="w-4 h-4 rounded-full bg-white" />
                                 </span>
                               </div>
                             ))}
                           </div>
                         </div>
 
-                        <div className="col-span-5 rounded-2xl border border-[#DCE8DF] bg-white p-5 space-y-4">
-                          <h4 className="font-editorial text-xl text-[#112219]">
-                            Komposisi Makronutrien
-                          </h4>
-                          <div className="space-y-3">
-                            {DAILY_MACROS.map((m) => {
-                              const pct = Math.min(100, Math.round((m.current / m.target) * 100));
-                              return (
-                                <div key={m.label} className="space-y-1">
-                                  <div className="flex items-center justify-between text-xs">
-                                    <span className="text-[#47554B]">{m.label}</span>
-                                    <span className="tabular-nums font-semibold text-[#112219]">
-                                      {m.current} / {m.target} {m.unit}
-                                    </span>
-                                  </div>
-                                  <div className="h-2 rounded-full bg-[#EEF5F0] overflow-hidden">
-                                    <div
-                                      className="h-full rounded-full"
-                                      style={{ width: `${pct}%`, backgroundColor: m.color }}
+                        <div className="col-span-5 space-y-3">
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white p-5 space-y-4">
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#5C6B60]">
+                                  GOOGLE CALENDAR
+                                </p>
+                                <h4 className="font-editorial text-lg text-[#112219]">
+                                  Jam Makan Malam Seimbang
+                                </h4>
+                              </div>
+                              <CalendarDays size={16} className="text-[#15803D]" aria-hidden="true" />
+                            </div>
+
+                            <div className="py-2 text-center space-y-3">
+                              <p className="text-3xl font-bold text-[#112219] tabular-nums">19:00</p>
+                              <div className="flex items-center justify-center gap-1.5 h-8">
+                                {RULER_TICKS.map((t) => {
+                                  const isCenter = t === 10;
+                                  const isMajor = t % 5 === 0;
+                                  return (
+                                    <span
+                                      key={t}
+                                      className={`w-[2px] rounded-full ${
+                                        isCenter
+                                          ? "h-7 bg-[#9A5B25]"
+                                          : isMajor
+                                          ? "h-4 bg-[#8A998E]"
+                                          : "h-2.5 bg-[#CBD8CE]"
+                                      }`}
                                     />
-                                  </div>
-                                </div>
-                              );
-                            })}
+                                  );
+                                })}
+                              </div>
+                              <p className="text-[11px] font-medium text-[#15803D]">
+                                Terhubung ke Google Calendar
+                              </p>
+                            </div>
+
+                            <div className="h-9 px-3 rounded-full border border-[#DCE8DF] bg-[#FAFCFA] text-xs font-semibold text-[#112219] flex items-center justify-center gap-1.5">
+                              <CalendarClock size={13} className="text-[#15803D]" aria-hidden="true" />
+                              <span>Simpan &amp; Jadwalkan (4 Slot Aktif)</span>
+                            </div>
+                          </div>
+
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white p-4 space-y-1.5">
+                            <div className="flex items-center gap-2">
+                              <MessageCircle size={14} className="text-[#15803D]" aria-hidden="true" />
+                              <h4 className="font-editorial text-base text-[#112219]">
+                                Pengingat Lintas Kanal
+                              </h4>
+                            </div>
+                            <p className="text-[11.5px] text-[#5C6B60] leading-relaxed">
+                              Seluruh slot makan yang aktif (Sarapan, Makan Siang, Camilan, dan Makan Malam) akan dikirim ke Google Calendar Anda, sementara pengingat WhatsApp &amp; Telegram mengikuti jam makan malam yang tersimpan.
+                            </p>
                           </div>
                         </div>
                       </div>
                     </div>
                   )}
 
-                  {/* TAB 3: ASISTEN MBG (1:1 /app/asisten double sidebar) */}
+                  {/* TAB 5: ASISTEN MBG (1:1 Image 7 - Double Sidebar + LagoonGradient + unclipped FrostCloud) */}
                   {activeTab === "asisten" && (
-                    <div className="flex min-h-[540px]">
-                      {/* Sub-Sidebar */}
-                      <div className="w-56 shrink-0 border-r border-[#DCE8DF] bg-white/80 p-3.5 flex flex-col justify-between">
-                        <div className="space-y-3">
-                          <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 shrink-0 flex items-center justify-center overflow-hidden">
-                              <FrostCloud background={false} followPointer={false} color="green" className="w-7 h-7" />
+                    <div className="flex min-h-[570px]">
+                      {/* Column 2: Chat History Sub-Sidebar */}
+                      <div className="w-[224px] shrink-0 bg-[#F2F8F4] border-r border-[#DCE8DF] p-3 flex flex-col gap-2.5">
+                        <div className="flex items-center justify-between gap-2 px-0.5">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-8 h-8 shrink-0 flex items-center justify-center">
+                              <FrostCloud background={false} color="green" className="w-8 h-8" />
                             </div>
-                            <span className="text-xs font-semibold text-[#112219] whitespace-nowrap">Asisten MBG</span>
+                            <span className="text-xs font-semibold text-[#112219] truncate">
+                              Asisten MBG
+                            </span>
                           </div>
-                          <div className="h-8 px-2.5 rounded-lg bg-[#15803D] text-white text-xs font-semibold flex items-center gap-1.5">
-                            <Plus size={13} aria-hidden="true" />
-                            <span>Chat Baru</span>
-                          </div>
-                          <div className="space-y-1">
-                            <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-[#5C6B60]">
-                              Riwayat Chat (4)
-                            </p>
-                            {ASSISTANT_HISTORY.map((item) => (
-                              <div
-                                key={item.title}
-                                className={`px-2.5 py-2 rounded-lg text-xs border ${
-                                  item.active
-                                    ? "bg-[#EBF2EC] border-[#15803D]/30 text-[#112219] font-semibold"
-                                    : "bg-transparent border-transparent text-[#47554B]"
-                                }`}
-                              >
-                                <p className="truncate">{item.title}</p>
-                                <p className="text-[10px] text-[#5C6B60] font-normal mt-0.5 tabular-nums">
-                                  {item.time}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
+                          <span className="w-7 h-7 rounded-lg bg-[#15803D] text-white flex items-center justify-center shrink-0">
+                            <Plus size={14} aria-hidden="true" />
+                          </span>
                         </div>
 
-                        <div className="h-9 px-2.5 rounded-lg border border-[#DCE8DF] bg-white flex items-center justify-between text-xs text-[#112219]">
-                          <span className="inline-flex items-center gap-1.5">
+                        <div className="h-9 px-3 rounded-xl bg-white border border-[#DCE8DF] text-[#112219] text-xs font-semibold flex items-center gap-2">
+                          <Plus size={13} className="text-[#15803D]" aria-hidden="true" />
+                          <span>Chat Baru</span>
+                        </div>
+
+                        <div className="flex-1 space-y-1 pt-1">
+                          <p className="px-1 text-[10px] font-semibold uppercase tracking-wider text-[#5C6B60]">
+                            RIWAYAT CHAT (4)
+                          </p>
+                          {ASSISTANT_HISTORY.map((item) => (
+                            <div
+                              key={item.title}
+                              className={`rounded-xl px-2.5 py-2 border ${
+                                item.active
+                                  ? "bg-white border-[#15803D]/35 text-[#112219]"
+                                  : "border-transparent text-[#47554B]"
+                              }`}
+                            >
+                              <p className="text-xs font-medium truncate leading-snug">
+                                {item.title}
+                              </p>
+                              <p className="text-[10px] text-[#5C6B60] mt-0.5 tabular-nums truncate">
+                                {item.meta}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="pt-2 border-t border-[#DCE8DF]">
+                          <div className="h-9 px-3 rounded-xl border border-[#DCE8DF] bg-white text-xs font-semibold text-[#112219] flex items-center gap-2">
                             <PanelRight size={13} className="text-[#15803D]" aria-hidden="true" />
                             <span>Proses Run</span>
-                          </span>
-                          <span className="tabular-nums text-[11px] font-semibold text-[#5C6B60]">4</span>
+                          </div>
                         </div>
                       </div>
 
-                      {/* Main Chat Thread */}
-                      <div className="flex-1 min-w-0 bg-gradient-to-br from-[#F1F9F3] via-[#FAFCFA] to-[#E6F2EA] p-6 flex flex-col justify-between gap-4">
-                        <div className="space-y-4">
-                          <div className="flex justify-end">
-                            <div className="rounded-2xl bg-[#112219] text-white px-4 py-2.5 text-xs">
-                              Berapa sisa kalori dan protein Mr. owo malam ini, lalu rekomendasikan menu?
-                            </div>
-                          </div>
+                      {/* Main Start Canvas with LagoonGradient + Centered unclipped FrostCloud + Composer */}
+                      <div className="relative flex-1 min-w-0 overflow-hidden flex flex-col items-center justify-center px-8 py-6">
+                        <LagoonGradient />
 
-                          <div className="flex items-start gap-2.5 max-w-[740px]">
-                            <div className="w-8 h-8 shrink-0 mt-0.5 flex items-center justify-center overflow-hidden">
-                              <FrostCloud background={false} followPointer={false} color="green" className="w-8 h-8" />
+                        <div className="relative z-10 w-full max-w-[540px] flex flex-col items-center gap-4">
+                          <div className="flex flex-col items-center text-center gap-1">
+                            <div className="w-24 h-24 flex items-center justify-center -mb-1">
+                              <FrostCloud background={false} color="green" className="w-full h-full" />
                             </div>
-                            <div className="flex-1 min-w-0 space-y-2">
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-[#5C6B60] border border-[#DCE8DF] tabular-nums">
-                                <Activity size={12} className="text-[#15803D]" aria-hidden="true" />
-                                <span>4 langkah · 1,8d</span>
-                                <ChevronDown size={12} aria-hidden="true" />
-                              </span>
-                              <div className="rounded-2xl border border-[#DCE8DF] bg-white/95 p-3.5 text-xs text-[#112219] leading-relaxed">
-                                Halo <strong>Mr. owo</strong>! Sisa anggaran Anda hari ini{" "}
-                                <strong>635 kkal</strong> dan <strong>23 g protein</strong>. Berikut
-                                rekomendasi makan malam sekitar 19:00 WIB (total{" "}
-                                <strong>505 kkal</strong>):
-                              </div>
-                              <MbgChatVisualCard visual={ASSISTANT_VISUAL} />
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="rounded-2xl border border-[#DCE8DF] bg-white px-4 py-2.5 flex items-center justify-between text-xs text-[#8A998E]">
-                          <span>Balas pesan atau kirim foto makanan...</span>
-                          <span className="w-7 h-7 rounded-lg bg-[#15803D] text-white flex items-center justify-center">
-                            <ArrowUp size={14} aria-hidden="true" />
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* TAB 4: JADWAL MAKAN (1:1 /app/jadwal) */}
-                  {activeTab === "jadwal" && (
-                    <div className="p-6 space-y-5">
-                      <header className="flex items-end justify-between gap-4 border-b border-[#EAF0EC] pb-4">
-                        <div>
-                          <p className="text-[11px] font-semibold uppercase tracking-widest text-[#15803D]">
-                            Jadwal &amp; Pengingat
-                          </p>
-                          <h3 className="font-editorial text-[32px] leading-tight text-[#112219] mt-0.5">
-                            Jadwal Makan Mr. owo
-                          </h3>
-                        </div>
-                        <span className="text-xs font-medium text-[#15803D]">
-                          Google Calendar · OpenWA · Telegram aktif
-                        </span>
-                      </header>
-
-                      <div className="grid grid-cols-2 gap-4">
-                        {MEAL_SCHEDULE.map((item) => (
-                          <div
-                            key={item.time}
-                            className="rounded-2xl border border-[#DCE8DF] bg-white p-5 space-y-2"
-                          >
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-semibold text-[#15803D] tabular-nums">
-                                {item.time}
-                              </span>
-                              <span className="font-semibold text-[#112219] tabular-nums">
-                                {item.budget}
-                              </span>
-                            </div>
-                            <p className="text-base font-semibold text-[#112219]">{item.title}</p>
-                            <p className="text-xs text-[#5C6B60]">{item.menu}</p>
-                            <p className="pt-2 border-t border-[#F0F4F1] text-[11px] text-[#5C6B60]">
-                              Kanal pengingat: {item.sync}
+                            <h3 className="font-editorial text-4xl text-[#112219] leading-tight tracking-[-0.02em]">
+                              Halo, Mr. owo!
+                            </h3>
+                            <p className="text-xs text-[#47554B]">
+                              Tanyakan gizi, catat menu makan, atau unggah foto piring Anda.
                             </p>
                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
 
-                  {/* TAB 5: PROFIL & TARGET (1:1 /onboarding) */}
-                  {activeTab === "profil" && (
-                    <div className="p-6 space-y-5">
-                      <header className="flex items-end justify-between gap-4 border-b border-[#EAF0EC] pb-4">
-                        <div>
-                          <p className="text-[11px] font-semibold uppercase tracking-widest text-[#15803D]">
-                            Onboarding Profil &amp; Kebutuhan Kalori
-                          </p>
-                          <h3 className="font-editorial text-[32px] leading-tight text-[#112219] mt-0.5">
-                            Profil &amp; Target Mr. owo
-                          </h3>
-                        </div>
-                        <span className="text-xs text-[#5C6B60] tabular-nums">
-                          Mifflin-St Jeor Deterministik
-                        </span>
-                      </header>
-
-                      <div className="grid grid-cols-12 gap-5">
-                        <div className="col-span-7 rounded-2xl border border-[#DCE8DF] bg-white p-5 space-y-4">
-                          <div className="grid grid-cols-4 gap-3 text-xs">
-                            {[
-                              { label: "Nama", value: "Mr. owo" },
-                              { label: "Usia", value: "27 thn" },
-                              { label: "Berat", value: "74,2 kg" },
-                              { label: "Tinggi", value: "175 cm" },
-                            ].map((f) => (
-                              <div key={f.label} className="rounded-xl border border-[#E2EAE3] bg-[#FAFCFA] p-3">
-                                <p className="text-[10.5px] text-[#5C6B60]">{f.label}</p>
-                                <p className="mt-1 font-semibold text-[#112219] tabular-nums">{f.value}</p>
-                              </div>
-                            ))}
-                          </div>
-
-                          <div className="space-y-2">
-                            <p className="text-xs font-semibold text-[#112219]">
-                              Tingkat Aktivitas Mingguan
-                            </p>
-                            <div className="grid grid-cols-2 gap-2.5">
-                              {ACTIVITY_LEVELS.map((act) => (
-                                <div
-                                  key={act.id}
-                                  className={`p-3 rounded-xl border flex items-center justify-between text-xs ${
-                                    act.active
-                                      ? "bg-[#112219] text-white border-[#112219]"
-                                      : "bg-[#FAFCFA] text-[#112219] border-[#E2EAE3]"
-                                  }`}
-                                >
-                                  <div>
-                                    <p className="font-semibold">{act.label}</p>
-                                    <p className={`text-[10.5px] ${act.active ? "text-[#C7D8CB]" : "text-[#5C6B60]"}`}>
-                                      {act.desc}
-                                    </p>
-                                  </div>
-                                  <span className={`font-semibold tabular-nums ${act.active ? "text-[#86EFAC]" : "text-[#15803D]"}`}>
-                                    {act.factor}
+                          <div className="w-full rounded-[22px] bg-white/95 border border-[#DCE8DF] shadow-[0_14px_36px_-18px_rgba(17,34,25,0.16)] overflow-hidden">
+                            <div className="p-4 pb-3 space-y-5">
+                              <p className="text-sm text-[#8A998E]">
+                                Ceritakan menu makan Anda, atau tanyakan sisa kalori...
+                              </p>
+                              <div className="flex items-center justify-between">
+                                <span className="w-7 h-7 rounded-full text-[#5C6B60] flex items-center justify-center">
+                                  <Plus size={16} aria-hidden="true" />
+                                </span>
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-medium text-[#47554B] px-1">
+                                    Auto
                                   </span>
+                                  <span className="w-8 h-8 rounded-xl bg-[#E4ECE6] text-[#5C6B60] flex items-center justify-center">
+                                    <ArrowUp size={15} aria-hidden="true" />
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="px-4 py-2.5 bg-[#F4FAF6] border-t border-[#E4EEE7] flex items-center justify-between text-[11px] text-[#5C6B60]">
+                              <span className="inline-flex items-center gap-1.5">
+                                <Database size={12} className="text-[#15803D]" aria-hidden="true" />
+                                <span>Sumber: TKPI &amp; USDA</span>
+                              </span>
+                              <div className="inline-flex items-center gap-2">
+                                <span>Terhubung</span>
+                                <div className="inline-flex items-center gap-1.5">
+                                  <img src={ICONS.calendar} alt="Google Calendar" className="w-3.5 h-3.5 object-contain" />
+                                  <img src={ICONS.whatsapp} alt="WhatsApp" className="w-3.5 h-3.5 object-contain" />
+                                  <img src={ICONS.telegram} alt="Telegram" className="w-3.5 h-3.5 object-contain" />
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col items-center gap-2 text-[11.5px] text-[#47554B]">
+                            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+                              {[
+                                { icon: Utensils, label: "Catat makan siang" },
+                                { icon: Search, label: "Cek sisa kalori" },
+                                { icon: Database, label: "Alternatif nasi" },
+                                { icon: CalendarClock, label: "Pengingat makan" },
+                              ].map((act) => {
+                                const Icon = act.icon;
+                                return (
+                                  <span key={act.label} className="inline-flex items-center gap-1.5">
+                                    <Icon size={13} className="text-[#5C6B60]" aria-hidden="true" />
+                                    <span>{act.label}</span>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+                              {[
+                                { icon: Camera, label: "Analisis foto" },
+                                { icon: Globe, label: "Riset Tavily" },
+                                { icon: Send, label: "Ringkasan Telegram" },
+                              ].map((act) => {
+                                const Icon = act.icon;
+                                return (
+                                  <span key={act.label} className="inline-flex items-center gap-1.5">
+                                    <Icon size={13} className="text-[#5C6B60]" aria-hidden="true" />
+                                    <span>{act.label}</span>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 6: PENGATURAN AKUN (1:1 Image 8) */}
+                  {activeTab === "akun" && (
+                    <div className="p-5 space-y-4">
+                      <header>
+                        <p className="text-[10.5px] font-semibold uppercase tracking-widest text-[#15803D]">
+                          PREFERENSI &amp; KEAMANAN SESI
+                        </p>
+                        <h3 className="font-editorial text-[30px] leading-tight text-[#112219]">
+                          Pengaturan Akun
+                        </h3>
+                        <p className="text-xs text-[#47554B] mt-0.5">
+                          Kelola identitas tampilan, lihat status koneksi autentikasi Supabase, atau keluar dari sesi aktif Anda.
+                        </p>
+                      </header>
+
+                      <div className="grid grid-cols-12 gap-4 items-start">
+                        <div className="col-span-7 rounded-2xl border border-[#DCE8DF] bg-white p-5 space-y-4">
+                          <div className="flex items-center gap-3.5 pb-3.5 border-b border-[#EAF0EC]">
+                            <span className="w-11 h-11 rounded-full bg-[#FCE7F3] text-[#831843] font-semibold text-base flex items-center justify-center shrink-0">
+                              M
+                            </span>
+                            <div>
+                              <h4 className="font-editorial text-xl text-[#112219] leading-tight">
+                                Identitas Akun MBG
+                              </h4>
+                              <p className="text-xs text-[#5C6B60]">
+                                Tersambung dengan profil antropometri &amp; target gizi Anda.
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3 text-xs">
+                            <div className="rounded-xl border border-[#E4EEE7] bg-[#FAFCFA] p-3 space-y-1">
+                              <p className="text-[11px] text-[#5C6B60] inline-flex items-center gap-1.5">
+                                <Mail size={12} className="text-[#15803D]" aria-hidden="true" />
+                                <span>Email Terdaftar</span>
+                              </p>
+                              <p className="font-semibold text-[#112219]">mr.owo@gmail.com</p>
+                            </div>
+                            <div className="rounded-xl border border-[#E4EEE7] bg-[#FAFCFA] p-3 space-y-1">
+                              <p className="text-[11px] text-[#5C6B60] inline-flex items-center gap-1.5">
+                                <ShieldCheck size={12} className="text-[#15803D]" aria-hidden="true" />
+                                <span>Metode Masuk</span>
+                              </p>
+                              <p className="font-semibold text-[#15803D]">Google OAuth</p>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <p className="text-xs font-semibold text-[#112219]">Nama Panggilan</p>
+                            <div className="h-10 px-3.5 rounded-xl border border-[#DCE8DF] bg-[#FAFCFA] text-sm text-[#112219] flex items-center">
+                              Mr. owo
+                            </div>
+                          </div>
+
+                          <div>
+                            <span className="inline-flex items-center h-9 px-4 rounded-full bg-[#15803D] text-white text-xs font-semibold">
+                              Simpan Nama Panggilan
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="col-span-5 space-y-3">
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white p-4 space-y-2.5">
+                            <div className="flex items-center gap-2">
+                              <SlidersHorizontal size={15} className="text-[#15803D]" aria-hidden="true" />
+                              <h4 className="font-editorial text-lg text-[#112219]">
+                                Pengaturan Gizi &amp; Kanal
+                              </h4>
+                            </div>
+                            <div className="space-y-2">
+                              {[
+                                "Ubah Target Kalori & Pantangan",
+                                "Atur Jadwal Makan & Calendar",
+                                "Tautan OTP WhatsApp & Telegram",
+                              ].map((row) => (
+                                <div
+                                  key={row}
+                                  className="px-3.5 py-2.5 rounded-xl border border-[#E4EEE7] bg-[#FAFCFA] flex items-center justify-between gap-2 text-xs"
+                                >
+                                  <span className="font-medium text-[#112219]">{row}</span>
+                                  <span className="font-semibold text-[#15803D]">Buka</span>
                                 </div>
                               ))}
                             </div>
                           </div>
-                        </div>
 
-                        <div className="col-span-5 rounded-2xl border border-[#DCE8DF] bg-white p-5 space-y-3">
-                          <p className="text-xs font-semibold text-[#112219]">
-                            Rekomendasi Otomatis (IMT 24,2 · Normal Ideal)
-                          </p>
-                          <p className="text-xs text-[#47554B] leading-relaxed">
-                            Rentang berat ideal Mr. owo berada di <strong>60-74 kg</strong>. Target
-                            defisit terkendali <strong>2.150 kkal/hari</strong> dengan{" "}
-                            <strong>135 g protein</strong> untuk menurunkan sekitar 0,45 kg/minggu.
-                          </p>
-                          <div className="space-y-2 pt-2">
-                            {[
-                              { label: "Defisit / Turun BB", desc: "Defisit terkendali ~0,5 kg/minggu", active: true },
-                              { label: "Maintenance", desc: "Pertahankan berat & komposisi tubuh", active: false },
-                              { label: "Surplus / Naik BB", desc: "Surplus bertahap untuk massa otot", active: false },
-                            ].map((g) => (
-                              <div
-                                key={g.label}
-                                className={`p-3 rounded-xl border text-xs ${
-                                  g.active
-                                    ? "bg-[#EBF2EC] border-[#15803D] text-[#112219]"
-                                    : "bg-white border-[#E2EAE3] text-[#47554B]"
-                                }`}
-                              >
-                                <p className="font-semibold text-[#112219]">{g.label}</p>
-                                <p className="text-[11px] text-[#5C6B60]">{g.desc}</p>
-                              </div>
-                            ))}
+                          <div className="rounded-2xl border border-[#DCE8DF] bg-white p-4 space-y-3">
+                            <div>
+                              <h4 className="font-editorial text-lg text-[#112219]">
+                                Sesi Autentikasi
+                              </h4>
+                              <p className="text-[11.5px] text-[#5C6B60] mt-1 leading-relaxed">
+                                Keluar akan mengakhiri sesi Google/Email Anda di perangkat ini dan mengarahkan kembali ke halaman masuk.
+                              </p>
+                            </div>
+                            <div className="h-9 rounded-full bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-semibold flex items-center justify-center gap-1.5">
+                              <LogOut size={13} aria-hidden="true" />
+                              <span>Keluar dari Akun</span>
+                            </div>
                           </div>
                         </div>
                       </div>
