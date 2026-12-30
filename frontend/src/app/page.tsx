@@ -60,7 +60,7 @@ export default function LandingPage() {
       <AnimatedMetricsBar />
 
       {/* Section 01: 2x2 Feature Bento */}
-      <section id="fitur" className="py-16 sm:py-24 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
+      <section id="fitur" className="cv-auto py-16 sm:py-24 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
           <div>
             <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D] tabular-nums">
@@ -80,7 +80,7 @@ export default function LandingPage() {
       </section>
 
       {/* Section 02: Inspirasi Porsi Gizi Indonesia */}
-      <section id="porsi" className="py-10 sm:py-14 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
+      <section id="porsi" className="cv-auto py-10 sm:py-14 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D] tabular-nums">
@@ -131,6 +131,8 @@ export default function LandingPage() {
                 <img
                   src={card.img}
                   alt={card.alt}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
                 <span className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-white/80 backdrop-blur-md border border-white/90 text-[11px] font-semibold text-[#15803D] tabular-nums">
@@ -147,7 +149,7 @@ export default function LandingPage() {
       </section>
 
       {/* Section 03: Ekosistem Terhubung (Integration Flow adapted to MBG sage palette) */}
-      <section id="ekosistem" className="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
+      <section id="ekosistem" className="cv-auto py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
           <div>
             <p className="text-xs font-semibold tracking-widest uppercase text-[#15803D] tabular-nums">
@@ -167,7 +169,7 @@ export default function LandingPage() {
       </section>
 
       {/* Section 04: Tentang Kami (Asymmetric Editorial + Logo Marquee) */}
-      <section id="tentang" className="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24 space-y-10">
+      <section id="tentang" className="cv-auto py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto scroll-mt-24 space-y-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left: Editorial Intro & Tim Pengembang */}
           <div className="lg:col-span-5 space-y-5">
@@ -313,7 +315,7 @@ export default function LandingPage() {
       </section>
 
       {/* Pre-Footer Split CTA */}
-      <section className="py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto">
+      <section className="cv-auto py-12 sm:py-16 px-4 sm:px-6 max-w-6xl mx-auto">
         <div className="rounded-[28px] glass-dark glass-hover text-white p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-7">
             <h2 className="font-editorial text-3xl sm:text-4xl font-normal tracking-[-0.02em] leading-tight">

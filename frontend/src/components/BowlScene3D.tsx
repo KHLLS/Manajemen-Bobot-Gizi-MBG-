@@ -14,7 +14,7 @@ const SCENE_TUNING = {
   renderer: {
     toneMappingExposure: 0.88,
     environmentIntensity: 0.68,
-    maxPixelRatio: 2,
+    maxPixelRatio: 1.5,
   },
   lights: {
     hemi: { sky: 0xfafdf9, ground: 0x9ab29e, intensity: 0.52 },
@@ -22,8 +22,8 @@ const SCENE_TUNING = {
       color: 0xfff4df,
       intensity: 1.65,
       pos: [3.8, 7.2, 3.6] as [number, number, number],
-      shadowMapDesktop: 2048,
-      shadowMapMobile: 1024,
+      shadowMapDesktop: 1024,
+      shadowMapMobile: 512,
       shadowBias: -0.0002,
       shadowNormalBias: 0.022,
       shadowRadius: 3.5,
@@ -47,6 +47,7 @@ const SCENE_TUNING = {
     cutleryOpacity: 0.26,
   },
   lidReflector: {
+    enabled: false,
     opacity: 0.28,
     blurStep1: 0.0028,
     blurStep2: 0.0056,
@@ -395,6 +396,13 @@ function mapMeshToIngredient(name: string): BowlIngredientId | null {
   return null;
 }
 
+export type BowlMotionTargets = {
+  lidOpenAmount: number;
+  viewOffsetX: number;
+  viewOffsetY: number;
+  zoomScale: number;
+};
+
 type BowlScene3DProps = {
   focusedSpot: BowlIngredientId | null;
   activeStage: number;
@@ -407,6 +415,8 @@ type BowlScene3DProps = {
   viewOffsetY?: number;
   /** Scale multiplier per stage/viewport */
   zoomScale?: number;
+  /** Optional mutable ref updated on scroll to avoid React re-renders per pixel */
+  motionRef?: React.RefObject<BowlMotionTargets>;
   onSelectIngredient: (id: BowlIngredientId) => void;
   onToggleLid?: () => void;
   className?: string;
@@ -420,6 +430,7 @@ export function BowlScene3D({
   viewOffsetX = 0,
   viewOffsetY = 0,
   zoomScale = 1,
+  motionRef,
   onSelectIngredient,
   onToggleLid,
   className = "",
@@ -437,6 +448,8 @@ export function BowlScene3D({
   const viewOffsetTargetRef = useRef({ x: viewOffsetX, y: viewOffsetY });
   const viewOffsetCurrentRef = useRef({ x: viewOffsetX, y: viewOffsetY });
   const zoomScaleRef = useRef(zoomScale);
+  const externalMotionRef = useRef(motionRef);
+  externalMotionRef.current = motionRef;
   const userDraggingRef = useRef(false);
   const needsTweenRef = useRef(true);
   const presetKeyRef = useRef<BowlIngredientId | "idle" | "hero">("hero");
@@ -505,7 +518,9 @@ export function BowlScene3D({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = SCENE_TUNING.renderer.toneMappingExposure;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -886,9 +901,11 @@ export function BowlScene3D({
           SCENE_TUNING.contactShadows.cutleryOpacity
         );
 
-        // Softened brushed-SUS-304 planar reflection inside the recessed lid underside (desktop only for 60 FPS mobile)
+        // Softened brushed-SUS-304 planar reflection inside the recessed lid underside (disabled by default to avoid double-pass 3D render on scroll)
         const shouldMountReflector =
-          Boolean(lidObject) && !(SCENE_TUNING.lidReflector.desktopOnly && isMobileViewport);
+          SCENE_TUNING.lidReflector.enabled &&
+          Boolean(lidObject) &&
+          !(SCENE_TUNING.lidReflector.desktopOnly && isMobileViewport);
         if (lidObject && shouldMountReflector) {
           const mirrorGeo = new THREE.PlaneGeometry(1.78, 1.32);
           lidMirror = new Reflector(mirrorGeo, {
@@ -927,6 +944,8 @@ export function BowlScene3D({
 
         rootGroup = model;
         scene.add(model);
+        renderer.shadowMap.needsUpdate = true;
+        frameCount = 0;
         updateSteelCubeReflection();
         setLoaded(true);
       },
@@ -1016,46 +1035,135 @@ export function BowlScene3D({
     ro.observe(container);
 
     let rafId = 0;
+    let isInViewport = true;
+    let isTabVisible = !document.hidden;
+    let lastRenderTime = 0;
     const highlightColor = new THREE.Color(0x1f8a4c);
     const blackColor = new THREE.Color(0x000000);
     let currentLidOpen = 0;
     let frameCount = 0;
     let lastReflectedFocus: BowlIngredientId | null = null;
+    let controlsMoving = false;
+    let lastControlChangeAt = performance.now();
 
-    const animate = () => {
+    const onControlsChange = () => {
+      controlsMoving = true;
+      lastControlChangeAt = performance.now();
+    };
+    controls.addEventListener("change", onControlsChange);
+
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const startLoop = () => {
+      if (!disposed && !rafId && isInViewport && isTabVisible) {
+        rafId = requestAnimationFrame(animate);
+      }
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        isInViewport = entries[0]?.isIntersecting ?? true;
+        if (isInViewport && isTabVisible) {
+          startLoop();
+        } else {
+          stopLoop();
+        }
+      },
+      { rootMargin: "140px 0px" }
+    );
+    io.observe(container);
+
+    const onVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isInViewport && isTabVisible) {
+        startLoop();
+      } else {
+        stopLoop();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    const animate = (now: number) => {
+      rafId = 0;
+      if (disposed || !isInViewport || !isTabVisible) return;
       rafId = requestAnimationFrame(animate);
+
+      // Pull latest scroll-driven motion targets without waiting for React re-renders
+      const extMotion = externalMotionRef.current?.current;
+      const targetLid = extMotion ? extMotion.lidOpenAmount : lidTargetRef.current;
+      const targetOffX = extMotion ? extMotion.viewOffsetX : viewOffsetTargetRef.current.x;
+      const targetOffY = extMotion ? extMotion.viewOffsetY : viewOffsetTargetRef.current.y;
+      const targetZoom = extMotion ? extMotion.zoomScale : zoomScaleRef.current;
+      lidTargetRef.current = targetLid;
+
+      let needsRender =
+        frameCount < 15 ||
+        userDraggingRef.current ||
+        needsTweenRef.current ||
+        (controlsMoving && now - lastControlChangeAt < 450);
 
       // Smoothly update full-bleed camera projection offset
       const curOff = viewOffsetCurrentRef.current;
-      const tgtOff = viewOffsetTargetRef.current;
-      curOff.x = THREE.MathUtils.lerp(curOff.x, tgtOff.x, 0.12);
-      curOff.y = THREE.MathUtils.lerp(curOff.y, tgtOff.y, 0.12);
-      camera.setViewOffset(
-        canvasW,
-        canvasH,
-        -curOff.x * canvasW,
-        -curOff.y * canvasH,
-        canvasW,
-        canvasH
-      );
+      const offDx = targetOffX - curOff.x;
+      const offDy = targetOffY - curOff.y;
+      if (Math.abs(offDx) > 0.0004 || Math.abs(offDy) > 0.0004) {
+        curOff.x = THREE.MathUtils.lerp(curOff.x, targetOffX, 0.14);
+        curOff.y = THREE.MathUtils.lerp(curOff.y, targetOffY, 0.14);
+        needsRender = true;
+      } else {
+        curOff.x = targetOffX;
+        curOff.y = targetOffY;
+      }
 
-      if (rootGroup) {
-        const targetX = zoomScaleRef.current * 1.12;
-        const targetY = zoomScaleRef.current * 0.92;
-        const targetZ = zoomScaleRef.current;
-        rootGroup.scale.set(
-          THREE.MathUtils.lerp(rootGroup.scale.x, targetX, 0.12),
-          THREE.MathUtils.lerp(rootGroup.scale.y, targetY, 0.12),
-          THREE.MathUtils.lerp(rootGroup.scale.z, targetZ, 0.12)
+      if (needsRender) {
+        camera.setViewOffset(
+          canvasW,
+          canvasH,
+          -curOff.x * canvasW,
+          -curOff.y * canvasH,
+          canvasW,
+          canvasH
         );
       }
 
-      // Smooth scroll-driven stainless lid hinge animation (0 -> -82 deg so inner steel mirrors all food below!)
+      if (rootGroup) {
+        const targetX = targetZoom * 1.12;
+        const targetY = targetZoom * 0.92;
+        const targetZ = targetZoom;
+        if (
+          Math.abs(rootGroup.scale.x - targetX) > 0.0008 ||
+          Math.abs(rootGroup.scale.y - targetY) > 0.0008 ||
+          Math.abs(rootGroup.scale.z - targetZ) > 0.0008
+        ) {
+          rootGroup.scale.set(
+            THREE.MathUtils.lerp(rootGroup.scale.x, targetX, 0.14),
+            THREE.MathUtils.lerp(rootGroup.scale.y, targetY, 0.14),
+            THREE.MathUtils.lerp(rootGroup.scale.z, targetZ, 0.14)
+          );
+          needsRender = true;
+        }
+        rootGroup.position.y = 0;
+      }
+
+      // Smooth scroll-driven stainless lid hinge animation (0 -> -82 deg)
       if (lidObject) {
-        currentLidOpen = THREE.MathUtils.lerp(currentLidOpen, lidTargetRef.current, 0.10);
+        const prevLid = currentLidOpen;
+        if (Math.abs(targetLid - currentLidOpen) > 0.0008) {
+          currentLidOpen = THREE.MathUtils.lerp(currentLidOpen, targetLid, 0.12);
+          needsRender = true;
+        } else {
+          currentLidOpen = targetLid;
+        }
         lidObject.rotation.x = -currentLidOpen * ((82 * Math.PI) / 180);
+        if (Math.abs(currentLidOpen - prevLid) > 0.002) {
+          renderer.shadowMap.needsUpdate = true;
+        }
         if (lidMirror) {
-          // Only render the planar food mirror while the lid is open enough to face the food
           lidMirror.visible = currentLidOpen > 0.12;
         }
       }
@@ -1069,11 +1177,13 @@ export function BowlScene3D({
       ) {
         lastReflectedFocus = focusedRef.current;
         updateSteelCubeReflection();
+        needsRender = true;
       }
 
       if (needsTweenRef.current && !userDraggingRef.current) {
         camera.position.lerp(goalPosRef.current, 0.085);
         controls.target.lerp(goalTargetRef.current, 0.085);
+        needsRender = true;
         if (
           camera.position.distanceTo(goalPosRef.current) < 0.015 &&
           controls.target.distanceTo(goalTargetRef.current) < 0.015
@@ -1082,17 +1192,15 @@ export function BowlScene3D({
         }
       }
 
-      // Desk stays firmly grounded (no floating bobbing)
-      if (rootGroup) {
-        rootGroup.position.y = 0;
-      }
-
       // Subtle tactile highlight on the selected food compartment or milk carton
       const activeId = focusedRef.current;
       for (const item of ingredientMeshes) {
         const isSelected = activeId !== null && item.id === activeId;
         const targetY = isSelected ? item.baseY + 0.055 : item.baseY;
-        item.mesh.position.y = THREE.MathUtils.lerp(item.mesh.position.y, targetY, 0.12);
+        if (Math.abs(item.mesh.position.y - targetY) > 0.0005) {
+          item.mesh.position.y = THREE.MathUtils.lerp(item.mesh.position.y, targetY, 0.12);
+          needsRender = true;
+        }
 
         const mats = Array.isArray(item.mesh.material)
           ? item.mesh.material
@@ -1101,24 +1209,40 @@ export function BowlScene3D({
           const std = m as THREE.MeshStandardMaterial;
           if (!std || !std.emissive) continue;
           const targetEmissive = isSelected ? highlightColor : blackColor;
-          std.emissive.lerp(targetEmissive, 0.12);
-          std.emissiveIntensity = THREE.MathUtils.lerp(
-            std.emissiveIntensity ?? 0,
-            isSelected ? 0.22 : 0.0,
-            0.12
-          );
+          const targetInt = isSelected ? 0.22 : 0.0;
+          if (Math.abs((std.emissiveIntensity ?? 0) - targetInt) > 0.003) {
+            std.emissive.lerp(targetEmissive, 0.12);
+            std.emissiveIntensity = THREE.MathUtils.lerp(
+              std.emissiveIntensity ?? 0,
+              targetInt,
+              0.12
+            );
+            needsRender = true;
+          }
         }
+      }
+
+      if (controlsMoving && now - lastControlChangeAt >= 450 && !userDraggingRef.current) {
+        controlsMoving = false;
+      }
+
+      if (!needsRender && now - lastRenderTime < 250) {
+        return;
       }
 
       controls.update();
       renderer.render(scene, camera);
+      lastRenderTime = now;
     };
-    animate();
+    startLoop();
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(rafId);
+      stopLoop();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       ro.disconnect();
+      controls.removeEventListener("change", onControlsChange);
       controls.removeEventListener("start", onControlStart);
       controls.removeEventListener("end", onControlEnd);
       controls.dispose();

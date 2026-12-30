@@ -90,7 +90,7 @@ export function LightRays({ className = "" }: LightRaysProps) {
       antialias: false,
       depth: false,
       stencil: false,
-      powerPreference: "high-performance",
+      powerPreference: "low-power",
     });
     if (!gl) return;
 
@@ -146,9 +146,10 @@ export function LightRays({ className = "" }: LightRaysProps) {
     window.addEventListener("pointermove", onMove, { passive: true });
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const w = Math.max(1, Math.floor((canvas.clientWidth || window.innerWidth) * dpr));
-      const h = Math.max(1, Math.floor((canvas.clientHeight || window.innerHeight) * dpr));
+      // Soft volumetric light shafts look identical at 0.5x scale with ~9x lower GPU cost
+      const scale = 0.5;
+      const w = Math.max(160, Math.floor((canvas.clientWidth || window.innerWidth) * scale));
+      const h = Math.max(120, Math.floor((canvas.clientHeight || window.innerHeight) * scale));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -160,26 +161,73 @@ export function LightRays({ className = "" }: LightRaysProps) {
     ro.observe(canvas);
 
     let rafId = 0;
+    let isInViewport = true;
+    let isTabVisible = !document.hidden;
+    let lastDraw = 0;
+    const frameInterval = 1000 / 30;
     const start = performance.now();
 
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const startLoop = () => {
+      if (!rafId && isInViewport && isTabVisible) {
+        rafId = requestAnimationFrame(render);
+      }
+    };
+
     const render = (now: number) => {
+      rafId = 0;
+      if (!isInViewport || !isTabVisible) return;
+      if (!reduceMotion) {
+        rafId = requestAnimationFrame(render);
+        if (now - lastDraw < frameInterval) return;
+      }
+      lastDraw = now;
+
       const t = reduceMotion ? 0.0 : (now - start) * 0.001;
-      mouseCur.x += (mouseTarget.x - mouseCur.x) * 0.05;
-      mouseCur.y += (mouseTarget.y - mouseCur.y) * 0.05;
+      mouseCur.x += (mouseTarget.x - mouseCur.x) * 0.08;
+      mouseCur.y += (mouseTarget.y - mouseCur.y) * 0.08;
 
       gl.uniform1f(uTime, t);
       gl.uniform2f(uRes, canvas.width, canvas.height);
       gl.uniform2f(uMouse, mouseCur.x, mouseCur.y);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
+    };
 
-      if (!reduceMotion) {
-        rafId = requestAnimationFrame(render);
+    const io = new IntersectionObserver(
+      (entries) => {
+        isInViewport = entries[0]?.isIntersecting ?? true;
+        if (isInViewport && isTabVisible) {
+          startLoop();
+        } else {
+          stopLoop();
+        }
+      },
+      { rootMargin: "140px 0px" }
+    );
+    io.observe(canvas);
+
+    const onVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isInViewport && isTabVisible) {
+        startLoop();
+      } else {
+        stopLoop();
       }
     };
-    rafId = requestAnimationFrame(render);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    startLoop();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      stopLoop();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       ro.disconnect();
       window.removeEventListener("pointermove", onMove);
       gl.deleteBuffer(buf);

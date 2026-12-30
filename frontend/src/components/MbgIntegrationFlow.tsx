@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Database,
   Globe,
@@ -87,10 +87,26 @@ const ANGLE_STEP_DEG = 26;
 const ARC_RADIUS = 290;
 
 export function MbgIntegrationFlow() {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
   const [stepCount, setStepCount] = useState(1);
   const [phase, setPhase] = useState<FlowPhase>("beam");
 
   useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        setIsVisible(entries[0]?.isIntersecting ?? false);
+      },
+      { rootMargin: "120px 0px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!isVisible) return;
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (mq.matches) {
       setPhase("beam");
@@ -111,7 +127,7 @@ export function MbgIntegrationFlow() {
       }, 650);
     }
     return () => window.clearTimeout(timer);
-  }, [phase]);
+  }, [phase, isVisible]);
 
   const activeIdx = ((stepCount % TOTAL) + TOTAL) % TOTAL;
   const activeItem = INTEGRATIONS[activeIdx];
@@ -121,7 +137,10 @@ export function MbgIntegrationFlow() {
 
   return (
     <div
-      className="mbg-if-root relative w-full overflow-hidden rounded-[28px] border border-[#CBE0D2] shadow-[0_22px_54px_-24px_rgba(21,128,61,0.18)]"
+      ref={rootRef}
+      className={`mbg-if-root relative w-full overflow-hidden rounded-[28px] border border-[#CBE0D2] shadow-[0_22px_54px_-24px_rgba(21,128,61,0.18)] ${
+        isVisible ? "" : "mbg-if-paused"
+      }`}
       style={{
         background:
           "linear-gradient(122deg, #6EB88D 0%, #8FD1A9 34%, #C2E7CF 64%, #EEF6F0 86%, #FFFFFF 100%)",
@@ -196,6 +215,12 @@ export function MbgIntegrationFlow() {
             0 0 0 1px rgba(21, 128, 61, 0.22),
             0 0 34px 8px rgba(255, 255, 255, 0.95),
             0 18px 42px -12px rgba(21, 128, 61, 0.28) !important;
+        }
+        .mbg-if-paused .mbg-if-blob,
+        .mbg-if-paused .mbg-if-orbit-dash,
+        .mbg-if-paused .mbg-if-beam-core,
+        .mbg-if-paused .mbg-if-beam-glow {
+          animation-play-state: paused !important;
         }
         @media (prefers-reduced-motion: reduce) {
           .mbg-if-blob,

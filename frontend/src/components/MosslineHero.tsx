@@ -17,7 +17,7 @@ import {
 import { ICONS } from "./MbgStackDiagram";
 import { LightRays } from "./LightRays";
 import { WordsStagger } from "./WordsStagger";
-import type { BowlIngredientId } from "./BowlScene3D";
+import type { BowlIngredientId, BowlMotionTargets } from "./BowlScene3D";
 
 const BowlScene3D = dynamic(
   () => import("./BowlScene3D").then((m) => m.BowlScene3D),
@@ -183,6 +183,81 @@ function bandOpacity(
   return 1;
 }
 
+function computeHeroMotion(
+  p: number,
+  compact: boolean,
+  lidOverride: boolean | null
+): BowlMotionTargets {
+  const scrollLidOpen = smoothstep(
+    HERO_SCROLL_TUNING.lidOpenStart,
+    HERO_SCROLL_TUNING.lidOpenEnd,
+    p
+  );
+  const lidOpenAmount = lidOverride === null ? scrollLidOpen : lidOverride ? 1 : 0;
+
+  let viewOffsetX = 0;
+  let viewOffsetY = 0.18;
+  let zoomScale = 1.0;
+
+  if (compact) {
+    if (p < 0.16) {
+      const t = smoothstep(0.0, 0.16, p);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(0.14, 0.05, t);
+      zoomScale = lerp(0.7, 0.62, t);
+    } else if (p < 0.35) {
+      const t = smoothstep(0.24, 0.35, p);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(0.05, -0.13, t);
+      zoomScale = lerp(0.62, 0.54, t);
+    } else if (p < 0.55) {
+      const t = smoothstep(0.46, 0.55, p);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(-0.13, -0.13, t);
+      zoomScale = lerp(0.54, 0.52, t);
+    } else if (p < 0.73) {
+      const t = smoothstep(0.64, 0.73, p);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(-0.13, -0.1, t);
+      zoomScale = lerp(0.52, 0.48, t);
+    } else {
+      const t = smoothstep(0.81, 0.9, p);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(-0.1, -0.13, t);
+      zoomScale = lerp(0.48, 0.52, t);
+    }
+  } else {
+    if (p < 0.16) {
+      const t = smoothstep(0.0, 0.16, p);
+      viewOffsetX = 0;
+      viewOffsetY = lerp(0.19, 0.21, t);
+      zoomScale = lerp(0.84, 0.74, t);
+    } else if (p < 0.35) {
+      const t = smoothstep(0.24, 0.35, p);
+      viewOffsetX = lerp(0, 0.18, t);
+      viewOffsetY = lerp(0.21, 0.18, t);
+      zoomScale = lerp(0.74, 0.68, t);
+    } else if (p < 0.55) {
+      const t = smoothstep(0.46, 0.55, p);
+      viewOffsetX = lerp(0.18, -0.18, t);
+      viewOffsetY = lerp(0.18, 0.18, t);
+      zoomScale = lerp(0.68, 0.66, t);
+    } else if (p < 0.73) {
+      const t = smoothstep(0.64, 0.73, p);
+      viewOffsetX = lerp(-0.18, 0, t);
+      viewOffsetY = lerp(0.18, 0.25, t);
+      zoomScale = lerp(0.66, 0.56, t);
+    } else {
+      const t = smoothstep(0.81, 0.9, p);
+      viewOffsetX = lerp(0, -0.17, t);
+      viewOffsetY = lerp(0.25, 0.18, t);
+      zoomScale = lerp(0.56, 0.66, t);
+    }
+  }
+
+  return { lidOpenAmount, viewOffsetX, viewOffsetY, zoomScale };
+}
+
 export function MosslineHero() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [progress, setProgress] = useState(0);
@@ -190,14 +265,30 @@ export function MosslineHero() {
   const [lidOverride, setLidOverride] = useState<boolean | null>(null);
   const [isCompact, setIsCompact] = useState(false);
   const prevPastStage1Ref = useRef(false);
+  const isCompactRef = useRef(false);
+  const lidOverrideRef = useRef<boolean | null>(null);
+  const lastCommittedProgressRef = useRef(0);
+  const motionRef = useRef<BowlMotionTargets>({
+    lidOpenAmount: 0,
+    viewOffsetX: 0,
+    viewOffsetY: 0.19,
+    zoomScale: 0.84,
+  });
 
   useEffect(() => {
     const mqCompact = window.matchMedia("(max-width: 1023px)");
-    const syncCompact = () => setIsCompact(mqCompact.matches);
+    const syncCompact = () => {
+      isCompactRef.current = mqCompact.matches;
+      setIsCompact(mqCompact.matches);
+    };
     syncCompact();
     mqCompact.addEventListener("change", syncCompact);
     return () => mqCompact.removeEventListener("change", syncCompact);
   }, []);
+
+  useEffect(() => {
+    lidOverrideRef.current = lidOverride;
+  }, [lidOverride]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -205,16 +296,36 @@ export function MosslineHero() {
 
     let rafId = 0;
     const update = () => {
+      rafId = 0;
       const el = containerRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const scrollable = Math.max(1, el.offsetHeight - window.innerHeight);
-      setProgress(clamp01(-rect.top / scrollable));
+      const next = clamp01(-rect.top / scrollable);
+
+      // Push 60 FPS 3D targets directly via ref without waiting for React state
+      const m = computeHeroMotion(next, isCompactRef.current, lidOverrideRef.current);
+      motionRef.current.lidOpenAmount = m.lidOpenAmount;
+      motionRef.current.viewOffsetX = m.viewOffsetX;
+      motionRef.current.viewOffsetY = m.viewOffsetY;
+      motionRef.current.zoomScale = m.zoomScale;
+
+      // Quantize React state updates to cut scroll re-renders while keeping stage fades smooth
+      const prev = lastCommittedProgressRef.current;
+      if (
+        Math.abs(next - prev) >= 0.004 ||
+        (next === 0 && prev !== 0) ||
+        (next === 1 && prev !== 1)
+      ) {
+        lastCommittedProgressRef.current = next;
+        setProgress(next);
+      }
     };
 
     const onScroll = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(update);
+      if (!rafId) {
+        rafId = requestAnimationFrame(update);
+      }
     };
 
     update();
@@ -299,66 +410,12 @@ export function MosslineHero() {
     setFocusedSpot((prev) => (prev === id ? null : id));
   };
 
-  // Grounded seated-at-desk 3D camera projection offset (desk anchored cleanly at lower foreground)
-  let viewOffsetX = 0;
-  let viewOffsetY = 0.18;
-  let zoomScale = 1.0;
-
-  if (isCompact) {
-    if (progress < 0.16) {
-      const t = smoothstep(0.0, 0.16, progress);
-      viewOffsetX = 0;
-      viewOffsetY = lerp(0.14, 0.05, t);
-      zoomScale = lerp(0.70, 0.62, t);
-    } else if (progress < 0.35) {
-      const t = smoothstep(0.24, 0.35, progress);
-      viewOffsetX = 0;
-      viewOffsetY = lerp(0.05, -0.13, t);
-      zoomScale = lerp(0.62, 0.54, t);
-    } else if (progress < 0.55) {
-      const t = smoothstep(0.46, 0.55, progress);
-      viewOffsetX = 0;
-      viewOffsetY = lerp(-0.13, -0.13, t);
-      zoomScale = lerp(0.54, 0.52, t);
-    } else if (progress < 0.73) {
-      const t = smoothstep(0.64, 0.73, progress);
-      viewOffsetX = 0;
-      viewOffsetY = lerp(-0.13, -0.10, t);
-      zoomScale = lerp(0.52, 0.48, t);
-    } else {
-      const t = smoothstep(0.81, 0.9, progress);
-      viewOffsetX = 0;
-      viewOffsetY = lerp(-0.10, -0.13, t);
-      zoomScale = lerp(0.48, 0.52, t);
-    }
-  } else {
-    if (progress < 0.16) {
-      const t = smoothstep(0.0, 0.16, progress);
-      viewOffsetX = 0;
-      viewOffsetY = lerp(0.19, 0.21, t);
-      zoomScale = lerp(0.84, 0.74, t);
-    } else if (progress < 0.35) {
-      const t = smoothstep(0.24, 0.35, progress);
-      viewOffsetX = lerp(0, 0.18, t);
-      viewOffsetY = lerp(0.21, 0.18, t);
-      zoomScale = lerp(0.74, 0.68, t);
-    } else if (progress < 0.55) {
-      const t = smoothstep(0.46, 0.55, progress);
-      viewOffsetX = lerp(0.18, -0.18, t);
-      viewOffsetY = lerp(0.18, 0.18, t);
-      zoomScale = lerp(0.68, 0.66, t);
-    } else if (progress < 0.73) {
-      const t = smoothstep(0.64, 0.73, progress);
-      viewOffsetX = lerp(-0.18, 0, t);
-      viewOffsetY = lerp(0.18, 0.25, t);
-      zoomScale = lerp(0.66, 0.56, t);
-    } else {
-      const t = smoothstep(0.81, 0.9, progress);
-      viewOffsetX = lerp(0, -0.17, t);
-      viewOffsetY = lerp(0.25, 0.18, t);
-      zoomScale = lerp(0.56, 0.66, t);
-    }
-  }
+  const currentMotion = computeHeroMotion(progress, isCompact, lidOverride);
+  motionRef.current.lidOpenAmount = currentMotion.lidOpenAmount;
+  motionRef.current.viewOffsetX = currentMotion.viewOffsetX;
+  motionRef.current.viewOffsetY = currentMotion.viewOffsetY;
+  motionRef.current.zoomScale = currentMotion.zoomScale;
+  const { viewOffsetX, viewOffsetY, zoomScale } = currentMotion;
 
   const activeChapterIdx =
     progress < 0.14
@@ -395,6 +452,7 @@ export function MosslineHero() {
             viewOffsetX={viewOffsetX}
             viewOffsetY={viewOffsetY}
             zoomScale={zoomScale}
+            motionRef={motionRef}
             onSelectIngredient={(id) => toggleFocusSpot(id)}
             onToggleLid={handleToggleLid}
           />
